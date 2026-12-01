@@ -729,7 +729,6 @@ private fun DailyVerseBannerCard(
     var selectedScriptureFilter by remember { mutableStateOf("all") }
 
     GlassCard(
-        onClick = { showFullVerse = true },
         accentBorderColor = g.devotionalGold.copy(alpha = 0.45f),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
         modifier = Modifier.testTag("today_daily_verse_card")
@@ -870,7 +869,20 @@ private fun DailyVerseBannerCard(
             overflow = TextOverflow.Ellipsis
         )
 
-        Spacer(Modifier.height(12.dp))
+        TextButton(
+            onClick = { showFullVerse = true },
+            modifier = Modifier
+                .align(Alignment.End)
+                .testTag("today_read_full_verse_button")
+        ) {
+            Text(
+                text = "Read full passage",
+                color = g.devotionalGold,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+            )
+        }
+
+        Spacer(Modifier.height(4.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
