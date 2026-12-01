@@ -117,6 +117,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshPermissions()
+        viewModel.refreshDailyVerseIfNeeded()
     }
 }
 
@@ -205,6 +206,11 @@ private fun FreedomAppRoot(viewModel: FreedomViewModel) {
                         FreedomTab.TODAY -> TodayScreen(
                             uiState = uiState,
                             remainingMillisFlow = viewModel.remainingMillis,
+                            dailyOfferingFlow = viewModel.dailyOfferingText,
+                            currentVerseFlow = viewModel.currentVerse,
+                            isFetchingVerseFlow = viewModel.isFetchingVerse,
+                            onUpdateDailyOffering = { viewModel.updateDailyOffering(it) },
+                            onNextVerse = { viewModel.nextDevotionalVerse() },
                             onStartSessionClick = { currentTab = FreedomTab.SESSIONS },
                             onStopSession = { viewModel.stopActiveSession() },
                             onExtendSession = { viewModel.extendActiveSession(it) },

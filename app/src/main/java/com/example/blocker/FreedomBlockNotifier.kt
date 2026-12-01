@@ -13,11 +13,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.domain.KrishnaSmaranamCatalog
 
 /**
- * Clean, non-intrusive heads-up notification alert shown when Freedom evicts a
- * blocked app or website—matching the sleek notification banner style without
- * flashing a jarring full-screen overlay on every tap.
+ * Clean, non-intrusive heads-up notification alert shown when Smaranam pauses a
+ * distracted app or website—reminding the user of Sri Krishna and active offered service.
  */
 object FreedomBlockNotifier {
 
@@ -34,10 +34,10 @@ object FreedomBlockNotifier {
             if (existing == null) {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    "Blocked App & Website Alerts",
+                    "Krishna-Smaranam Pause Alerts",
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = "Shows a clean focus reminder banner when Freedom blocks a distracting app or website."
+                    description = "Shows a gentle Krishna-smaranam and active duty reminder when a distraction is paused."
                     setSound(null, null)
                     enableVibration(false)
                     enableLights(false)
@@ -50,7 +50,7 @@ object FreedomBlockNotifier {
 
     fun showBlockedAlert(
         context: Context,
-        message: String = "Blocked by Freedom. Do what matters.",
+        message: String = "",
         force: Boolean = false
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -78,17 +78,28 @@ object FreedomBlockNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val reminder = KrishnaSmaranamCatalog.nextActiveServiceReminder()
+        val trimmedContext = message
+            .replace("Blocked by Freedom. Do what matters.", "", ignoreCase = true)
+            .replace("Blocked by Freedom", "Paused", ignoreCase = true)
+            .trim()
+        val finalMessage = if (trimmedContext.isNotEmpty()) {
+            "$reminder\n$trimmedContext"
+        } else {
+            reminder
+        }
+
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("Freedom")
-            .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setContentTitle("Smaranam · Remember Sri Krishna")
+            .setContentText(reminder)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(finalMessage))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setAutoCancel(true)
             .setOnlyAlertOnce(false)
             .setSilent(true)
-            .setTimeoutAfter(4_500L)
+            .setTimeoutAfter(5_000L)
             .setContentIntent(pendingIntent)
             .build()
 

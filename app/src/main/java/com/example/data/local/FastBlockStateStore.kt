@@ -322,6 +322,82 @@ class FastBlockStateStore(context: Context) {
         }
     }
 
+    // -------------------------------------------------------------------------
+    // Krishna-Smaranam Daily Offering & Online Vedabase Verse Cache
+    // (Pure SharedPreferences — zero Room schema changes, zero tracking/streaks)
+    // -------------------------------------------------------------------------
+
+    fun getDailyOffering(): String =
+        prefs.getString(KEY_DAILY_OFFERING_TEXT, "").orEmpty()
+
+    fun setDailyOffering(rawText: String) {
+        val cleaned = rawText.replace('\n', ' ').trim().take(160)
+        prefs.edit().putString(KEY_DAILY_OFFERING_TEXT, cleaned).apply()
+    }
+
+    fun getLastDailyVerseDayKey(): String =
+        prefs.getString(KEY_VEDABASE_DAILY_DAY_KEY, "").orEmpty()
+
+    fun getCachedDailyVerseId(): String =
+        prefs.getString(KEY_VEDABASE_DAILY_VERSE_ID, "").orEmpty()
+
+    fun saveDailyVerseSelection(dayKey: String, verseId: String) {
+        prefs.edit()
+            .putString(KEY_VEDABASE_DAILY_DAY_KEY, dayKey)
+            .putString(KEY_VEDABASE_DAILY_VERSE_ID, verseId)
+            .apply()
+    }
+
+    fun putCachedVedabaseVerse(verse: com.example.domain.DevotionalVerse) = synchronized(stateLock) {
+        val encoded = listOf(
+            verse.id,
+            verse.pillar.name,
+            verse.citation.replace(VERSE_SEP, " "),
+            verse.vedabaseUrl.replace(VERSE_SEP, " "),
+            verse.sanskritIast.replace(VERSE_SEP, " ").replace("\n", VERSE_NL),
+            verse.englishTranslation.replace(VERSE_SEP, " ").replace("\n", " ")
+        ).joinToString(VERSE_SEP)
+
+        val existing = prefs.getStringSet(KEY_VEDABASE_VERSE_CACHE, emptySet()).orEmpty()
+            .filterNot { it.startsWith("${verse.id}$VERSE_SEP") }
+            .takeLast(MAX_CACHED_VEDABASE_VERSES - 1)
+            .toMutableSet()
+        existing.add(encoded)
+        prefs.edit().putStringSet(KEY_VEDABASE_VERSE_CACHE, existing).apply()
+    }
+
+    fun getCachedVedabaseVerse(verseId: String): com.example.domain.DevotionalVerse? {
+        if (verseId.isBlank()) return null
+        val entry = prefs.getStringSet(KEY_VEDABASE_VERSE_CACHE, emptySet())
+            ?.firstOrNull { it.startsWith("$verseId$VERSE_SEP") }
+            ?: return null
+        return decodeCachedVerse(entry)
+    }
+
+    fun getAllCachedVedabaseVerses(): List<com.example.domain.DevotionalVerse> {
+        val set = prefs.getStringSet(KEY_VEDABASE_VERSE_CACHE, emptySet()).orEmpty()
+        return set.mapNotNull(::decodeCachedVerse)
+    }
+
+    private fun decodeCachedVerse(raw: String): com.example.domain.DevotionalVerse? {
+        val parts = raw.split(VERSE_SEP)
+        if (parts.size < 6) return null
+        val pillar = com.example.domain.DevotionalPillar.entries
+            .firstOrNull { it.name == parts[1] }
+            ?: com.example.domain.DevotionalPillar.KRISHNA_SMARANAM
+        val translation = parts[5].trim()
+        if (translation.isEmpty()) return null
+        return com.example.domain.DevotionalVerse(
+            id = parts[0],
+            pillar = pillar,
+            citation = parts[2],
+            vedabaseUrl = parts[3],
+            sanskritIast = parts[4].replace(VERSE_NL, "\n"),
+            englishTranslation = translation,
+            fromLiveVedabase = true
+        )
+    }
+
     companion object {
         private const val PREFS_NAME = "freedom_fast_block_state_v3"
         private const val KEY_IS_ACTIVE = "is_active"
@@ -361,5 +437,14 @@ class FastBlockStateStore(context: Context) {
         private const val KEY_APPROVED_YT_HANDLES = "cp_approved_yt_handles"
         private const val KEY_APPROVED_YT_TITLES = "cp_approved_yt_titles"
         private const val KEY_YT_VIDEO_CACHE_PAIRS = "cp_yt_video_cache_pairs"
+
+        // Krishna-Smaranam Daily Offering & Vedabase Cache Keys
+        private const val KEY_DAILY_OFFERING_TEXT = "smaranam_daily_offering"
+        private const val KEY_VEDABASE_DAILY_DAY_KEY = "smaranam_vedabase_day_key"
+        private const val KEY_VEDABASE_DAILY_VERSE_ID = "smaranam_vedabase_day_verse_id"
+        private const val KEY_VEDABASE_VERSE_CACHE = "smaranam_vedabase_cache_v1"
+        private const val MAX_CACHED_VEDABASE_VERSES = 24
+        private const val VERSE_SEP = "\u001F"
+        private const val VERSE_NL = "\u001E"
     }
 }

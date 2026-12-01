@@ -20,6 +20,16 @@ val InterFontFamily = FontFamily(
 )
 
 /**
+ * Local static Lora serif font bundled for Sanskrit shlokas, scriptural translations,
+ * and the Hare Krishna Mahamantra so devotional text feels calm and dignified.
+ */
+val LoraFontFamily = FontFamily(
+    Font(R.font.lora, FontWeight.Normal),
+    Font(R.font.lora, FontWeight.Medium),
+    Font(R.font.lora, FontWeight.SemiBold)
+)
+
+/**
  * Alias preserved for numeric/timer sites; pair with fontFeatureSettings = "tnum"
  * so countdowns and rotary wheels stay tabular and aligned in Inter.
  */

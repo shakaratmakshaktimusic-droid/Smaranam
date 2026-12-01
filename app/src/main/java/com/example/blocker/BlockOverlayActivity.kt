@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,18 +23,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.HourglassTop
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,7 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.FreedomApplication
-import com.example.MainActivity
+import com.example.domain.KrishnaSmaranamCatalog
 import com.example.domain.SettingsWaitStateMachine
 import com.example.ui.theme.BackdropMood
 import com.example.ui.theme.ForestGlassBackdrop
@@ -60,6 +60,9 @@ import com.example.ui.theme.FreedomTheme
 import com.example.ui.theme.GlassCard
 import com.example.ui.theme.GlassPillButton
 import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.LoraFontFamily
+import com.example.ui.theme.PeacockFeatherEmblem
+import com.example.ui.theme.SacredTilakDivider
 import kotlinx.coroutines.delay
 
 /**
@@ -160,6 +163,7 @@ class BlockOverlayActivity : ComponentActivity() {
                         onReturnHome = { navigateHome() }
                     )
                 } else {
+                    val dailyOffering = remember { container?.fastStore?.getDailyOffering().orEmpty() }
                     BlockedShieldScreen(
                         isWebsiteMode = mode == MODE_WEBSITE_BLOCKED,
                         blockedLabel = blockedLabel,
@@ -167,15 +171,8 @@ class BlockOverlayActivity : ComponentActivity() {
                         sessionLabel = sessionLabel,
                         strictMode = strictMode,
                         remainingMs = sessionRemainingMs,
-                        onReturnHome = { navigateHome() },
-                        onOpenFreedom = {
-                            startActivity(
-                                Intent(this, MainActivity::class.java).apply {
-                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                                }
-                            )
-                            finish()
-                        }
+                        dailyOffering = dailyOffering,
+                        onReturnHome = { navigateHome() }
                     )
                 }
             }
@@ -213,64 +210,146 @@ private fun BlockedShieldScreen(
     sessionLabel: String,
     strictMode: Boolean,
     remainingMs: Long,
-    onReturnHome: () -> Unit,
-    onOpenFreedom: () -> Unit
+    dailyOffering: String,
+    onReturnHome: () -> Unit
 ) {
     val g = FreedomGlass.colors
+    val reminder = remember(blockedLabel, reasonSubtitle) {
+        KrishnaSmaranamCatalog.nextActiveServiceReminder()
+    }
+    val pausedNote = remember(isWebsiteMode, blockedLabel, reasonSubtitle) {
+        val cleanReason = reasonSubtitle.trim()
+        when {
+            isWebsiteMode && cleanReason.isNotEmpty() -> cleanReason
+            isWebsiteMode -> "Distracting page gently paused"
+            cleanReason.isNotEmpty() -> "$blockedLabel paused · $cleanReason"
+            else -> "$blockedLabel gently paused during your offered session"
+        }
+    }
+
     ForestGlassBackdrop(mood = if (strictMode) BackdropMood.LOCKED else BackdropMood.SHIELD) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(76.dp)
+                    .size(78.dp)
                     .clip(CircleShape)
-                    .background(g.primaryAccent.copy(alpha = 0.18f)),
+                    .background(g.primarySoft)
+                    .border(1.2.dp, g.devotionalGold.copy(alpha = 0.55f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = if (isWebsiteMode) Icons.Rounded.Language else Icons.Rounded.Block,
-                    contentDescription = "Blocked",
-                    tint = g.primaryAccent,
-                    modifier = Modifier.size(38.dp)
+                PeacockFeatherEmblem(
+                    size = 46.dp,
+                    contentDesc = "Peacock feather Krishna-smaranam emblem"
                 )
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(16.dp))
 
             Text(
-                text = if (isWebsiteMode) "Stay focused" else "$blockedLabel is blocked",
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                color = g.textPrimary,
+                text = "KRISHNA-SMARANAM",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.8.sp
+                ),
+                color = g.devotionalGold,
                 textAlign = TextAlign.Center
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            Text(
+                text = reminder,
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontFamily = LoraFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 30.sp
+                ),
+                color = g.textPrimary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("block_krishna_reminder_text")
             )
 
             Spacer(Modifier.height(8.dp))
 
             Text(
-                text = reasonSubtitle.ifBlank { "This app is not on your active allowlist." },
-                style = MaterialTheme.typography.bodyMedium,
+                text = pausedNote,
+                style = MaterialTheme.typography.bodySmall,
                 color = g.textSecondary,
                 textAlign = TextAlign.Center
             )
 
-            Spacer(Modifier.height(24.dp))
+            if (dailyOffering.isNotBlank()) {
+                Spacer(Modifier.height(14.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(g.devotionalGold.copy(alpha = 0.14f))
+                        .border(1.dp, g.devotionalGold.copy(alpha = 0.35f), RoundedCornerShape(50))
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = "My offering today: $dailyOffering",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = g.textPrimary,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
 
-            GlassCard(contentPadding = PaddingValues(20.dp)) {
+            Spacer(Modifier.height(20.dp))
+
+            // Hare Krishna Mahamantra card for silent remembrance
+            GlassCard(
+                accentBorderColor = g.devotionalGold.copy(alpha = 0.55f),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                modifier = Modifier.testTag("block_mahamantra_card")
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    SacredTilakDivider()
+                    Spacer(Modifier.height(14.dp))
+                    KrishnaSmaranamCatalog.MAHAMANTRA_LINES.forEach { line ->
+                        Text(
+                            text = line,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = LoraFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 17.5.sp,
+                                lineHeight = 28.sp,
+                                letterSpacing = 0.3.sp
+                            ),
+                            color = g.textPrimary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    SacredTilakDivider()
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            // Compact active session info
+            GlassCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = sessionLabel,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = g.textPrimary
                         )
                         Spacer(Modifier.height(2.dp))
@@ -282,7 +361,7 @@ private fun BlockedShieldScreen(
                     }
                     Text(
                         text = FreedomMonitorService.formatDuration(remainingMs),
-                        style = MaterialTheme.typography.titleLarge.copy(
+                        style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum"
@@ -292,30 +371,13 @@ private fun BlockedShieldScreen(
                 }
             }
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
 
             GlassPillButton(
-                text = "Return Home",
+                text = "Return to My Duty",
                 onClick = onReturnHome,
                 testTag = "block_return_home_button"
             )
-
-            Spacer(Modifier.height(12.dp))
-
-            OutlinedButton(
-                onClick = onOpenFreedom,
-                shape = RoundedCornerShape(50),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .testTag("block_open_freedom_button")
-            ) {
-                Text(
-                    text = "OPEN FREEDOM",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = g.textPrimary
-                )
-            }
         }
     }
 }

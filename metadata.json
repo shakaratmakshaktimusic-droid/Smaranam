@@ -1,6 +1,6 @@
 {
-  "name": "Freedom",
-  "description": "Personal allowlist-based Android app blocker with one-time sessions, recurring schedules, automatic activation, and Strict Mode anti-bypass protection.",
+  "name": "Smaranam",
+  "description": "Gaudiya Vaishnava Krishna-smaranam distraction shield and study focus app with Vedabase daily verses, YouTube Study Mode, and Strict Mode.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

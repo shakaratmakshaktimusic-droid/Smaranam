@@ -16,6 +16,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.example.domain.KrishnaSmaranamCatalog
 
 /**
  * Rock-solid, flicker-free TYPE_ACCESSIBILITY_OVERLAY fallback shield.
@@ -64,11 +65,13 @@ class FreedomOverlayManager(
         if (!useAccessibilityOverlay && !Settings.canDrawOverlays(context)) return
 
         mainHandler.post {
+            val reminder = KrishnaSmaranamCatalog.nextActiveServiceReminder()
+
             // Update existing overlay in-place to guarantee ZERO flicker
             val existing = activeView
             if (existing != null && existing.isAttachedToWindow) {
-                titleViewRef?.text = title
-                subtitleViewRef?.text = subtitle
+                titleViewRef?.text = reminder
+                subtitleViewRef?.text = if (subtitle.isNotBlank()) "$title · $subtitle" else title
                 actionButtonRef?.apply {
                     visibility = if (onDismissAction != null) View.VISIBLE else View.GONE
                     setOnClickListener {
@@ -86,7 +89,7 @@ class FreedomOverlayManager(
             fun dp(value: Int): Int = (value * density).toInt()
 
             val container = FrameLayout(context).apply {
-                setBackgroundColor(Color.parseColor("#FA0C2214"))
+                setBackgroundColor(Color.parseColor("#FA0B1C33"))
             }
             val column = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -94,37 +97,53 @@ class FreedomOverlayManager(
                 setPadding(dp(28), dp(28), dp(28), dp(28))
             }
             val badgeView = TextView(context).apply {
-                text = "FREEDOM SHIELD"
-                setTextColor(Color.parseColor("#97C387"))
-                textSize = 12f
+                text = "SMARANAM · KRISHNA-SMARANAM"
+                setTextColor(Color.parseColor("#E2BE74"))
+                textSize = 11.5f
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 letterSpacing = 0.14f
                 gravity = Gravity.CENTER
-                setPadding(0, 0, 0, dp(12))
+                setPadding(0, 0, 0, dp(14))
             }
             val titleView = TextView(context).apply {
-                text = title
-                setTextColor(Color.parseColor("#F5FAF6"))
-                textSize = 24f
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                text = reminder
+                setTextColor(Color.parseColor("#FAF4E8"))
+                textSize = 20f
+                typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
                 gravity = Gravity.CENTER
+                setLineSpacing(dp(4).toFloat(), 1f)
             }
             val subView = TextView(context).apply {
-                text = subtitle
-                setTextColor(Color.parseColor("#C0D6C4"))
-                textSize = 14.5f
+                text = if (subtitle.isNotBlank()) "$title · $subtitle" else title
+                setTextColor(Color.parseColor("#B5C8DC"))
+                textSize = 13.5f
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 gravity = Gravity.CENTER
-                setPadding(0, dp(10), 0, dp(28))
+                setPadding(0, dp(10), 0, dp(22))
+            }
+            val mantraBoxBg = GradientDrawable().apply {
+                setColor(Color.parseColor("#162B47"))
+                setStroke(dp(1), Color.parseColor("#88E2BE74"))
+                cornerRadius = dp(18).toFloat()
+            }
+            val mantraView = TextView(context).apply {
+                text = KrishnaSmaranamCatalog.MAHAMANTRA_TEXT
+                setTextColor(Color.parseColor("#FAF4E8"))
+                textSize = 16.5f
+                typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                setLineSpacing(dp(6).toFloat(), 1f)
+                background = mantraBoxBg
+                setPadding(dp(20), dp(16), dp(20), dp(16))
             }
             val pillBg = GradientDrawable().apply {
-                setColor(Color.parseColor("#97C387"))
+                setColor(Color.parseColor("#3BB69E"))
                 cornerRadius = dp(28).toFloat()
             }
             val homeBtn = Button(context).apply {
-                text = "Return to Home"
+                text = "Return to My Duty"
                 isAllCaps = false
-                setTextColor(Color.parseColor("#0A1D10"))
+                setTextColor(Color.parseColor("#061B1A"))
                 textSize = 15f
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 background = pillBg
@@ -139,6 +158,15 @@ class FreedomOverlayManager(
             column.addView(badgeView)
             column.addView(titleView)
             column.addView(subView)
+            column.addView(
+                mantraView,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(24)
+                }
+            )
             column.addView(
                 homeBtn,
                 LinearLayout.LayoutParams(

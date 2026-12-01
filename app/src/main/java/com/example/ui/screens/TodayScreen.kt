@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -25,15 +27,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,13 +55,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.blocker.FreedomMonitorService
 import com.example.data.local.ScheduleEntity
+import com.example.domain.DevotionalVerse
 import com.example.domain.ScheduleCalculator
 import com.example.domain.WebsiteCategory
 import com.example.ui.FreedomUiState
@@ -63,6 +77,9 @@ import com.example.ui.theme.GlassCard
 import com.example.ui.theme.GlassDivider
 import com.example.ui.theme.GlassPillButton
 import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.LoraFontFamily
+import com.example.ui.theme.PeacockFeatherEmblem
+import com.example.ui.theme.SacredTilakDivider
 import com.example.ui.theme.rememberFreedomHaptics
 import kotlinx.coroutines.flow.StateFlow
 import java.text.SimpleDateFormat
@@ -71,16 +88,22 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Clean Today dashboard:
- *  - Calm time-of-day greeting + shield readiness pill
- *  - Primary START A SESSION CTA pill
- *  - Collapsible Active Sessions glass card (isolated 1-second timer recomposition scope)
- *  - Collapsible Scheduled Sessions glass card (Later & Recurring)
+ * Calm, anchored Today dashboard centered around Gaudiya Vaishnava Krishna-smaranam:
+ *  - Smaranam peacock feather header + shield readiness pill
+ *  - Quiet daily authentic Vedabase.io verse banner (IAST Sanskrit + Srila Prabhupada translation)
+ *  - Single-line editable "My Offering Today:" intention field (no streaks or checkboxes)
+ *  - Primary START A SESSION CTA pill & YouTube Study Mode card
+ *  - Collapsible Active & Scheduled Sessions cards (untouched blocking controls)
  */
 @Composable
 fun TodayScreen(
     uiState: FreedomUiState,
     remainingMillisFlow: StateFlow<Long>,
+    dailyOfferingFlow: StateFlow<String>,
+    currentVerseFlow: StateFlow<DevotionalVerse>,
+    isFetchingVerseFlow: StateFlow<Boolean>,
+    onUpdateDailyOffering: (String) -> Unit,
+    onNextVerse: () -> Unit,
     onStartSessionClick: () -> Unit,
     onStopSession: () -> Unit,
     onExtendSession: (Int) -> Unit,
@@ -112,9 +135,9 @@ fun TodayScreen(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // Header with brand mark + shield readiness indicator
+        // Header with peacock feather emblem + shield readiness indicator
         item(key = "today_header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -126,20 +149,22 @@ fun TodayScreen(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(g.primarySoft),
+                            .background(g.primarySoft)
+                            .border(1.dp, g.devotionalGold.copy(alpha = 0.35f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Shield,
-                            contentDescription = "Freedom",
-                            tint = g.primaryAccent,
-                            modifier = Modifier.size(21.dp)
+                        PeacockFeatherEmblem(
+                            size = 26.dp,
+                            contentDesc = "Smaranam peacock feather emblem"
                         )
                     }
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        text = "Freedom",
-                        style = MaterialTheme.typography.titleLarge,
+                        text = "Smaranam",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = LoraFontFamily,
+                            fontWeight = FontWeight.SemiBold
+                        ),
                         color = g.textPrimary
                     )
                 }
@@ -171,6 +196,23 @@ fun TodayScreen(
             }
         }
 
+        // Quiet Daily Rotating Authentic Vedabase Verse Banner
+        item(key = "today_daily_verse") {
+            DailyVerseBannerCard(
+                currentVerseFlow = currentVerseFlow,
+                isFetchingVerseFlow = isFetchingVerseFlow,
+                onNextVerse = onNextVerse
+            )
+        }
+
+        // Single-line "My Offering Today:" editable anchor (no streaks or checkboxes)
+        item(key = "today_daily_offering") {
+            DailyOfferingCard(
+                dailyOfferingFlow = dailyOfferingFlow,
+                onUpdateDailyOffering = onUpdateDailyOffering
+            )
+        }
+
         // Greeting + Primary CTA
         item(key = "today_greeting") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -181,9 +223,9 @@ fun TodayScreen(
                 )
                 Text(
                     text = if (activeSession != null) {
-                        "Your focus shield is active and keeping distractions away."
+                        "Your shield is active — stay steady in offered duty (BG 9.27)."
                     } else {
-                        "Reclaim your attention with distraction-free focus sessions."
+                        "Offer your focus, study, and practical duty to Sri Krishna (BG 9.27)."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = g.textSecondary
@@ -425,7 +467,7 @@ fun TodayScreen(
                             )
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                text = "Schedule Later or Recurring sessions so Freedom activates automatically when you need focus most.",
+                                text = "Schedule Later or Recurring sessions so Smaranam activates automatically when you need focus most.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = g.textSecondary
                             )
@@ -544,6 +586,201 @@ private fun CollapsibleSectionHeader(
             contentDescription = if (expanded) "Collapse $title" else "Expand $title",
             tint = g.textSecondary,
             modifier = Modifier.graphicsLayer { rotationZ = chevronRotation }
+        )
+    }
+}
+
+/**
+ * Isolated composable collecting the daily Vedabase verse so verse refreshes
+ * never recompose session or schedule cards below.
+ */
+@Composable
+private fun DailyVerseBannerCard(
+    currentVerseFlow: StateFlow<DevotionalVerse>,
+    isFetchingVerseFlow: StateFlow<Boolean>,
+    onNextVerse: () -> Unit
+) {
+    val g = FreedomGlass.colors
+    val context = LocalContext.current
+    val haptics = rememberFreedomHaptics()
+    val verse by currentVerseFlow.collectAsStateWithLifecycle()
+    val isFetching by isFetchingVerseFlow.collectAsStateWithLifecycle()
+
+    GlassCard(
+        accentBorderColor = g.devotionalGold.copy(alpha = 0.45f),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        modifier = Modifier.testTag("today_daily_verse_card")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(g.devotionalGold.copy(alpha = 0.14f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                PeacockFeatherEmblem(size = 15.dp, contentDesc = null)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = verse.pillar.label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.4.sp
+                    ),
+                    color = g.devotionalGold
+                )
+            }
+
+            IconButton(
+                onClick = {
+                    haptics.tap()
+                    onNextVerse()
+                },
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("today_next_verse_button")
+            ) {
+                if (isFetching) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = g.devotionalGold
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "Show another Vedabase verse",
+                        tint = g.textSecondary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
+        }
+
+        if (verse.sanskritIast.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = verse.sanskritIast,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = LoraFontFamily,
+                    fontStyle = FontStyle.Italic,
+                    fontSize = 13.5.sp,
+                    lineHeight = 20.5.sp
+                ),
+                color = g.devotionalGold
+            )
+            Spacer(Modifier.height(10.dp))
+            SacredTilakDivider()
+            Spacer(Modifier.height(10.dp))
+        } else {
+            Spacer(Modifier.height(6.dp))
+        }
+
+        Text(
+            text = verse.englishTranslation,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = LoraFontFamily,
+                fontSize = 14.5.sp,
+                lineHeight = 22.sp
+            ),
+            color = g.textPrimary
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "— ${verse.citation}",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = g.primaryAccent,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(verse.vedabaseUrl))
+                            )
+                        }
+                    }
+                    .padding(vertical = 4.dp)
+                    .testTag("today_verse_citation_link")
+            )
+
+            Text(
+                text = if (verse.fromLiveVedabase) "vedabase.io" else "Vedabase · saved",
+                style = MaterialTheme.typography.labelSmall,
+                color = g.textSecondary.copy(alpha = 0.78f)
+            )
+        }
+    }
+}
+
+/**
+ * Isolated single-line editable intention anchor ("My Offering Today:")
+ * with no checkboxes, streaks, or productivity tracking.
+ */
+@Composable
+private fun DailyOfferingCard(
+    dailyOfferingFlow: StateFlow<String>,
+    onUpdateDailyOffering: (String) -> Unit
+) {
+    val g = FreedomGlass.colors
+    val focusManager = LocalFocusManager.current
+    val offering by dailyOfferingFlow.collectAsStateWithLifecycle()
+
+    GlassCard(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.testTag("today_daily_offering_card")
+    ) {
+        Text(
+            text = "My Offering Today:",
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.3.sp
+            ),
+            color = g.devotionalGold
+        )
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(
+            value = offering,
+            onValueChange = onUpdateDailyOffering,
+            placeholder = {
+                Text(
+                    text = "Offering my study and focus to Sri Krishna",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = g.textSecondary.copy(alpha = 0.72f)
+                )
+            },
+            singleLine = true,
+            maxLines = 1,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                color = g.textPrimary
+            ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(
+                onDone = { focusManager.clearFocus() }
+            ),
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = g.devotionalGold.copy(alpha = 0.75f),
+                unfocusedBorderColor = g.glassBorder,
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                cursorColor = g.devotionalGold
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("today_daily_offering_input")
         )
     }
 }

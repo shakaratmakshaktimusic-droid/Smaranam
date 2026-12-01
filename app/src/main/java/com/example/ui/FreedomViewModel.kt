@@ -19,16 +19,21 @@ import com.example.data.local.SafeSearchProviderRuleEntity
 import com.example.data.local.ScheduleEntity
 import com.example.data.repository.InstalledAppInfo
 import com.example.data.sync.FilterSyncUiState
+import com.example.data.remote.VedabaseVerseService
 import com.example.domain.ChannelLookupState
 import com.example.domain.ContentProtectionConfig
+import com.example.domain.DevotionalVerse
 import com.example.domain.DndMode
 import com.example.domain.FilterUpdateFrequency
+import com.example.domain.KrishnaSmaranamCatalog
 import com.example.domain.StrictModePolicy
 import com.example.domain.ThemeMode
 import com.example.domain.VerifiedYouTubeChannel
 import com.example.domain.WebsiteCategory
 import com.example.domain.YouTubeClientProfile
 import com.example.domain.YouTubeClientRegistry
+import java.util.Calendar
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,6 +89,8 @@ class FreedomViewModel(application: Application) : AndroidViewModel(application)
 
     private val container = (application as FreedomApplication).container
     private val repository = container.repository
+    private val fastStore = container.fastStore
+    private val vedabaseService = VedabaseVerseService()
     val permissionChecker = container.permissionChecker
 
     private val _installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
@@ -96,6 +103,22 @@ class FreedomViewModel(application: Application) : AndroidViewModel(application)
      */
     private val _remainingMillis = MutableStateFlow(0L)
     val remainingMillis: StateFlow<Long> = _remainingMillis.asStateFlow()
+
+    /**
+     * Isolated Krishna-Smaranam daily offering & online-first Vedabase verse flows
+     * so typing or refreshing a verse ONLY recomposes the quiet top cards on TodayScreen.
+     */
+    private val _dailyOfferingText = MutableStateFlow(fastStore.getDailyOffering())
+    val dailyOfferingText: StateFlow<String> = _dailyOfferingText.asStateFlow()
+
+    private val _currentVerse = MutableStateFlow(resolveInitialDailyVerse())
+    val currentVerse: StateFlow<DevotionalVerse> = _currentVerse.asStateFlow()
+
+    private val _isFetchingVerse = MutableStateFlow(false)
+    val isFetchingVerse: StateFlow<Boolean> = _isFetchingVerse.asStateFlow()
+
+    private var verseOffset: Int = 0
+    private var verseFetchJob: Job? = null
 
     private val _themeMode = MutableStateFlow(repository.getThemeMode())
     private val _lockedModeDefault = MutableStateFlow(repository.isLockedModeDefault())
@@ -265,6 +288,7 @@ class FreedomViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         refreshInstalledApps()
+        refreshDailyVerseIfNeeded()
         viewModelScope.launch {
             repository.reconcileSessionState()
         }
@@ -285,6 +309,108 @@ class FreedomViewModel(application: Application) : AndroidViewModel(application)
                     }
                     delay(1_000L)
                 }
+            }
+        }
+    }
+
+    // --- Krishna-Smaranam Daily Offering & Online-First Vedabase.io Verses ---
+
+    private fun todayDateKeyAndDayOfYear(): Pair<String, Int> {
+        val cal = Calendar.getInstance()
+        val year = cal.get(Calendar.YEAR)
+        val dayOfYear = cal.get(Calendar.DAY_OF_YEAR)
+        return "$year-$dayOfYear" to dayOfYear
+    }
+
+    private fun resolveInitialDailyVerse(): DevotionalVerse {
+        val (todayKey, dayOfYear) = todayDateKeyAndDayOfYear()
+        if (fastStore.getLastDailyVerseDayKey() == todayKey) {
+            val cachedId = fastStore.getCachedDailyVerseId()
+            fastStore.getCachedVedabaseVerse(cachedId)?.let { return it }
+        }
+        val ref = KrishnaSmaranamCatalog.refForDay(dayOfYear)
+        fastStore.getCachedVedabaseVerse(ref.id)?.let { return it }
+        return KrishnaSmaranamCatalog.offlineFallbackFor(ref.id, dayOfYear)
+    }
+
+    fun updateDailyOffering(text: String) {
+        val singleLine = text.replace('\n', ' ').take(160)
+        _dailyOfferingText.value = singleLine
+        fastStore.setDailyOffering(singleLine)
+    }
+
+    /**
+     * Fetches today's canonical verse from vedabase.io once per day when online.
+     * Silently keeps the cached or pre-verified offline verse if offline or timed out.
+     */
+    fun refreshDailyVerseIfNeeded() {
+        val (todayKey, dayOfYear) = todayDateKeyAndDayOfYear()
+        val targetRef = KrishnaSmaranamCatalog.refForDay(dayOfYear, verseOffset)
+        val alreadyFetchedToday = fastStore.getLastDailyVerseDayKey() == todayKey &&
+            fastStore.getCachedDailyVerseId() == targetRef.id &&
+            fastStore.getCachedVedabaseVerse(targetRef.id) != null
+        if (alreadyFetchedToday) {
+            fastStore.getCachedVedabaseVerse(targetRef.id)?.let { _currentVerse.value = it }
+            return
+        }
+        if (verseFetchJob?.isActive == true) return
+
+        verseFetchJob = viewModelScope.launch {
+            _isFetchingVerse.value = true
+            try {
+                val live = vedabaseService.fetchLiveVerse(targetRef)
+                if (live != null) {
+                    fastStore.putCachedVedabaseVerse(live)
+                    fastStore.saveDailyVerseSelection(todayKey, live.id)
+                    _currentVerse.value = live
+                }
+            } finally {
+                _isFetchingVerse.value = false
+            }
+        }
+    }
+
+    /**
+     * Advances to the next verse in the 108-verse Vedabase catalog.
+     * Uses cached/live Vedabase when online and rotates cleanly through saved +
+     * verified offline verses when offline so every tap gives an authentic shloka.
+     */
+    fun nextDevotionalVerse() {
+        verseOffset += 1
+        val (todayKey, dayOfYear) = todayDateKeyAndDayOfYear()
+        val nextRef = KrishnaSmaranamCatalog.refForDay(dayOfYear, verseOffset)
+
+        // Instant hit from local Vedabase cache
+        fastStore.getCachedVedabaseVerse(nextRef.id)?.let { cached ->
+            _currentVerse.value = cached
+            return
+        }
+
+        // Immediate offline fallback pool (cached Vedabase verses + 14 verified offline verses)
+        val offlinePool = buildList {
+            addAll(fastStore.getAllCachedVedabaseVerses())
+            val seen = map { it.id }.toMutableSet()
+            for (v in KrishnaSmaranamCatalog.VERIFIED_OFFLINE_VERSES) {
+                if (seen.add(v.id)) add(v)
+            }
+        }
+        val instantFallback = offlinePool.firstOrNull { it.id == nextRef.id }
+            ?: offlinePool[Math.floorMod(dayOfYear + verseOffset, offlinePool.size)]
+        _currentVerse.value = instantFallback
+
+        // Best-effort online upgrade from vedabase.io (non-blocking, silent fallback)
+        verseFetchJob?.cancel()
+        verseFetchJob = viewModelScope.launch {
+            _isFetchingVerse.value = true
+            try {
+                val live = vedabaseService.fetchLiveVerse(nextRef)
+                if (live != null) {
+                    fastStore.putCachedVedabaseVerse(live)
+                    fastStore.saveDailyVerseSelection(todayKey, live.id)
+                    _currentVerse.value = live
+                }
+            } finally {
+                _isFetchingVerse.value = false
             }
         }
     }
