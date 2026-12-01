@@ -264,7 +264,7 @@ private fun SettingsRootView(
             }
         }
 
-        // Theme selector card (Forest Dark / Clean Light / System)
+        // Six devotional themes plus the device-following and legacy presets.
         item(key = "settings_appearance") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -272,28 +272,36 @@ private fun SettingsRootView(
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = g.textPrimary
                 )
-                GlassCard(contentPadding = PaddingValues(18.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.DarkMode,
-                            contentDescription = null,
-                            tint = g.primaryAccent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = "Theme",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = g.textPrimary
-                        )
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    GlassSegmentedControl(
-                        options = ThemeMode.entries.map { it.label },
-                        selectedIndex = uiState.themeMode.ordinal,
-                        onSelect = { onSetThemeMode(ThemeMode.entries[it]) },
-                        testTagPrefix = "theme_mode"
+                Text(
+                    text = "Choose the atmosphere that makes every moment of focus feel personal.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = g.textSecondary
+                )
+                GlassCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                    val themeChoices = listOf(
+                        ThemeMode.DIVINE_DUSK to "Twilight indigo, peacock teal and warm gold",
+                        ThemeMode.VRINDAVAN_MORNING to "Garden greens and a soft golden sunrise",
+                        ThemeMode.LOTUS_SERENITY to "Lotus pink, lavender and a quiet dawn",
+                        ThemeMode.VEDIC_HERITAGE to "Temple sandstone, saffron and bronze",
+                        ThemeMode.MIDNIGHT_BHAKTI to "Deep blue, moonlight and subtle gold",
+                        ThemeMode.SACRED_FOREST to "Emerald forest and natural sunlight",
+                        ThemeMode.SYSTEM to "Automatically follow the device appearance",
+                        ThemeMode.DARK to "Classic Vrindavan midnight palette",
+                        ThemeMode.LIGHT to "Classic warm parchment palette"
                     )
+                    themeChoices.forEachIndexed { index, (mode, description) ->
+                        val selected = uiState.themeMode == mode
+                        GlassGroupedRow(
+                            title = mode.label,
+                            subtitle = description,
+                            leadingIcon = Icons.Rounded.AutoAwesome,
+                            trailingText = if (selected) "Selected" else null,
+                            trailingTint = if (selected) g.primaryAccent else g.textMuted,
+                            onClick = { if (!selected) onSetThemeMode(mode) },
+                            modifier = Modifier.testTag("theme_choice_${mode.id}")
+                        )
+                        if (index != themeChoices.lastIndex) GlassDivider()
+                    }
                 }
             }
         }
