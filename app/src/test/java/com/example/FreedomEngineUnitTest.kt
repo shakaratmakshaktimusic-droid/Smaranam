@@ -149,6 +149,11 @@ class FreedomEngineUnitTest {
     fun domainBlockMatcher_normalizesDomainsAndAllowRules() {
         assertEquals("youtube.com", DomainBlockMatcher.normalizeDomain("https://www.YouTube.com:443/watch?v=123"))
         assertEquals("reddit.com", DomainBlockMatcher.normalizeDomain("m.reddit.com/r/kotlin"))
+        assertEquals("xn--bcher-kva.de", DomainBlockMatcher.normalizeDomain("https://bücher.de/path"))
+        assertEquals(
+            "xn--bcher-kva.de",
+            DomainBlockMatcher.extractUrlFromUiText("https://bücher.de/über-uns")?.host
+        )
         assertNull(DomainBlockMatcher.normalizeDomain("not a domain"))
 
         val domainRule = DomainBlockMatcher.normalizeAllowRule("https://www.wikipedia.org/")
