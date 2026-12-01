@@ -67,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.example.data.local.BlocklistProfileEntity
 import com.example.data.repository.InstalledAppInfo
@@ -293,16 +294,31 @@ private fun BlocklistListView(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item(key = "blocklists_title") {
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 6.dp),
-                    contentAlignment = Alignment.Center
+                        .padding(top = 2.dp, bottom = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
+                        text = "YOUR DIGITAL BOUNDARIES",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.5.sp
+                        ),
+                        color = g.devotionalGold
+                    )
+                    Text(
                         text = "Blocklists",
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.SemiBold
+                        ),
                         color = g.textPrimary
+                    )
+                    Text(
+                        text = "Shape the apps and websites that can reach you.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = g.textSecondary
                     )
                 }
             }

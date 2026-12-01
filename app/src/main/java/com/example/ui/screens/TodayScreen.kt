@@ -61,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -205,6 +206,15 @@ fun TodayScreen(
             }
         }
 
+        // Editorial welcome hero: a clear visual anchor before the devotional content.
+        item(key = "today_focus_hero") {
+            DailyFocusHeroCard(
+                greeting = greeting,
+                isSessionActive = activeSession != null,
+                onStartSessionClick = onStartSessionClick
+            )
+        }
+
         // Quiet Daily Rotating Authentic Vedabase Verse Banner
         item(key = "today_daily_verse") {
             DailyVerseBannerCard(
@@ -221,32 +231,6 @@ fun TodayScreen(
                 dailyOfferingFlow = dailyOfferingFlow,
                 onUpdateDailyOffering = onUpdateDailyOffering
             )
-        }
-
-        // Greeting + Primary CTA
-        item(key = "today_greeting") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = greeting,
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = g.textPrimary
-                )
-                Text(
-                    text = if (activeSession != null) {
-                        "Your shield is active — stay steady in offered duty (BG 9.27)."
-                    } else {
-                        "Offer your focus, study, and practical duty to Sri Krishna (BG 9.27)."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = g.textSecondary
-                )
-                Spacer(Modifier.height(6.dp))
-                GlassPillButton(
-                    text = if (activeSession != null) "Configure Sessions" else "Start a Session",
-                    onClick = onStartSessionClick,
-                    testTag = "today_start_session_button"
-                )
-            }
         }
 
         // YouTube Study Mode Quick Card (SafeSearch & Adult Protection run silently in backend)
@@ -541,6 +525,130 @@ fun TodayScreen(
 }
 
 /**
+ * High-contrast editorial dashboard hero inspired by modern OEM home surfaces:
+ * layered color, generous typography, restrained ornament and one clear primary action.
+ */
+@Composable
+private fun DailyFocusHeroCard(
+    greeting: String,
+    isSessionActive: Boolean,
+    onStartSessionClick: () -> Unit
+) {
+    val g = FreedomGlass.colors
+    val dateLabel = remember {
+        SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())
+    }
+    val shape = RoundedCornerShape(30.dp)
+    val heroBrush = remember(g.isDark) {
+        Brush.linearGradient(
+            colors = if (g.isDark) {
+                listOf(Color(0xFF193B58), Color(0xFF102A43), Color(0xFF174047))
+            } else {
+                listOf(Color(0xFFE4EEF0), Color(0xFFF8EEDB), Color(0xFFE4EEE5))
+            }
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(heroBrush)
+            .border(BorderStroke(1.dp, g.devotionalGold.copy(alpha = 0.34f)), shape)
+            .padding(22.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .size(144.dp)
+                .graphicsLayer {
+                    translationX = 34.dp.toPx()
+                    translationY = (-42).dp.toPx()
+                }
+                .background(g.shieldActive.copy(alpha = if (g.isDark) 0.14f else 0.12f), CircleShape)
+        )
+        PeacockFeatherEmblem(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 14.dp, end = 10.dp)
+                .graphicsLayer { alpha = 0.22f },
+            size = 82.dp,
+            contentDesc = null
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = "A MOMENT OF SMARANAM",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.7.sp
+                    ),
+                    color = g.devotionalGold
+                )
+                Text(
+                    text = dateLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = g.textSecondary
+                )
+            }
+
+            Text(
+                text = greeting,
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontFamily = LoraFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 31.sp,
+                    lineHeight = 37.sp
+                ),
+                color = g.textPrimary,
+                modifier = Modifier.fillMaxWidth(0.78f)
+            )
+            Text(
+                text = if (isSessionActive) {
+                    "Your focus is being protected. Stay steady in the work offered to Krishna."
+                } else {
+                    "Make room for meaningful work, mindful study and remembrance of Sri Krishna."
+                },
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
+                color = g.textSecondary,
+                modifier = Modifier.fillMaxWidth(0.88f)
+            )
+
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(g.glassSurface.copy(alpha = 0.72f))
+                    .border(1.dp, g.glassBorder.copy(alpha = 0.75f), RoundedCornerShape(50))
+                    .padding(horizontal = 11.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .background(if (isSessionActive) g.shieldActive else g.devotionalGold, CircleShape)
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = if (isSessionActive) "FOCUS SESSION ACTIVE" else "INTENTION BEFORE DISTRACTION",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.65.sp
+                    ),
+                    color = g.textPrimary
+                )
+            }
+
+            GlassPillButton(
+                text = if (isSessionActive) "Configure Sessions" else "Start a Session",
+                onClick = onStartSessionClick,
+                testTag = "today_start_session_button"
+            )
+        }
+    }
+}
+
+/**
  * Isolated composable collecting the 1-second timer so countdown ticks NEVER
  * recompose sibling cards, navigation chrome, or other screens.
  */
@@ -617,19 +725,10 @@ private fun DailyVerseBannerCard(
     val verse by currentVerseFlow.collectAsStateWithLifecycle()
     val isFetching by isFetchingVerseFlow.collectAsStateWithLifecycle()
     var showFullVerse by remember { mutableStateOf(false) }
-    var selectedScriptureFilter by remember {
-        mutableStateOf(
-            when {
-                verse.id.startsWith("sb_") -> "sb_"
-                verse.id.startsWith("cc_") -> "cc_"
-                verse.id.startsWith("noi_") -> "noi_"
-                else -> "bg_"
-            }
-        )
-    }
+    // Default to the combined library; the daily verse's source is not a filter choice.
+    var selectedScriptureFilter by remember { mutableStateOf("all") }
 
     GlassCard(
-        onClick = { showFullVerse = true },
         accentBorderColor = g.devotionalGold.copy(alpha = 0.45f),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
         modifier = Modifier.testTag("today_daily_verse_card")
@@ -658,14 +757,13 @@ private fun DailyVerseBannerCard(
                 )
             }
 
-            IconButton(
+            TextButton(
                 onClick = {
                     haptics.tap()
                     onNextVerse()
                 },
-                modifier = Modifier
-                    .size(48.dp)
-                    .testTag("today_next_verse_button")
+                enabled = !isFetching,
+                modifier = Modifier.testTag("today_next_verse_button")
             ) {
                 if (isFetching) {
                     CircularProgressIndicator(
@@ -676,11 +774,17 @@ private fun DailyVerseBannerCard(
                 } else {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Show another Vedabase verse",
-                        tint = g.textSecondary,
-                        modifier = Modifier.size(19.dp)
+                        contentDescription = null,
+                        tint = g.devotionalGold,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = if (isFetching) "Loading" else "Refresh",
+                    color = g.devotionalGold,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                )
             }
         }
 
@@ -765,7 +869,20 @@ private fun DailyVerseBannerCard(
             overflow = TextOverflow.Ellipsis
         )
 
-        Spacer(Modifier.height(12.dp))
+        TextButton(
+            onClick = { showFullVerse = true },
+            modifier = Modifier
+                .align(Alignment.End)
+                .testTag("today_read_full_verse_button")
+        ) {
+            Text(
+                text = "Read full passage",
+                color = g.devotionalGold,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+            )
+        }
+
+        Spacer(Modifier.height(4.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),

@@ -117,21 +117,15 @@ class FreedomViewModel(application: Application) : AndroidViewModel(application)
     private val _isFetchingVerse = MutableStateFlow(false)
     val isFetchingVerse: StateFlow<Boolean> = _isFetchingVerse.asStateFlow()
 
-    private var verseOffset: Int = 0
-    // "all" means the complete curated scripture catalog; otherwise a family prefix.
-    private var selectedScripturePrefix: String = scripturePrefixFor(_currentVerse.value.id)
+    // Start with the complete library, regardless of which book supplied today's verse.
+    private var selectedScripturePrefix: String = "all"
+    private var verseOffset: Int = KrishnaSmaranamCatalog.VEDABASE_108_REFS
+        .indexOfFirst { it.id == _currentVerse.value.id }.coerceAtLeast(0)
     private fun selectedScriptureRefs() =
         KrishnaSmaranamCatalog.VEDABASE_108_REFS.filter {
             selectedScripturePrefix == "all" || it.id.startsWith(selectedScripturePrefix)
         }
     private var verseFetchJob: Job? = null
-
-    private fun scripturePrefixFor(id: String): String = when {
-        id.startsWith("sb_") -> "sb_"
-        id.startsWith("cc_") -> "cc_"
-        id.startsWith("noi_") -> "noi_"
-        else -> "bg_"
-    }
 
     /**
      * Selects a scripture family explicitly. The selected family is kept for refresh
@@ -442,7 +436,7 @@ class FreedomViewModel(application: Application) : AndroidViewModel(application)
     fun nextDevotionalVerse() {
         verseOffset += 1
         val (todayKey, dayOfYear) = todayDateKeyAndDayOfYear()
-        val scriptureRefs = KrishnaSmaranamCatalog.VEDABASE_108_REFS.filter { it.id.startsWith(selectedScripturePrefix) }
+        val scriptureRefs = selectedScriptureRefs()
         val nextRef = scriptureRefs.getOrNull(Math.floorMod(verseOffset, scriptureRefs.size))
             ?: KrishnaSmaranamCatalog.refForDay(dayOfYear, verseOffset)
 

@@ -339,7 +339,15 @@ private fun FreedomBottomNavBar(
                             translationX = animatedIndex * tabWidthPx
                         }
                         .clip(DockCapsuleShape)
-                        .background(g.primarySoft)
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    g.primaryAccent.copy(alpha = if (g.isDark) 0.20f else 0.12f),
+                                    g.shieldActive.copy(alpha = if (g.isDark) 0.14f else 0.10f)
+                                )
+                            )
+                        )
+                        .border(1.dp, g.primaryAccent.copy(alpha = 0.16f), DockCapsuleShape)
                 )
 
                 Row(
@@ -349,6 +357,11 @@ private fun FreedomBottomNavBar(
                     tabs.forEach { tab ->
                         val selected = tab == currentTab
                         val interactionSource = remember { MutableInteractionSource() }
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (selected) 1.08f else 1f,
+                            animationSpec = tween(durationMillis = 180),
+                            label = "dock_icon_scale"
+                        )
                         val contentColor by animateColorAsState(
                             targetValue = if (selected) g.primaryAccent else g.textSecondary,
                             animationSpec = tween(durationMillis = 150),
@@ -377,7 +390,12 @@ private fun FreedomBottomNavBar(
                                 imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                                 contentDescription = tab.label,
                                 tint = contentColor,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .graphicsLayer {
+                                        scaleX = iconScale
+                                        scaleY = iconScale
+                                    }
                             )
                             Spacer(Modifier.height(3.dp))
                             Text(

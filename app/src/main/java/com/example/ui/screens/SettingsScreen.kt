@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.blocker.PermissionStatusChecker
 import com.example.domain.DndMode
 import com.example.domain.FilterUpdateFrequency
@@ -196,14 +197,31 @@ private fun SettingsRootView(
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item(key = "settings_title") {
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp, bottom = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
+                    text = "MAKE SMARANAM YOURS",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.5.sp
+                    ),
+                    color = g.devotionalGold
+                )
+                Text(
                     text = "Settings",
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
                     color = g.textPrimary
+                )
+                Text(
+                    text = "Fine-tune your focus environment and experience.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = g.textSecondary
                 )
             }
         }
