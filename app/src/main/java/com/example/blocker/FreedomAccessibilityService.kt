@@ -71,11 +71,8 @@ class FreedomAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var overlayManager: FreedomOverlayManager
 
-    @Volatile
-    private var lastEnforcementKey: String = ""
-
-    @Volatile
-    private var lastEnforcementTimeMs: Long = 0L
+    // Per-target throttling prevents one busy package from suppressing enforcement for another.
+    private val lastEnforcementTimesMs = ConcurrentHashMap<String, Long>()
 
     @Volatile
     private var lastContentScanMs: Long = 0L
@@ -487,11 +484,25 @@ class FreedomAccessibilityService : AccessibilityService() {
         val container = (applicationContext as? FreedomApplication)?.container ?: return
         val appLabel = container.installedAppsProvider.getAppLabel(blockedPackage)
 
-        // 1. Immediately evict to Home screen
+        // 1. Immediately evict to Home screen.
         performGlobalAction(GLOBAL_ACTION_HOME)
 
-        // 2. Kill background processes right after leaving foreground
+        // 2. Android may ignore killBackgroundProcesses while a task remains foreground.
+        // Re-check once after the transition settles; if the blocked app is still visible,
+        // issue one bounded second eviction (never an unbounded retry loop).
         scheduleBackgroundProcessKill(blockedPackage)
+        mainHandler.postDelayed({
+            val stillVisible = runCatching {
+                windows.any { window ->
+                    window.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
+                        window.root?.packageName?.toString() == blockedPackage
+                }
+            }.getOrDefault(false)
+            if (stillVisible) {
+                performGlobalAction(GLOBAL_ACTION_HOME)
+                scheduleBackgroundProcessKill(blockedPackage)
+            }
+        }, 850L)
 
         // 3. Clean heads-up focus notification
         FreedomBlockNotifier.showBlockedAlert(
@@ -901,12 +912,20 @@ class FreedomAccessibilityService : AccessibilityService() {
 
     private fun shouldThrottle(key: String, windowMs: Long): Boolean {
         val nowElapsed = SystemClock.elapsedRealtime()
-        if (key == lastEnforcementKey && (nowElapsed - lastEnforcementTimeMs) < windowMs) {
-            return true
+        return synchronized(lastEnforcementTimesMs) {
+            val previous = lastEnforcementTimesMs[key]
+            if (previous != null && nowElapsed - previous < windowMs) {
+                true
+            } else {
+                lastEnforcementTimesMs[key] = nowElapsed
+                // Keep this small even if many different apps are opened during one session.
+                if (lastEnforcementTimesMs.size > 128) {
+                    val cutoff = nowElapsed - 60_000L
+                    lastEnforcementTimesMs.entries.removeAll { it.value < cutoff }
+                }
+                false
+            }
         }
-        lastEnforcementKey = key
-        lastEnforcementTimeMs = nowElapsed
-        return false
     }
 
     // =========================================================================
