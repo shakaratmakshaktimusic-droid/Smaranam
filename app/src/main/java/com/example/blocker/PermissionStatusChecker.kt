@@ -26,7 +26,7 @@ data class GuardPermissionStatus(
     val batteryOptimizationIgnored: Boolean
 ) {
     val isCoreBlockingReady: Boolean
-        get() = accessibilityEnabled || accessibilityServiceConnected
+        get() = accessibilityEnabled && accessibilityServiceConnected
 
     val readinessScore: Int
         get() = listOf(

@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +39,9 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +51,8 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +67,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -104,6 +112,7 @@ fun TodayScreen(
     isFetchingVerseFlow: StateFlow<Boolean>,
     onUpdateDailyOffering: (String) -> Unit,
     onNextVerse: () -> Unit,
+    onSelectScripture: (String) -> Unit,
     onStartSessionClick: () -> Unit,
     onStopSession: () -> Unit,
     onExtendSession: (Int) -> Unit,
@@ -201,7 +210,8 @@ fun TodayScreen(
             DailyVerseBannerCard(
                 currentVerseFlow = currentVerseFlow,
                 isFetchingVerseFlow = isFetchingVerseFlow,
-                onNextVerse = onNextVerse
+                onNextVerse = onNextVerse,
+                onSelectScripture = onSelectScripture
             )
         }
 
@@ -598,15 +608,28 @@ private fun CollapsibleSectionHeader(
 private fun DailyVerseBannerCard(
     currentVerseFlow: StateFlow<DevotionalVerse>,
     isFetchingVerseFlow: StateFlow<Boolean>,
-    onNextVerse: () -> Unit
+    onNextVerse: () -> Unit,
+    onSelectScripture: (String) -> Unit
 ) {
     val g = FreedomGlass.colors
     val context = LocalContext.current
     val haptics = rememberFreedomHaptics()
     val verse by currentVerseFlow.collectAsStateWithLifecycle()
     val isFetching by isFetchingVerseFlow.collectAsStateWithLifecycle()
+    var showFullVerse by remember { mutableStateOf(false) }
+    var selectedScriptureFilter by remember {
+        mutableStateOf(
+            when {
+                verse.id.startsWith("sb_") -> "sb_"
+                verse.id.startsWith("cc_") -> "cc_"
+                verse.id.startsWith("noi_") -> "noi_"
+                else -> "bg_"
+            }
+        )
+    }
 
     GlassCard(
+        onClick = { showFullVerse = true },
         accentBorderColor = g.devotionalGold.copy(alpha = 0.45f),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
         modifier = Modifier.testTag("today_daily_verse_card")
@@ -626,7 +649,7 @@ private fun DailyVerseBannerCard(
                 PeacockFeatherEmblem(size = 15.dp, contentDesc = null)
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = verse.pillar.label,
+                    text = verse.citation,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.4.sp
@@ -661,6 +684,54 @@ private fun DailyVerseBannerCard(
             }
         }
 
+        var scriptureMenuExpanded by remember { mutableStateOf(false) }
+        val selectedScripture = when (selectedScriptureFilter) {
+            "all" -> "All Scriptures"
+            "sb_" -> "Srimad Bhagavatam"
+            "cc_" -> "Chaitanya Charitamrita"
+            "noi_" -> "Sri Upadesamrita"
+            else -> "Bhagavad Gita"
+        }
+        Box(modifier = Modifier.fillMaxWidth()) {
+            TextButton(
+                onClick = { scriptureMenuExpanded = true },
+                modifier = Modifier.testTag("scripture_selector")
+            ) {
+                Text(
+                    text = "READING FROM  ·  $selectedScripture",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = g.primaryAccent
+                )
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = "Choose scripture",
+                    tint = g.primaryAccent
+                )
+            }
+            DropdownMenu(
+                expanded = scriptureMenuExpanded,
+                onDismissRequest = { scriptureMenuExpanded = false }
+            ) {
+                listOf(
+                    "all" to "All Scriptures",
+                    "bg_" to "Bhagavad Gita",
+                    "sb_" to "Srimad Bhagavatam",
+                    "cc_" to "Chaitanya Charitamrita",
+                    "noi_" to "Sri Upadesamrita"
+                ).forEach { (prefix, title) ->
+                    DropdownMenuItem(
+                        text = { Text(title) },
+                        onClick = {
+                            scriptureMenuExpanded = false
+                            selectedScriptureFilter = prefix
+                            onSelectScripture(prefix)
+                        },
+                        modifier = Modifier.testTag("scripture_option_$prefix")
+                    )
+                }
+            }
+        }
+
         if (verse.sanskritIast.isNotBlank()) {
             Spacer(Modifier.height(4.dp))
             Text(
@@ -671,7 +742,9 @@ private fun DailyVerseBannerCard(
                     fontSize = 13.5.sp,
                     lineHeight = 20.5.sp
                 ),
-                color = g.devotionalGold
+                color = g.devotionalGold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(10.dp))
             SacredTilakDivider()
@@ -687,7 +760,9 @@ private fun DailyVerseBannerCard(
                 fontSize = 14.5.sp,
                 lineHeight = 22.sp
             ),
-            color = g.textPrimary
+            color = g.textPrimary,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
         )
 
         Spacer(Modifier.height(12.dp))
@@ -723,6 +798,111 @@ private fun DailyVerseBannerCard(
             )
         }
     }
+
+    if (showFullVerse) {
+        Dialog(
+            onDismissRequest = { showFullVerse = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 18.dp),
+                shape = RoundedCornerShape(28.dp),
+                color = g.glassSurfaceElevated,
+                border = BorderStroke(1.dp, g.devotionalGold.copy(alpha = 0.35f))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "DAILY SCRIPTURE",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.5.sp
+                            ),
+                            color = g.devotionalGold
+                        )
+                        TextButton(onClick = { showFullVerse = false }) {
+                            Text("Close", color = g.devotionalGold)
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        PeacockFeatherEmblem(size = 42.dp, contentDesc = null)
+                        Text(
+                            text = verse.citation,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = LoraFontFamily,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = g.textPrimary
+                        )
+                        Text(
+                            text = verse.pillar.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = g.textSecondary
+                        )
+                    }
+                    SacredTilakDivider()
+                    Text(
+                        text = "Sanskrit",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = g.devotionalGold
+                    )
+                    Text(
+                        text = verse.sanskritIast.ifBlank { "Sanskrit text is not available for this verse." },
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontFamily = LoraFontFamily,
+                            fontSize = 19.sp,
+                            lineHeight = 32.sp
+                        ),
+                        color = g.textPrimary
+                    )
+                    SacredTilakDivider()
+                    Text(
+                        text = "Translation",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = g.devotionalGold
+                    )
+                    Text(
+                        text = verse.englishTranslation,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontFamily = LoraFontFamily,
+                            fontSize = 17.sp,
+                            lineHeight = 29.sp
+                        ),
+                        color = g.textPrimary
+                    )
+                    Text(
+                        text = "Source: Vedabase",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = g.textSecondary
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(verse.vedabaseUrl)))
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Read original commentary")
+                    }
+                }
+            }
+        }
+    }
+
 }
 
 /**
