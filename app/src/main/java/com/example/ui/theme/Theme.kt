@@ -126,17 +126,62 @@ fun FreedomTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     content: @Composable () -> Unit
 ) {
-    val useDark = when (themeMode) {
-        ThemeMode.DARK -> true
-        ThemeMode.LIGHT -> false
+    val isDark = when (themeMode) {
+        ThemeMode.DARK, ThemeMode.DIVINE_DUSK, ThemeMode.MIDNIGHT_BHAKTI,
+        ThemeMode.SACRED_FOREST -> true
+        ThemeMode.LIGHT, ThemeMode.VRINDAVAN_MORNING, ThemeMode.LOTUS_SERENITY,
+        ThemeMode.VEDIC_HERITAGE -> false
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
-    val glassPalette = if (useDark) DarkGlassPalette else LightGlassPalette
-    val m3Scheme = if (useDark) FreedomDarkColorScheme else FreedomLightColorScheme
+
+    val base = if (isDark) DarkGlassPalette else LightGlassPalette
+    val devotional = SmaranamTheme.fromId(themeMode.id).palette
+    val usesDevotionalPalette = themeMode !in setOf(ThemeMode.SYSTEM, ThemeMode.DARK, ThemeMode.LIGHT)
+
+    val glassPalette = if (usesDevotionalPalette) {
+        base.copy(
+            bgTop = devotional.background,
+            bgBottom = devotional.elevatedBackground,
+            orbGlow = devotional.secondaryAccent.copy(alpha = 0.34f),
+            glassSurface = devotional.elevatedBackground.copy(alpha = 0.91f),
+            glassSurfaceElevated = devotional.elevatedBackground.copy(alpha = 0.97f),
+            glassBorder = devotional.accent.copy(alpha = 0.25f),
+            divider = devotional.secondaryAccent.copy(alpha = 0.16f),
+            navSurface = devotional.background.copy(alpha = 0.97f),
+            primaryAccent = devotional.accent,
+            onPrimaryAccent = if (isDark) Color(0xFF17131A) else Color(0xFFFFFDF8),
+            primarySoft = devotional.accent.copy(alpha = 0.16f),
+            devotionalGold = devotional.accent,
+            textPrimary = devotional.textPrimary,
+            textSecondary = devotional.textSecondary,
+            textMuted = devotional.textSecondary.copy(alpha = 0.72f),
+            shieldActive = devotional.secondaryAccent
+        )
+    } else base
+
+    val baseScheme = if (isDark) FreedomDarkColorScheme else FreedomLightColorScheme
+    val colorScheme = if (usesDevotionalPalette) {
+        baseScheme.copy(
+            primary = devotional.accent,
+            onPrimary = glassPalette.onPrimaryAccent,
+            primaryContainer = devotional.accent.copy(alpha = 0.22f),
+            onPrimaryContainer = devotional.textPrimary,
+            secondary = devotional.secondaryAccent,
+            onSecondary = if (isDark) Color(0xFF071A15) else Color(0xFFFFFDF8),
+            tertiary = devotional.accent,
+            background = devotional.background,
+            onBackground = devotional.textPrimary,
+            surface = devotional.elevatedBackground,
+            onSurface = devotional.textPrimary,
+            surfaceVariant = devotional.elevatedBackground,
+            onSurfaceVariant = devotional.textSecondary,
+            outline = devotional.accent.copy(alpha = 0.32f)
+        )
+    } else baseScheme
 
     CompositionLocalProvider(LocalFreedomGlassColors provides glassPalette) {
         MaterialTheme(
-            colorScheme = m3Scheme,
+            colorScheme = colorScheme,
             typography = FreedomTypography,
             content = content
         )
