@@ -601,7 +601,8 @@ private fun DailyFocusHeroCard(
                     fontSize = 31.sp,
                     lineHeight = 37.sp
                 ),
-                color = g.textPrimary
+                color = g.textPrimary,
+                modifier = Modifier.fillMaxWidth(0.78f)
             )
             Text(
                 text = if (isSessionActive) {
