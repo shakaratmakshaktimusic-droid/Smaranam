@@ -725,16 +725,8 @@ private fun DailyVerseBannerCard(
     val verse by currentVerseFlow.collectAsStateWithLifecycle()
     val isFetching by isFetchingVerseFlow.collectAsStateWithLifecycle()
     var showFullVerse by remember { mutableStateOf(false) }
-    var selectedScriptureFilter by remember {
-        mutableStateOf(
-            when {
-                verse.id.startsWith("sb_") -> "sb_"
-                verse.id.startsWith("cc_") -> "cc_"
-                verse.id.startsWith("noi_") -> "noi_"
-                else -> "bg_"
-            }
-        )
-    }
+    // Default to the combined library; the daily verse's source is not a filter choice.
+    var selectedScriptureFilter by remember { mutableStateOf("all") }
 
     GlassCard(
         onClick = { showFullVerse = true },
@@ -766,14 +758,13 @@ private fun DailyVerseBannerCard(
                 )
             }
 
-            IconButton(
+            TextButton(
                 onClick = {
                     haptics.tap()
                     onNextVerse()
                 },
-                modifier = Modifier
-                    .size(48.dp)
-                    .testTag("today_next_verse_button")
+                enabled = !isFetching,
+                modifier = Modifier.testTag("today_next_verse_button")
             ) {
                 if (isFetching) {
                     CircularProgressIndicator(
@@ -784,11 +775,17 @@ private fun DailyVerseBannerCard(
                 } else {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Show another Vedabase verse",
-                        tint = g.textSecondary,
-                        modifier = Modifier.size(19.dp)
+                        contentDescription = null,
+                        tint = g.devotionalGold,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = if (isFetching) "Loading" else "Refresh",
+                    color = g.devotionalGold,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                )
             }
         }
 
