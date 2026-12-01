@@ -43,7 +43,13 @@ enum class WebsiteCategory(
 enum class ThemeMode(val id: String, val label: String) {
     SYSTEM("SYSTEM", "System"),
     DARK("DARK", "Forest Dark"),
-    LIGHT("LIGHT", "Clean Light");
+    LIGHT("LIGHT", "Clean Light"),
+    DIVINE_DUSK("divine_dusk", "Divine Dusk"),
+    VRINDAVAN_MORNING("vrindavan_morning", "Vrindavan Morning"),
+    LOTUS_SERENITY("lotus_serenity", "Lotus Serenity"),
+    VEDIC_HERITAGE("vedic_heritage", "Vedic Heritage"),
+    MIDNIGHT_BHAKTI("midnight_bhakti", "Midnight Bhakti"),
+    SACRED_FOREST("sacred_forest", "Sacred Forest");
 
     companion object {
         fun fromId(id: String?): ThemeMode = entries.firstOrNull { it.id == id } ?: SYSTEM
