@@ -1,5 +1,7 @@
 package com.example.domain
 
+import java.net.IDN
+
 /**
  * Pure Kotlin URL / hostname normalizer, 64-bit FNV-1a domain hasher,
  * and highest-precedence Website Allowlist matcher (supporting both domain
@@ -12,7 +14,7 @@ object DomainBlockMatcher {
         Regex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$")
 
     private val URL_EXTRACT_REGEX = Regex(
-        pattern = "(?:https?://)?([a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)+)(?::\\d+)?(/[^\\s]*)?",
+        pattern = "(?:https?://)?([\\p{L}\\p{N}-]+(?:\\.[\\p{L}\\p{N}-]+)+)(?::\\d+)?(/[^\\s]*)?",
         option = RegexOption.IGNORE_CASE
     )
 
@@ -46,6 +48,10 @@ object DomainBlockMatcher {
             cleaned = cleaned.substring(0, colonIdx)
         }
         cleaned = cleaned.trimEnd('.')
+        // Canonicalize internationalized domain names to ASCII/Punycode before matching.
+        cleaned = runCatching {
+            IDN.toASCII(cleaned, IDN.USE_STD3_ASCII_RULES).lowercase()
+        }.getOrNull() ?: return null
         cleaned = stripCommonPrefixes(cleaned)
 
         return if (DOMAIN_REGEX.matches(cleaned)) cleaned else null
@@ -85,9 +91,8 @@ object DomainBlockMatcher {
         val trimmed = rawText.trim()
 
         val match = URL_EXTRACT_REGEX.find(trimmed) ?: return null
-        val rawHost = match.groupValues.getOrNull(1)?.lowercase()?.trimEnd('.') ?: return null
-        val host = stripCommonPrefixes(rawHost)
-        if (!DOMAIN_REGEX.matches(host)) return null
+        val rawHost = match.groupValues.getOrNull(1) ?: return null
+        val host = normalizeDomain(rawHost) ?: return null
 
         val rawPath = match.groupValues.getOrNull(2).orEmpty().trimEnd('/')
         val fullUrl = if (rawPath.isNotEmpty() && rawPath != "/") {
