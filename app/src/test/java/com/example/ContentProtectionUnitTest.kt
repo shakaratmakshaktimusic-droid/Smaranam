@@ -1494,4 +1494,33 @@ class ContentProtectionUnitTest {
         assertEquals(1, filtered.size)
         assertEquals("@veritasium", filtered.first().handle)
     }
+
+    @Test
+    fun alwaysOnAdultFilter_blocksExplicitImageSearchPhrasesAndObfuscatedSpellings() {
+        val explicit = listOf(
+            "naked photo full",
+            "nude pictures",
+            "naked images",
+            "n*k*d photo",
+            "pr*n videos"
+        )
+        explicit.forEach { query ->
+            assertTrue("Expected explicit query to be flagged: $query",
+                InAppAdultFilterEngine.evaluateQueryOrUrl(query).isFlagged)
+        }
+    }
+
+    @Test
+    fun alwaysOnAdultFilter_doesNotBlockOrdinaryBiologyAndAnatomyStudyQueries() {
+        val educational = listOf(
+            "human biology class 9",
+            "labelled diagram of the human heart",
+            "human digestive system anatomy diagram",
+            "cell structure biology textbook"
+        )
+        educational.forEach { query ->
+            assertFalse("Ordinary educational query should remain allowed: $query",
+                InAppAdultFilterEngine.evaluateQueryOrUrl(query).isFlagged)
+        }
+    }
 }
