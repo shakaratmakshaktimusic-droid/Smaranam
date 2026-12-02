@@ -136,19 +136,19 @@ jobs:
       - name: Upload Freedom Signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: smaranam-v2.1.1.1-release-apk
+          name: smaranam-v2.1.1-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish Smaranam 2.1.1.1 GitHub Release
+      - name: Publish Smaranam 2.1.1 GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK_PATH="app/build/outputs/apk/release/app-release.apk"
           NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
           cat > "$NOTES_FILE" <<'EOF'
-          ## Smaranam 2.1.1.1
+          ## Smaranam 2.1.1
 
           Built from the original `main` branch with the PiP dismissal reliability fix.
 
