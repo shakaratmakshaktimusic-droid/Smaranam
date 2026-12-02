@@ -307,19 +307,14 @@ object YouTubeAccessibilityInspector {
                 !hasWatchPlayer &&
                 !hasShortsContainer
             ) {
-                val hasCanonicalChannelIdentity = text.startsWith("@") ||
-                    desc.startsWith("@") ||
-                    text.contains("youtube.com/@", ignoreCase = true) ||
-                    desc.contains("youtube.com/@", ignoreCase = true) ||
-                    text.contains("/channel/UC", ignoreCase = true) ||
-                    desc.contains("/channel/UC", ignoreCase = true) ||
-                    YouTubeStudyEngine.isValidPermanentChannelId(text) ||
-                    YouTubeStudyEngine.isValidPermanentChannelId(desc)
-                val isChannelAvatarOrRow = resId.contains("channel") ||
-                    resId.contains("subscription") ||
-                    lowerDesc.startsWith("go to channel") ||
-                    (node.isClickable && hasCanonicalChannelIdentity)
-                if (isChannelAvatarOrRow) {
+                // Morphe often exposes the channel handle on a descendant (the second
+                // text line), while the clickable row container itself has no text/description.
+                // Always inspect clickable row containers before deciding whether they are
+                // subscription rows; requiring identity on the container silently drops them.
+                val hasChannelRowResource = resId.contains("channel") || resId.contains("subscription")
+                val hasChannelNavigationCue = lowerDesc.startsWith("go to channel")
+                val isPotentialChannelRow = node.isClickable || hasChannelRowResource || hasChannelNavigationCue
+                if (isPotentialChannelRow) {
                     node.getBoundsInScreen(bounds)
                     val isListRowGeometry = bounds.top >= searchTopBarMaxY &&
                         bounds.bottom <= bottomDockMinY &&
@@ -328,7 +323,22 @@ object YouTubeAccessibilityInspector {
                     if (isListRowGeometry) {
                         val rowTokens = collectCompactRowTokens(node, limit = 10)
                         val rowCandidate = YouTubeSubscriptionSyncEngine.extractSubscribedChannelFromRowText(rowTokens)
-                        if (rowCandidate != null && seenSubscriptionKeys.add(rowCandidate.lookupKey)) {
+                        val hasCanonicalIdentityInRow = rowTokens.any { token ->
+                            val value = token.trim()
+                            value.startsWith("@") ||
+                                value.contains("youtube.com/@", ignoreCase = true) ||
+                                value.contains("/channel/UC", ignoreCase = true) ||
+                                YouTubeStudyEngine.isValidPermanentChannelId(value)
+                        }
+                        // Generic clickable feed cards are not enough. They are accepted only
+                        // when the row itself contains a canonical handle/channel ID. A row
+                        // with an explicit channel/subscription resource or "Go to channel"
+                        // accessibility cue may use its channel title as a fallback.
+                        val hasExplicitChannelCue = hasChannelRowResource || hasChannelNavigationCue
+                        val isCredibleSubscriptionRow = hasCanonicalIdentityInRow || hasExplicitChannelCue
+                        if (rowCandidate != null && isCredibleSubscriptionRow &&
+                            seenSubscriptionKeys.add(rowCandidate.lookupKey)
+                        ) {
                             subscriptionCandidates.add(rowCandidate)
                         }
                     }
