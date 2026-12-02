@@ -470,7 +470,10 @@ object InAppAdultFilterEngine {
     }
 
     internal fun normalizeUnicodeForMatching(raw: String): String {
-        val nfkc = Normalizer.normalize(raw, Normalizer.Form.NFKC).lowercase().trim()
+        val decoded = runCatching {
+            java.net.URLDecoder.decode(raw.replace("+", "%2B"), Charsets.UTF_8.name())
+        }.getOrDefault(raw)
+        val nfkc = Normalizer.normalize(decoded, Normalizer.Form.NFKC).lowercase().trim()
         // Only strip Latin diacritics; do NOT decompose Devanagari matras or Arabic vowel marks
         val sb = StringBuilder(nfkc.length)
         for (ch in nfkc) {
