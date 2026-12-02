@@ -2159,10 +2159,7 @@ class FreedomAccessibilityService : AccessibilityService() {
         @Volatile
         private var instance: FreedomAccessibilityService? = null
 
-        @Volatile
             private set
-
-        @Volatile
 
         private val _isRunning = MutableStateFlow(false)
         val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
