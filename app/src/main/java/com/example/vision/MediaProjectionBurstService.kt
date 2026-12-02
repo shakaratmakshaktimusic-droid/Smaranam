@@ -8,6 +8,8 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
@@ -58,6 +60,44 @@ class MediaProjectionBurstService : Service() {
     private var densityDpi: Int = DisplayMetrics.DENSITY_DEFAULT
 
     private val readerLock = Any()
+    private var screenOffReceiverRegistered = false
+
+    // MediaProjection is deliberately stopped on screen-off. Android then returns visual
+    // inspection to AccessibilityService.takeScreenshot() without retaining a capture session.
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                Log.i(TAG, "Screen turned off; stopping optional MediaProjection burst mode.")
+                tearDownProjection()
+                stopSelf()
+            }
+        }
+    }
+
+    private fun registerScreenOffReceiver() {
+        if (screenOffReceiverRegistered) return
+        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(screenOffReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(screenOffReceiver, filter)
+            }
+            screenOffReceiverRegistered = true
+        } catch (t: Throwable) {
+            Log.w(TAG, "Could not register screen-off receiver: ${t.message}")
+        }
+    }
+
+    private fun unregisterScreenOffReceiver() {
+        if (!screenOffReceiverRegistered) return
+        try {
+            unregisterReceiver(screenOffReceiver)
+        } catch (_: Throwable) {
+        }
+        screenOffReceiverRegistered = false
+    }
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -188,9 +228,7 @@ class MediaProjectionBurstService : Service() {
             )
         }
 
-        activeInstance = this
-        _isActive.value = true
-    }
+        registerScreenOffReceiver()\n        activeInstance = this\n        _isActive.value = true\n    }
 
     /**
      * Pulls the single latest frame from the low-res ImageReader strictly on demand.
@@ -263,8 +301,7 @@ class MediaProjectionBurstService : Service() {
         return w to h
     }
 
-    private fun tearDownProjection() {
-        if (activeInstance === this) {
+    private fun tearDownProjection() {\n        unregisterScreenOffReceiver()\n        if (activeInstance === this) {
             activeInstance = null
         }
         _isActive.value = false
