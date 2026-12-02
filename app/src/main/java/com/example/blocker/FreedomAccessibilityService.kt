@@ -1735,13 +1735,16 @@ class FreedomAccessibilityService : AccessibilityService() {
             }
 
             YouTubeStudyEngine.PlaybackCutAction.CLOSE_MINIPLAYER_ONLY -> {
+                // Pause FIRST, even when the close button is immediately available.
+                // Closing the in-app miniplayer alone can leave its media session playing
+                // audio in the background (including through the notification shade).
+                YouTubeAccessibilityInspector.tryPauseActiveVideo(root)
                 val closed = YouTubeAccessibilityInspector.tryCloseMiniPlayer(root, screenWidth, screenHeight)
                 if (!closed) {
-                    YouTubeAccessibilityInspector.tryPauseActiveVideo(root)
                     val liveBounds = miniPlayerBounds
                         ?: YouTubeAccessibilityInspector.findLiveMiniPlayerBounds(root, screenWidth, screenHeight)
                     if (liveBounds != null && liveBounds.width() > 0) {
-                        // Tap rightmost Close (×) corner of the miniplayer bar directly
+                        // Tap rightmost Close (×) corner only after playback has been paused.
                         val tapX = (liveBounds.right - (26f * resources.displayMetrics.density))
                             .coerceIn(liveBounds.left + 8f, screenWidth - 8f)
                         val tapY = liveBounds.exactCenterY().coerceIn(8f, screenHeight - 8f)
