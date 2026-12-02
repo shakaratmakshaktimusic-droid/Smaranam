@@ -355,7 +355,11 @@ object InAppAdultFilterEngine {
         // Expand deliberately obfuscated tokens before scoring. This stays local and
         // conservative: only well-known adult-search spellings are expanded; arbitrary
         // educational vocabulary is not rewritten.
-        val baseTokens = UNICODE_TOKEN_SPLIT_REGEX.split(normalized).filter { it.length >= 2 }
+        val deobfuscatedText = normalized.replace(
+            Regex("(?<=\\p{L})[\\p{P}\\p{S}]+(?=\\p{L})"),
+            ""
+        )
+        val baseTokens = UNICODE_TOKEN_SPLIT_REGEX.split(deobfuscatedText).filter { it.length >= 2 }
         val tokens = baseTokens.flatMap { token ->
             val expanded = expandObfuscatedAdultToken(token)
             if (expanded == token) listOf(token) else listOf(token, expanded)
