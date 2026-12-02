@@ -680,7 +680,17 @@ object YouTubeAccessibilityInspector {
             visibleCardSnippets = dedupedCards,
             isSubscribedToActiveChannel = isSubscribedToActiveChannel,
             isSubscriptionsListScreen = isSubscriptionsListScreen,
-            subscriptionListCandidates = if (isSubscriptionsListScreen || (collectSubscriptionRows && hasSubscriptionsSelectedTab)) {
+            // Guided Scan is an explicit user action. Some Morphe builds omit the
+            // official YouTube "All subscriptions" header/selected-tab accessibility
+            // nodes, even while exposing the channel rows themselves. Accept captured
+            // rows when the tree supplies independent subscription-list evidence OR
+            // at least three distinct channel rows (a repeated-list structural signal).
+            subscriptionListCandidates = if (
+                isSubscriptionsListScreen ||
+                (collectSubscriptionRows && subscriptionCandidates.isNotEmpty() &&
+                    (hasSubscriptionsSelectedTab || hasAllSubscriptionsHeader ||
+                        hasSubscriptionsManageCue || subscriptionCandidates.size >= 3))
+            ) {
                 subscriptionCandidates
             } else {
                 emptyList()
