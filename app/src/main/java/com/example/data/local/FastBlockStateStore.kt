@@ -252,6 +252,8 @@ class FastBlockStateStore(context: Context) {
                 safeSearchEnabled = true,
                 blockUnverifiedSearchEnginesInStrictMode = true,
                 inAppAdultFilterEnabled = true,
+                visualProtectionEnabled = true,
+                strictRomanticKissingEnabled = prefs.getBoolean(KEY_STRICT_ROMANTIC_KISSING, true),
                 blockImageSearchInStrictMode = true,
                 blockUnfilterableAppsInStrictMode = true
             )
@@ -266,6 +268,7 @@ class FastBlockStateStore(context: Context) {
             safeSearchEnabled = true,
             blockUnverifiedSearchEnginesInStrictMode = true,
             inAppAdultFilterEnabled = true,
+            visualProtectionEnabled = true,
             blockImageSearchInStrictMode = true,
             blockUnfilterableAppsInStrictMode = true
         )
@@ -279,6 +282,8 @@ class FastBlockStateStore(context: Context) {
             .putBoolean(KEY_SAFE_SEARCH_ENABLED, true)
             .putBoolean(KEY_BLOCK_UNVERIFIED_SEARCH, true)
             .putBoolean(KEY_IN_APP_ADULT_FILTER, true)
+            .putBoolean(KEY_VISUAL_PROTECTION_ENABLED, true)
+            .putBoolean(KEY_STRICT_ROMANTIC_KISSING, enforced.strictRomanticKissingEnabled)
             .putBoolean(KEY_BLOCK_IMAGE_SEARCH_STRICT, true)
             .putBoolean(KEY_BLOCK_UNFILTERABLE_APPS_STRICT, true)
             .apply()
@@ -523,6 +528,8 @@ class FastBlockStateStore(context: Context) {
         private const val KEY_SAFE_SEARCH_ENABLED = "cp_safe_search_enabled"
         private const val KEY_BLOCK_UNVERIFIED_SEARCH = "cp_block_unverified_search"
         private const val KEY_IN_APP_ADULT_FILTER = "cp_in_app_adult_filter"
+        private const val KEY_VISUAL_PROTECTION_ENABLED = "cp_visual_protection_enabled"
+        private const val KEY_STRICT_ROMANTIC_KISSING = "cp_strict_romantic_kissing"
         private const val KEY_BLOCK_IMAGE_SEARCH_STRICT = "cp_block_image_search_strict"
         private const val KEY_BLOCK_UNFILTERABLE_APPS_STRICT = "cp_block_unfilterable_apps_strict"
         private const val KEY_APPROVED_YT_IDS = "cp_approved_yt_ids"

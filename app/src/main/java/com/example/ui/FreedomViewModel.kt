@@ -100,6 +100,10 @@ class FreedomViewModel(application: Application) : AndroidViewModel(application)
     private val fastStore = container.fastStore
     private val vedabaseService = VedabaseVerseService()
     val permissionChecker = container.permissionChecker
+    val visualRuntimeStats: StateFlow<com.example.vision.VisualRuntimeStats> =
+        container.visualClassifier.stats
+    val mediaProjectionBurstActive: StateFlow<Boolean> =
+        com.example.vision.MediaProjectionBurstService.isActive
 
     private val _installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
     private val _isLoadingApps = MutableStateFlow(true)
@@ -872,6 +876,10 @@ class FreedomViewModel(application: Application) : AndroidViewModel(application)
 
     fun setYouTubeAutoSyncSubscriptions(enabled: Boolean) {
         applyContentProtectionUpdate { it.copy(youtubeAutoSyncSubscriptionsEnabled = enabled) }
+    }
+
+    fun setStrictRomanticKissingEnabled(enabled: Boolean) {
+        applyContentProtectionUpdate { it.copy(strictRomanticKissingEnabled = enabled) }
     }
 
     fun startGuidedSubscriptionScan() {

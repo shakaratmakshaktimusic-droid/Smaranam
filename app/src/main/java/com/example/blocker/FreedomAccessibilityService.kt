@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.ContextCompat
+import android.graphics.Bitmap
 import android.graphics.Path
 import android.graphics.Rect
 import android.media.AudioAttributes
@@ -17,8 +18,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Browser
+import android.view.Display
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -37,7 +40,14 @@ import com.example.domain.YouTubeChannelVerificationTracker
 import com.example.domain.YouTubeClientRegistry
 import com.example.domain.YouTubeStudyEngine
 import com.example.domain.YouTubeSubscriptionSyncEngine
+import com.example.vision.AdaptiveVisualScheduler
+import com.example.vision.MediaProjectionBurstService
+import com.example.vision.VisualAnalysisContext
+import com.example.vision.VisualDecision
+import com.example.vision.VisualFrameAnalysisResult
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -198,6 +208,30 @@ class FreedomAccessibilityService : AccessibilityService() {
         recheckActiveWindowsNow()
     }
 
+    // On-device LiteRT visual capture state (zero-delay explicit block + borderline burst recheck)
+    private val visualCaptureInFlight = AtomicBoolean(false)
+
+    @Volatile
+    private var lastVisualCaptureElapsedMs: Long = 0L
+
+    @Volatile
+    private var activeVisualForegroundPkg: String = ""
+
+    private val visualScreenshotCallbackExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "SmaranamShotCb").apply { isDaemon = true }
+    }
+
+    private val visualRecheckRunnable = Runnable {
+        recheckActiveWindowsNow()
+    }
+
+    private val visualIdleUnloadRunnable = Runnable {
+        val container = (applicationContext as? FreedomApplication)?.container ?: return@Runnable
+        serviceScope.launch {
+            container.visualClassifier.releaseIdleModels(force = false)
+        }
+    }
+
     @Volatile
     private var lastScheduleReconcileElapsedMs: Long = 0L
 
@@ -226,6 +260,14 @@ class FreedomAccessibilityService : AccessibilityService() {
             val nextWall = container.fastStore.getNextScheduleTransitionWallMs()
 
             when (action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    mainHandler.removeCallbacks(visualRecheckRunnable)
+                    mainHandler.removeCallbacks(visualIdleUnloadRunnable)
+                    container.visualDecisionEngine.reset()
+                    serviceScope.launch {
+                        container.visualClassifier.releaseIdleModels(force = true)
+                    }
+                }
                 Intent.ACTION_TIME_CHANGED,
                 Intent.ACTION_TIMEZONE_CHANGED -> {
                     requestScheduleReconciliation(force = true)
@@ -250,6 +292,7 @@ class FreedomAccessibilityService : AccessibilityService() {
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_TIME_TICK)
             addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
@@ -1426,7 +1469,9 @@ class FreedomAccessibilityService : AccessibilityService() {
                             observedDisplayTitle = ytSnapshot.activeChannelTitle,
                             observedVideoTitle = ytSnapshot.activeVideoTitle,
                             persistedVideoToChannelMap = approved.videoToChannelIdCache,
-                            nowMs = nowElapsedMs
+                            nowMs = nowElapsedMs,
+                            observedCandidateHandles = ytSnapshot.candidateChannelHandles,
+                            observedCandidateTitles = ytSnapshot.candidateChannelTitles
                         )
                     } else {
                         ytVerificationTracker.clearActiveSession()
@@ -1469,12 +1514,20 @@ class FreedomAccessibilityService : AccessibilityService() {
 
                     // Update approved vs unverified tracking strictly from verified/honest decision
                     if (isPlayerScreen) {
+                        val candidateHandles = buildList {
+                            ytSnapshot.activeChannelHandle?.let(::add)
+                            addAll(ytSnapshot.candidateChannelHandles)
+                        }
+                        val candidateTitles = buildList {
+                            ytSnapshot.activeChannelTitle?.let(::add)
+                            addAll(ytSnapshot.candidateChannelTitles)
+                        }
                         val confirmedApproved = playbackDecision is YouTubeStudyEngine.StudyDecision.Allow &&
                             (currentAttribution?.status == YouTubeStudyEngine.ChannelAttributionStatus.VERIFIED ||
-                                (currentAttribution?.videoId == null && approved.matchesAttribution(
+                                (currentAttribution?.videoId == null && approved.matchesAnyAttribution(
                                     channelId = currentAttribution?.verifiedChannelId,
-                                    handle = ytSnapshot.activeChannelHandle,
-                                    channelTitle = ytSnapshot.activeChannelTitle
+                                    handles = candidateHandles,
+                                    titles = candidateTitles
                                 )))
                         val continuedApprovedSession = playbackDecision is YouTubeStudyEngine.StudyDecision.Allow &&
                             sameApprovedSession &&
@@ -1620,16 +1673,36 @@ class FreedomAccessibilityService : AccessibilityService() {
                     )
                     return
                 }
+
+                // Always-on on-device visual recognition for YouTube / Morphe YT / ReVanced
+                // (Covers Watch/Shorts/Live frames + thumbnails, respecting religious/devotional art)
+                val ytIsWatchOrShorts = ytSnapshot.screenMode == YouTubeStudyEngine.ScreenMode.WATCH_PLAYER ||
+                    ytSnapshot.screenMode == YouTubeStudyEngine.ScreenMode.LIVE_PLAYER ||
+                    ytSnapshot.screenMode == YouTubeStudyEngine.ScreenMode.SHORTS_PLAYER
+                maybeScheduleOnDeviceVisualInspection(
+                    pkg = pkg,
+                    contentConfig = contentConfig,
+                    isKnownBrowser = false,
+                    isYouTubeClient = true,
+                    isYouTubeWatchOrShorts = ytIsWatchOrShorts,
+                    ytScreenMode = ytSnapshot.screenMode,
+                    ytMiniBounds = ytSnapshot.miniPlayerBounds,
+                    contextSnippets = ytSnapshot.allVisibleSnippets,
+                    sessionId = sessionId,
+                    screenWidth = screenWidth,
+                    screenHeight = screenHeight,
+                    isNativeThirdPartyApp = false
+                )
                 continue
             }
 
             // -----------------------------------------------------------------
-                // B. Browsers, Embedded WebViews, Google Search & Google Images
-            //    (Explicit/Adult/Piracy Cut FIRST -> Loop-Free SafeSearch -> Deep DOM Inspection!)
+            // B. Browsers, Embedded WebViews, Google App, Google Search & Google Images
+            //    (Explicit/Adult/Piracy Cut FIRST -> Loop-Free SafeSearch -> Deep DOM + Visual!)
             // -----------------------------------------------------------------
             val classForWindow = if (pkg == triggerPackage) triggerClassName else null
-            val isKnownBrowserOrGoogle = BrowserUrlExtractor.isBrowserPackage(pkg) ||
-                pkg == "com.google.android.googlequicksearchbox"
+            val isGoogleApp = BrowserUrlExtractor.isGoogleAppPackage(pkg)
+            val isKnownBrowserOrGoogle = BrowserUrlExtractor.isBrowserPackage(pkg) || isGoogleApp
             val rawWebInfo = BrowserUrlExtractor.inspectWindow(root, pkg, classForWindow)
             val webInfo = resolveEffectiveWebInspection(pkg, rawWebInfo, SystemClock.elapsedRealtime())
             val isBrowserOrWeb = isKnownBrowserOrGoogle ||
@@ -1751,7 +1824,7 @@ class FreedomAccessibilityService : AccessibilityService() {
                 val activeSearchQuery: String? = when (safeDecision) {
                     is SafeSearchEngine.Decision.EnforceRedirect -> safeDecision.searchQuery
                     is SafeSearchEngine.Decision.Compliant -> safeDecision.searchQuery
-                    else -> null
+                    else -> webInfo.googleAppSearchQuery
                 }
 
                 val queryCheck = InAppAdultFilterEngine.evaluateQueryOrUrl(activeSearchQuery ?: rawUrl)
@@ -1827,7 +1900,9 @@ class FreedomAccessibilityService : AccessibilityService() {
                 //     Anti-bounce guard: ONLY skip DOM eviction on genuine empty browser chrome
                 //     (New Tab, History, Bookmarks, Downloads) with NO active scrolled WebView.
                 //     Never skip when a browser merely auto-hid its URL bar while scrolling a webpage!
+                // NEVER skip native Google App (Search, Images, Discover, Lens) as idle browser chrome!
                 val shouldSkipIdleBrowserChrome = isKnownBrowserOrGoogle &&
+                    !isGoogleApp &&
                     extractedHost.isNullOrBlank() &&
                     activeSearchQuery.isNullOrBlank() &&
                     (webInfo.isBrowserHomeOrHistoryScreen || !webInfo.isCustomTabOrWebView)
@@ -1960,8 +2035,31 @@ class FreedomAccessibilityService : AccessibilityService() {
                     )
                     return
                 }
+
+                // Always-on on-device visual recognition for Browsers, WebViews & Google App
+                if (!isUserAllowlisted) {
+                    val visualContextSnippets = buildList(pageSnippets.size + 2) {
+                        if (!activeSearchQuery.isNullOrBlank()) add(activeSearchQuery)
+                        if (!rawUrl.isNullOrBlank()) add(rawUrl)
+                        addAll(pageSnippets)
+                    }
+                    maybeScheduleOnDeviceVisualInspection(
+                        pkg = pkg,
+                        contentConfig = contentConfig,
+                        isKnownBrowser = webInfo.isKnownBrowser,
+                        isYouTubeClient = false,
+                        isYouTubeWatchOrShorts = false,
+                        ytScreenMode = null,
+                        ytMiniBounds = null,
+                        contextSnippets = visualContextSnippets,
+                        sessionId = sessionId,
+                        screenWidth = screenWidth,
+                        screenHeight = screenHeight,
+                        isNativeThirdPartyApp = isGoogleApp
+                    )
+                }
             } else {
-                // C. Silent Always-On Filtering for Native Third-Party Apps (Reddit, Telegram, Discord, etc.)
+                // C. Silent Always-On Filtering for Native Third-Party Apps (Reddit, Telegram, Discord, Video/Gallery, etc.)
                 val snippets = BrowserUrlExtractor.collectCombinedContentEvidence(
                     root = root,
                     displayWidth = screenWidth,
@@ -1996,6 +2094,381 @@ class FreedomAccessibilityService : AccessibilityService() {
                     )
                     return
                 }
+
+                // Always-on on-device visual recognition for video, social & image apps
+                maybeScheduleOnDeviceVisualInspection(
+                    pkg = pkg,
+                    contentConfig = contentConfig,
+                    isKnownBrowser = false,
+                    isYouTubeClient = false,
+                    isYouTubeWatchOrShorts = false,
+                    ytScreenMode = null,
+                    ytMiniBounds = null,
+                    contextSnippets = snippets,
+                    sessionId = sessionId,
+                    screenWidth = screenWidth,
+                    screenHeight = screenHeight,
+                    isNativeThirdPartyApp = true
+                )
+            }
+        }
+    }
+
+    /**
+     * Adaptive, zero-VPN, strictly offline on-device visual protection trigger.
+     *
+     * - High-confidence explicit nudity, pornography & sexualized anime block IMMEDIATELY on Frame 1.
+     * - Borderline kissing, romantic intimacy & suggestive scenes escalate to bounded burst sampling
+     *   (400ms via optional MediaProjection or 1,050ms via AccessibilityService.takeScreenshot).
+     * - Religious & devotional artwork/videos are protected from false positives.
+     * - Never runs when screen is off; auto-unloads LiteRT models after 45s idle.
+     */
+    private fun maybeScheduleOnDeviceVisualInspection(
+        pkg: String,
+        contentConfig: ContentProtectionConfig,
+        isKnownBrowser: Boolean,
+        isYouTubeClient: Boolean,
+        isYouTubeWatchOrShorts: Boolean,
+        ytScreenMode: YouTubeStudyEngine.ScreenMode?,
+        ytMiniBounds: Rect?,
+        contextSnippets: List<String>,
+        sessionId: Long,
+        screenWidth: Int,
+        screenHeight: Int,
+        isNativeThirdPartyApp: Boolean
+    ) {
+        if (!contentConfig.visualProtectionEnabled) return
+        val container = (applicationContext as? FreedomApplication)?.container ?: return
+
+        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val isInteractive = powerManager?.isInteractive ?: true
+        if (!isInteractive) return
+
+        val dynamicExempt = container.installedAppsProvider.getDynamicExemptPackages()
+        val inScope = AdaptiveVisualScheduler.isTargetPackage(
+            packageName = pkg,
+            isKnownBrowser = isKnownBrowser,
+            isYouTubeClient = isYouTubeClient,
+            ownPackageName = packageName,
+            dynamicExemptPackages = dynamicExempt
+        )
+        if (!inScope) return
+
+        activeVisualForegroundPkg = pkg
+        container.visualDecisionEngine.onForegroundPackageChanged(pkg)
+
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val burstServiceActive = MediaProjectionBurstService.isActive.value
+        container.visualClassifier.updateBurstServiceActive(burstServiceActive)
+        val isBurstEscalated = container.visualDecisionEngine.isBurstEscalated(pkg, nowElapsed)
+        val isVideoLikely = AdaptiveVisualScheduler.isVideoPlaybackLikely(
+            packageName = pkg,
+            isYouTubeClient = isYouTubeClient,
+            isYouTubeWatchOrShorts = isYouTubeWatchOrShorts
+        )
+
+        val shouldCapture = AdaptiveVisualScheduler.shouldCaptureNow(
+            nowElapsedMs = nowElapsed,
+            lastCaptureElapsedMs = lastVisualCaptureElapsedMs,
+            isInteractive = isInteractive,
+            isBurstEscalated = isBurstEscalated,
+            isMediaProjectionActive = burstServiceActive,
+            isVideoPlaybackLikely = isVideoLikely
+        )
+        if (!shouldCapture) return
+        if (!visualCaptureInFlight.compareAndSet(false, true)) return
+
+        lastVisualCaptureElapsedMs = nowElapsed
+
+        // Reset idle auto-unload timer
+        mainHandler.removeCallbacks(visualIdleUnloadRunnable)
+        mainHandler.postDelayed(visualIdleUnloadRunnable, AdaptiveVisualScheduler.IDLE_UNLOAD_MS)
+
+        val includeQuadrants = AdaptiveVisualScheduler.shouldScanQuadrants(pkg, isKnownBrowser)
+        val analysisContext = VisualAnalysisContext(
+            packageName = pkg,
+            contextSnippets = contextSnippets.take(36),
+            strictRomanticKissingEnabled = contentConfig.strictRomanticKissingEnabled,
+            isVideoPlayback = isVideoLikely
+        )
+
+        // Path 1: Optional High-Speed MediaProjection Burst Mode (when user opted in)
+        if (burstServiceActive) {
+            serviceScope.launch(Dispatchers.Default) {
+                var capturedBitmap: Bitmap? = null
+                try {
+                    capturedBitmap = MediaProjectionBurstService.captureLatestFrameBitmap()
+                    if (capturedBitmap != null) {
+                        processCapturedVisualFrame(
+                            bitmap = capturedBitmap,
+                            pkg = pkg,
+                            includeQuadrants = includeQuadrants,
+                            bypassStaticSkip = isBurstEscalated,
+                            analysisContext = analysisContext,
+                            isYouTubeClient = isYouTubeClient,
+                            ytScreenMode = ytScreenMode,
+                            ytMiniBounds = ytMiniBounds,
+                            isVideoLikely = isVideoLikely,
+                            burstServiceActive = true,
+                            sessionId = sessionId,
+                            screenWidth = screenWidth,
+                            screenHeight = screenHeight,
+                            isNativeThirdPartyApp = isNativeThirdPartyApp
+                        )
+                    }
+                } finally {
+                    try {
+                        if (capturedBitmap != null && !capturedBitmap.isRecycled) {
+                            capturedBitmap.recycle()
+                        }
+                    } catch (_: Throwable) {
+                    }
+                    visualCaptureInFlight.set(false)
+                }
+            }
+            return
+        }
+
+        // Path 2: Default Android 11+ AccessibilityService.takeScreenshot() (zero extra permission popups)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                takeScreenshot(
+                    Display.DEFAULT_DISPLAY,
+                    visualScreenshotCallbackExecutor,
+                    object : TakeScreenshotCallback {
+                        override fun onSuccess(screenshot: ScreenshotResult) {
+                            var softwareBitmap: Bitmap? = null
+                            var hardwareBitmap: Bitmap? = null
+                            try {
+                                val hwBuffer = screenshot.hardwareBuffer
+                                val colorSpace = screenshot.colorSpace
+                                try {
+                                    hardwareBitmap = Bitmap.wrapHardwareBuffer(hwBuffer, colorSpace)
+                                    softwareBitmap = hardwareBitmap?.copy(Bitmap.Config.ARGB_8888, false)
+                                } finally {
+                                    try {
+                                        hwBuffer.close()
+                                    } catch (_: Throwable) {
+                                    }
+                                    try {
+                                        if (hardwareBitmap != null && !hardwareBitmap.isRecycled) {
+                                            hardwareBitmap.recycle()
+                                        }
+                                    } catch (_: Throwable) {
+                                    }
+                                }
+                            } catch (_: Throwable) {
+                                softwareBitmap = null
+                            }
+
+                            val frameToAnalyze = softwareBitmap
+                            if (frameToAnalyze == null) {
+                                visualCaptureInFlight.set(false)
+                                return
+                            }
+
+                            serviceScope.launch(Dispatchers.Default) {
+                                try {
+                                    processCapturedVisualFrame(
+                                        bitmap = frameToAnalyze,
+                                        pkg = pkg,
+                                        includeQuadrants = includeQuadrants,
+                                        bypassStaticSkip = isBurstEscalated,
+                                        analysisContext = analysisContext,
+                                        isYouTubeClient = isYouTubeClient,
+                                        ytScreenMode = ytScreenMode,
+                                        ytMiniBounds = ytMiniBounds,
+                                        isVideoLikely = isVideoLikely,
+                                        burstServiceActive = false,
+                                        sessionId = sessionId,
+                                        screenWidth = screenWidth,
+                                        screenHeight = screenHeight,
+                                        isNativeThirdPartyApp = isNativeThirdPartyApp
+                                    )
+                                } finally {
+                                    try {
+                                        if (!frameToAnalyze.isRecycled) {
+                                            frameToAnalyze.recycle()
+                                        }
+                                    } catch (_: Throwable) {
+                                    }
+                                    visualCaptureInFlight.set(false)
+                                }
+                            }
+                        }
+
+                        override fun onFailure(errorCode: Int) {
+                            // Gracefully ignore OS rate-limits or FLAG_SECURE screenshot rejections
+                            visualCaptureInFlight.set(false)
+                        }
+                    }
+                )
+            } catch (_: Throwable) {
+                visualCaptureInFlight.set(false)
+            }
+        } else {
+            visualCaptureInFlight.set(false)
+        }
+    }
+
+    private suspend fun processCapturedVisualFrame(
+        bitmap: Bitmap,
+        pkg: String,
+        includeQuadrants: Boolean,
+        bypassStaticSkip: Boolean,
+        analysisContext: VisualAnalysisContext,
+        isYouTubeClient: Boolean,
+        ytScreenMode: YouTubeStudyEngine.ScreenMode?,
+        ytMiniBounds: Rect?,
+        isVideoLikely: Boolean,
+        burstServiceActive: Boolean,
+        sessionId: Long,
+        screenWidth: Int,
+        screenHeight: Int,
+        isNativeThirdPartyApp: Boolean
+    ) {
+        val container = (applicationContext as? FreedomApplication)?.container ?: return
+        val result = container.visualClassifier.analyzeBitmap(
+            sourceBitmap = bitmap,
+            packageName = pkg,
+            includeQuadrants = includeQuadrants,
+            strictRomanticKissingEnabled = analysisContext.strictRomanticKissingEnabled,
+            bypassStaticSkip = bypassStaticSkip
+        )
+
+        val analyzed = when (result) {
+            is VisualFrameAnalysisResult.Analyzed -> result
+            VisualFrameAnalysisResult.SkippedStatic,
+            VisualFrameAnalysisResult.SkippedSecureOrBlank,
+            is VisualFrameAnalysisResult.Unavailable -> {
+                // Keep calm video sampling alive while a video player remains foreground
+                if (isVideoLikely && activeVisualForegroundPkg == pkg) {
+                    mainHandler.removeCallbacks(visualRecheckRunnable)
+                    mainHandler.postDelayed(
+                        visualRecheckRunnable,
+                        AdaptiveVisualScheduler.CALM_VIDEO_INTERVAL_MS
+                    )
+                }
+                return
+            }
+        }
+
+        // Discard stale result if user already left that app
+        if (activeVisualForegroundPkg != pkg) return
+
+        val decision = container.visualDecisionEngine.evaluateFrame(
+            scores = analyzed.scores,
+            context = analysisContext,
+            nowElapsedMs = SystemClock.elapsedRealtime()
+        )
+
+        when (decision) {
+            is VisualDecision.BlockImmediate -> {
+                container.visualClassifier.recordBlockCategory(decision.category)
+                mainHandler.removeCallbacks(visualRecheckRunnable)
+                mainHandler.post {
+                    if (activeVisualForegroundPkg != pkg) return@post
+                    enforceVisualBlockDecision(
+                        pkg = pkg,
+                        decision = decision,
+                        isYouTubeClient = isYouTubeClient,
+                        ytScreenMode = ytScreenMode,
+                        ytMiniBounds = ytMiniBounds,
+                        sessionId = sessionId,
+                        screenWidth = screenWidth,
+                        screenHeight = screenHeight,
+                        isNativeThirdPartyApp = isNativeThirdPartyApp
+                    )
+                }
+            }
+
+            is VisualDecision.EscalateBorderlineBurst -> {
+                val delayMs = AdaptiveVisualScheduler.requiredIntervalMs(
+                    isBurstEscalated = true,
+                    isMediaProjectionActive = burstServiceActive,
+                    isVideoPlaybackLikely = isVideoLikely
+                )
+                mainHandler.removeCallbacks(visualRecheckRunnable)
+                mainHandler.postDelayed(visualRecheckRunnable, delayMs)
+            }
+
+            is VisualDecision.Allow -> {
+                if (isVideoLikely && activeVisualForegroundPkg == pkg) {
+                    mainHandler.removeCallbacks(visualRecheckRunnable)
+                    mainHandler.postDelayed(
+                        visualRecheckRunnable,
+                        AdaptiveVisualScheduler.CALM_VIDEO_INTERVAL_MS
+                    )
+                }
+            }
+        }
+    }
+
+    private fun enforceVisualBlockDecision(
+        pkg: String,
+        decision: VisualDecision.BlockImmediate,
+        isYouTubeClient: Boolean,
+        ytScreenMode: YouTubeStudyEngine.ScreenMode?,
+        ytMiniBounds: Rect?,
+        sessionId: Long,
+        screenWidth: Int,
+        screenHeight: Int,
+        isNativeThirdPartyApp: Boolean
+    ) {
+        if (isYouTubeClient) {
+            val cutAction = when (ytScreenMode) {
+                YouTubeStudyEngine.ScreenMode.WATCH_PLAYER,
+                YouTubeStudyEngine.ScreenMode.LIVE_PLAYER ->
+                    YouTubeStudyEngine.PlaybackCutAction.CLOSE_WATCH_AND_MINIPLAYER
+                YouTubeStudyEngine.ScreenMode.MINI_PLAYER ->
+                    YouTubeStudyEngine.PlaybackCutAction.CLOSE_MINIPLAYER_ONLY
+                YouTubeStudyEngine.ScreenMode.SHORTS_PLAYER ->
+                    YouTubeStudyEngine.PlaybackCutAction.EXIT_SHORTS_TO_HOME
+                else -> YouTubeStudyEngine.PlaybackCutAction.EXIT_SEARCH_RESULTS
+            }
+            enforceYouTubeInAppVideoCut(
+                blockedPackage = pkg,
+                root = rootInActiveWindow,
+                cutAction = cutAction,
+                reason = decision.reason,
+                notificationText = decision.notificationText,
+                sessionId = sessionId,
+                screenWidth = screenWidth,
+                screenHeight = screenHeight,
+                miniPlayerBounds = ytMiniBounds
+            )
+            return
+        }
+
+        // For Google App, browsers, and video/social apps: request transient audio focus pause + evict cleanly
+        requestTransientAudioPauseForVisualBlock()
+        enforceContentProtectionEviction(
+            blockedPackage = pkg,
+            navigateHome = false,
+            reason = decision.reason,
+            notificationText = decision.notificationText,
+            sessionId = sessionId,
+            isNativeThirdPartyApp = isNativeThirdPartyApp
+        )
+    }
+
+    private fun requestTransientAudioPauseForVisualBlock() {
+        runCatching {
+            val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build()
+                    )
+                    .build()
+                am.requestAudioFocus(req)
+                mainHandler.postDelayed({ runCatching { am.abandonAudioFocusRequest(req) } }, 450L)
+            } else {
+                @Suppress("DEPRECATION")
+                am.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             }
         }
     }
@@ -2437,6 +2910,8 @@ class FreedomAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {
         mainHandler.removeCallbacks(floatingWatchdogRunnable)
+        mainHandler.removeCallbacks(visualRecheckRunnable)
+        mainHandler.removeCallbacks(visualIdleUnloadRunnable)
     }
 
     override fun onDestroy() {
@@ -2444,6 +2919,10 @@ class FreedomAccessibilityService : AccessibilityService() {
         unregisterTimeAndScreenReceiver()
         mainHandler.removeCallbacksAndMessages(null)
         ytVerificationTracker.clearAllCache()
+        (applicationContext as? FreedomApplication)?.container?.let { container ->
+            container.visualDecisionEngine.reset()
+        }
+        runCatching { visualScreenshotCallbackExecutor.shutdownNow() }
         if (::overlayManager.isInitialized) {
             overlayManager.dismiss()
         }

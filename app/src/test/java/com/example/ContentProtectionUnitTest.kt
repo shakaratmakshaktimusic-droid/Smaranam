@@ -1494,4 +1494,95 @@ class ContentProtectionUnitTest {
         assertEquals(1, filtered.size)
         assertEquals("@veritasium", filtered.first().handle)
     }
+
+    @Test
+    fun approvedChannelLithoTitleNormalizationAndMultiCandidateMatching() {
+        val devotionalApproved = YouTubeStudyEngine.ApprovedChannelSnapshot(
+            channelIds = setOf("UC_ISKCON_DESIRE_TREE_01"),
+            normalizedHandles = setOf("@iskcondesiretree"),
+            normalizedTitles = setOf(
+                YouTubeStudyEngine.normalizeChannelTitle("ISKCON Desire Tree"),
+                YouTubeStudyEngine.normalizeChannelTitle("Srila Prabhupada")
+            )
+        )
+
+        // Subscriber count suffixes, bullets, prefixes, and Latin diacritics normalize cleanly
+        assertEquals(
+            "iskcon desire tree",
+            YouTubeStudyEngine.normalizeChannelTitle("ISKCON Desire Tree 1.24M subscribers")
+        )
+        assertEquals(
+            "iskcon desire tree",
+            YouTubeStudyEngine.normalizeChannelTitle("ISKCON Desire Tree • 450K")
+        )
+        assertEquals(
+            "iskcon desire tree",
+            YouTubeStudyEngine.normalizeChannelTitle("Unsubscribe from ISKCON Desire Tree.")
+        )
+        assertEquals(
+            "srila prabhupada",
+            YouTubeStudyEngine.normalizeChannelTitle("Go to channel Śrīla Prabhupāda")
+        )
+        assertTrue(YouTubeStudyEngine.isLikelyMetricOrTimestamp("1.24M"))
+        assertTrue(YouTubeStudyEngine.isLikelyMetricOrTimestamp("450K subscribers"))
+        assertTrue(YouTubeStudyEngine.isLikelyMetricOrTimestamp("12:34"))
+        assertFalse(YouTubeStudyEngine.isLikelyMetricOrTimestamp("ISKCON Desire Tree"))
+
+        // Multi-candidate attribution allows approved channel even if primary slot captured a noisy string
+        val tracker = com.example.domain.YouTubeChannelVerificationTracker()
+        val res = tracker.evaluateCurrentPlayback(
+            activeVideoId = null,
+            extractedChannelId = null,
+            observedHandle = null,
+            observedDisplayTitle = "1.24M",
+            observedVideoTitle = "Bhagavad Gita Class",
+            persistedVideoToChannelMap = emptyMap(),
+            nowMs = 1_000L,
+            observedCandidateHandles = emptyList(),
+            observedCandidateTitles = listOf("1.24M", "ISKCON Desire Tree 1.24M subscribers")
+        )
+        val allowDecision = YouTubeStudyEngine.evaluateActivePlayback(
+            screenMode = YouTubeStudyEngine.ScreenMode.WATCH_PLAYER,
+            detectedChannelId = null,
+            detectedHandle = null,
+            detectedChannelTitle = "1.24M",
+            approved = devotionalApproved,
+            config = studyConfig,
+            strictMode = false,
+            attribution = res.attribution
+        )
+        assertEquals(
+            "Approved channel with Litho subscriber count must be ALLOWED",
+            YouTubeStudyEngine.StudyDecision.Allow,
+            allowDecision
+        )
+
+        // Unapproved channel still blocks strictly!
+        val unapprovedRes = tracker.evaluateCurrentPlayback(
+            activeVideoId = null,
+            extractedChannelId = null,
+            observedHandle = null,
+            observedDisplayTitle = "Random Gaming Channel 900K",
+            observedVideoTitle = "Random Game",
+            persistedVideoToChannelMap = emptyMap(),
+            nowMs = 2_000L,
+            observedCandidateHandles = emptyList(),
+            observedCandidateTitles = listOf("Random Gaming Channel 900K")
+        )
+        val blockDecision = YouTubeStudyEngine.evaluateActivePlayback(
+            screenMode = YouTubeStudyEngine.ScreenMode.WATCH_PLAYER,
+            detectedChannelId = null,
+            detectedHandle = null,
+            detectedChannelTitle = "Random Gaming Channel 900K",
+            approved = devotionalApproved,
+            config = studyConfig,
+            strictMode = false,
+            attribution = unapprovedRes.attribution
+        )
+        assertTrue(
+            "Unapproved channel must remain BLOCKED",
+            blockDecision is YouTubeStudyEngine.StudyDecision.BlockPlayback
+        )
+    }
 }
+

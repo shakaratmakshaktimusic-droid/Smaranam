@@ -266,6 +266,8 @@ private fun FreedomAppRoot(viewModel: FreedomViewModel) {
                         FreedomTab.SETTINGS -> SettingsScreen(
                             uiState = uiState,
                             permissionChecker = viewModel.permissionChecker,
+                            visualStatsFlow = viewModel.visualRuntimeStats,
+                            mediaProjectionBurstActiveFlow = viewModel.mediaProjectionBurstActive,
                             openBlockingDirectly = openBlockingSettingsDirectly,
                             onConsumeOpenBlockingDirectly = { openBlockingSettingsDirectly = false },
                             onRefreshPermissions = { viewModel.refreshPermissions() },
@@ -274,6 +276,7 @@ private fun FreedomAppRoot(viewModel: FreedomViewModel) {
                             onSetDndEnabled = { viewModel.setDndEnabled(it) },
                             onSetDndMode = { viewModel.setDndMode(it) },
                             onSetHideNotifications = { viewModel.setHideBlockedNotifications(it) },
+                            onSetStrictRomanticKissing = { viewModel.setStrictRomanticKissingEnabled(it) },
                             onSetAutoDetectUnknownSites = { viewModel.setAutoDetectUnknownSites(it) },
                             onSetFilterFrequency = { viewModel.setFilterUpdateFrequency(it) },
                             onUpdateFiltersNow = { viewModel.updateFilterListsNow() }

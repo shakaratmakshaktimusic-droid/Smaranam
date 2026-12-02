@@ -40,4 +40,11 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_delete">Delete</string>
     <string name="strict_mode_label">Locked Mode</string>
+
+    <!-- On-Device Visual Protection -->
+    <string name="visual_shield_section_title">On-Device Visual Shield</string>
+    <string name="visual_strict_romantic_title">Strict Romantic &amp; Kissing Recognition</string>
+    <string name="visual_strict_romantic_desc">Recognizes kissing, romantic intimacy, suggestive scenes, and sexualized anime offline while permitting religious &amp; devotional art.</string>
+    <string name="visual_burst_mode_title">High-Speed Video Burst Mode</string>
+    <string name="visual_burst_mode_desc">Optional screen-capture boost (2–3 fps) for faster borderline video scene confirmation. Zero recording or cloud uploads.</string>
 </resources>

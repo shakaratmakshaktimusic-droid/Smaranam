@@ -60,12 +60,20 @@ class YouTubeChannelVerificationTracker(
         observedDisplayTitle: String?,
         observedVideoTitle: String?,
         persistedVideoToChannelMap: Map<String, String>,
-        nowMs: Long
+        nowMs: Long,
+        observedCandidateHandles: List<String> = emptyList(),
+        observedCandidateTitles: List<String> = emptyList()
     ): AttributionResolution = synchronized(lock) {
         val validVideoId = activeVideoId?.trim()?.takeIf { YouTubeStudyEngine.isValidVideoId(it) }
         val validDirectCid = extractedChannelId?.trim()?.takeIf { YouTubeStudyEngine.isValidPermanentChannelId(it) }
         val normHandle = YouTubeStudyEngine.normalizeHandle(observedHandle).ifEmpty { null }
         val cleanTitle = observedDisplayTitle?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanHandles = observedCandidateHandles.mapNotNull {
+            YouTubeStudyEngine.normalizeHandle(it).ifEmpty { null }
+        }.distinct()
+        val cleanTitles = observedCandidateTitles.mapNotNull {
+            it.trim().takeIf { t -> YouTubeStudyEngine.normalizeChannelTitle(t).isNotEmpty() }
+        }.distinct()
 
         val newSessionKey = buildSessionKey(
             videoId = validVideoId,
@@ -97,7 +105,9 @@ class YouTubeChannelVerificationTracker(
                     channelId = validDirectCid,
                     videoId = validVideoId,
                     observedHandle = normHandle,
-                    observedDisplayTitle = cleanTitle
+                    observedDisplayTitle = cleanTitle,
+                    observedCandidateHandles = cleanHandles,
+                    observedCandidateTitles = cleanTitles
                 ),
                 sessionKey = newSessionKey,
                 videoSwitched = switched,
@@ -198,7 +208,9 @@ class YouTubeChannelVerificationTracker(
                 channelId = null,
                 videoId = null,
                 observedHandle = normHandle,
-                observedDisplayTitle = cleanTitle
+                observedDisplayTitle = cleanTitle,
+                observedCandidateHandles = cleanHandles,
+                observedCandidateTitles = cleanTitles
             ),
             sessionKey = newSessionKey,
             videoSwitched = switched,

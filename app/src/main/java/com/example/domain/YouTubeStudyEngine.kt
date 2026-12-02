@@ -22,6 +22,18 @@ object YouTubeStudyEngine {
     private val VIDEO_ID_REGEX = Regex("^[A-Za-z0-9_-]{11}$")
     private val HANDLE_REGEX = Regex("@[A-Za-z0-9._-]{3,30}")
     private val WHITESPACE_REGEX = Regex("\\s+")
+    private val TRAILING_SUBSCRIBER_SUFFIX_REGEX = Regex(
+        "(?:[\\s,·•\\-|–—]+|\\b)\\d+(?:[.,]\\d+)?\\s*(?:[kmb]|lakh|lakhs|crore|crores|thousand|million|billion)?\\s*(?:subscribers?|subs?)\\.?$",
+        RegexOption.IGNORE_CASE
+    )
+    private val TRAILING_COMPACT_COUNT_REGEX = Regex(
+        "(?:[\\s,·•\\-|–—]+)\\d+(?:[.,]\\d+)?\\s*(?:[kmb]|lakh|lakhs|crore|crores)\\.?$",
+        RegexOption.IGNORE_CASE
+    )
+    private val PURE_COUNT_OR_TIME_REGEX = Regex(
+        "^(?:\\d+(?:[.,]\\d+)?\\s*(?:[kmb]|lakh|lakhs|crore|crores|views?|subscribers?|subs?|watching|likes?|comments?)?|\\d{1,2}:\\d{2}(?::\\d{2})?|\\d+\\s+(?:sec|secs|second|seconds|min|mins|minute|minutes|hr|hrs|hour|hours|day|days|week|weeks|month|months|year|years)\\s+ago)$",
+        RegexOption.IGNORE_CASE
+    )
 
     enum class ScreenMode {
         FEED_OR_SEARCH,
@@ -73,6 +85,23 @@ object YouTubeStudyEngine {
             if (normTitle.isNotEmpty() && normTitle in normalizedTitles) return true
             return false
         }
+
+        fun matchesAnyAttribution(
+            channelId: String? = null,
+            handles: List<String> = emptyList(),
+            titles: List<String> = emptyList()
+        ): Boolean {
+            if (!channelId.isNullOrBlank() && channelId.trim() in channelIds) return true
+            for (h in handles) {
+                val normHandle = normalizeHandle(h)
+                if (normHandle.isNotEmpty() && normHandle in normalizedHandles) return true
+            }
+            for (t in titles) {
+                val normTitle = normalizeChannelTitle(t)
+                if (normTitle.isNotEmpty() && normTitle in normalizedTitles) return true
+            }
+            return false
+        }
     }
 
     /**
@@ -95,6 +124,8 @@ object YouTubeStudyEngine {
         val videoId: String? = null,
         val observedHandle: String? = null,
         val observedDisplayTitle: String? = null,
+        val observedCandidateHandles: List<String> = emptyList(),
+        val observedCandidateTitles: List<String> = emptyList(),
         val failureReason: String? = null
     ) {
         val verifiedChannelId: String?
@@ -150,17 +181,32 @@ object YouTubeStudyEngine {
         return match
     }
 
+    fun isLikelyMetricOrTimestamp(raw: String?): Boolean {
+        if (raw.isNullOrBlank()) return true
+        val cleaned = raw.trim().replace(",", "")
+        return PURE_COUNT_OR_TIME_REGEX.matches(cleaned)
+    }
+
     fun normalizeChannelTitle(raw: String?): String {
         if (raw.isNullOrBlank()) return ""
-        // Strip common YouTube metadata suffixes attached in Accessibility contentDescriptions
-        val cleaned = raw
+        // Take first non-blank line if Litho merged "Channel Name\n1.2M subscribers" into one node
+        val primaryLine = raw.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return ""
+        // Strip common YouTube accessibility prefixes/suffixes and subscriber counts attached in Litho headers
+        var cleaned = primaryLine
             .replace("\u200B", "")
-            .replace("Verified", "", ignoreCase = true)
-            .replace("Official Artist Channel", "", ignoreCase = true)
-            .replace("Go to channel", "", ignoreCase = true)
+            .replace("\u00A0", " ")
+            .replace(Regex("^(?:go to channel|unsubscribe from|subscribe to|subscribed to)\\s+", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s*(?:official artist channel|verified)\\b", RegexOption.IGNORE_CASE), "")
+            .replace(TRAILING_SUBSCRIBER_SUFFIX_REGEX, "")
+            .replace(TRAILING_COMPACT_COUNT_REGEX, "")
             .trim()
-            .lowercase()
+            .trimEnd('.', ',', '·', '•', '-', '–', '—', ':')
+            .trim()
+        // Unicode NFKC + Latin diacritic folding so "Śrīla Prabhupāda" matches "Srila Prabhupada"
+        cleaned = InAppAdultFilterEngine.normalizeUnicodeForMatching(cleaned)
             .replace(WHITESPACE_REGEX, " ")
+            .trim()
+        if (cleaned.isEmpty() || isLikelyMetricOrTimestamp(cleaned)) return ""
         return cleaned
     }
 
@@ -497,16 +543,24 @@ object YouTubeStudyEngine {
                 }
 
                 // Native Android YouTube Accessibility without an exposed videoId/UC... ID:
-                // Match observed handle/title against already-verified approved channels WITHOUT
-                // fabricating a UC... ID, and fail closed on any unapproved or missing attribution.
-                val hasObservedMetadata = !attribution.observedHandle.isNullOrBlank() ||
-                    !attribution.observedDisplayTitle.isNullOrBlank()
+                // Match ALL clean observed header handles/titles against already-verified approved channels
+                // WITHOUT fabricating a UC... ID, and fail closed on any unapproved or missing attribution.
+                val allCandidateHandles = buildList {
+                    attribution.observedHandle?.takeIf { it.isNotBlank() }?.let(::add)
+                    attribution.observedCandidateHandles.forEach { if (it.isNotBlank()) add(it) }
+                }
+                val allCandidateTitles = buildList {
+                    attribution.observedDisplayTitle?.takeIf { it.isNotBlank() }?.let(::add)
+                    attribution.observedCandidateTitles.forEach { if (it.isNotBlank()) add(it) }
+                }.filter { normalizeChannelTitle(it).isNotEmpty() }
+
+                val hasObservedMetadata = allCandidateHandles.isNotEmpty() || allCandidateTitles.isNotEmpty()
 
                 if (hasObservedMetadata) {
-                    val matched = approved.matchesAttribution(
+                    val matched = approved.matchesAnyAttribution(
                         channelId = null,
-                        handle = attribution.observedHandle,
-                        channelTitle = attribution.observedDisplayTitle
+                        handles = allCandidateHandles,
+                        titles = allCandidateTitles
                     )
                     return if (matched) {
                         StudyDecision.Allow

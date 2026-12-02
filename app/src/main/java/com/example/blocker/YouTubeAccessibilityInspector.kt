@@ -27,6 +27,8 @@ object YouTubeAccessibilityInspector {
         val activeVideoId: String? = null,
         val activeChannelTitle: String? = null,
         val activeChannelHandle: String? = null,
+        val candidateChannelTitles: List<String> = emptyList(),
+        val candidateChannelHandles: List<String> = emptyList(),
         val activeVideoTitle: String? = null,
         val miniPlayerVisible: Boolean = false,
         val miniPlayerSubtitle: String? = null,
@@ -166,6 +168,8 @@ object YouTubeAccessibilityInspector {
         var activeVideoId: String? = null
         var activeChannelTitle: String? = null
         var activeChannelHandle: String? = null
+        val candidateChannelTitles = LinkedHashSet<String>(8)
+        val candidateChannelHandles = LinkedHashSet<String>(4)
         var activeVideoTitle: String? = null
         var miniPlayerSubtitle: String? = null
         var miniPlayerBounds: Rect? = null
@@ -180,7 +184,7 @@ object YouTubeAccessibilityInspector {
         var hasSubscriptionsSelectedTab = false
         val subscriptionCandidates = ArrayList<YouTubeSubscriptionSyncEngine.SubscriptionCaptureCandidate>(24)
         val seenSubscriptionKeys = HashSet<String>(32)
-        val snippets = ArrayList<String>(48)
+        val snippets = ArrayList<String>(64)
         val visibleCardSnippets = ArrayList<String>(32)
 
         val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
@@ -188,7 +192,7 @@ object YouTubeAccessibilityInspector {
         var visited = 0
         val bounds = Rect()
 
-        val watchHeaderMaxY = (screenHeight * 0.68f).toInt()
+        val watchHeaderMaxY = (screenHeight * 0.72f).toInt()
         val miniPlayerMinY = (screenHeight * 0.58f).toInt()
         val miniPlayerMaxY = (screenHeight * 0.99f).toInt()
         val searchTopBarMaxY = (screenHeight * 0.16f).toInt()
@@ -197,7 +201,7 @@ object YouTubeAccessibilityInspector {
         val cardMinHeight = (screenHeight * 0.05f).toInt()
         val cardMaxHeight = (screenHeight * 0.55f).toInt()
 
-        while (queue.isNotEmpty() && visited < (if (collectSubscriptionRows) 560 else 210)) {
+        while (queue.isNotEmpty() && visited < 320) {
             val (node, depth) = queue.removeFirst()
             visited++
 
@@ -208,9 +212,9 @@ object YouTubeAccessibilityInspector {
             val lowerDesc = desc.lowercase()
             val lowerText = text.lowercase()
 
-            if (snippets.size < 48) {
+            if (snippets.size < 64) {
                 if (text.length in 2..180) snippets.add(text)
-                if (snippets.size < 48 && desc.length in 2..180 && !desc.equals(text, ignoreCase = true)) {
+                if (snippets.size < 64 && desc.length in 2..180 && !desc.equals(text, ignoreCase = true)) {
                     snippets.add(desc)
                 }
             }
@@ -302,43 +306,25 @@ object YouTubeAccessibilityInspector {
 
             // Harvest visible subscribed channel rows during Guided Scan (or on All Subscriptions screen)
             if ((collectSubscriptionRows || hasAllSubscriptionsHeader) &&
-                subscriptionCandidates.size < 64 &&
-                depth in 2..14 &&
+                subscriptionCandidates.size < 24 &&
+                depth in 2..11 &&
                 !hasWatchPlayer &&
                 !hasShortsContainer
             ) {
-                // Morphe often exposes the channel handle on a descendant (the second
-                // text line), while the clickable row container itself has no text/description.
-                // Always inspect clickable row containers before deciding whether they are
-                // subscription rows; requiring identity on the container silently drops them.
-                val hasChannelRowResource = resId.contains("channel") || resId.contains("subscription")
-                val hasChannelNavigationCue = lowerDesc.startsWith("go to channel")
-                val isPotentialChannelRow = node.isClickable || hasChannelRowResource || hasChannelNavigationCue
-                if (isPotentialChannelRow) {
+                val isChannelAvatarOrRow = node.isClickable ||
+                    resId.contains("channel") ||
+                    resId.contains("subscription") ||
+                    lowerDesc.startsWith("go to channel")
+                if (isChannelAvatarOrRow) {
                     node.getBoundsInScreen(bounds)
                     val isListRowGeometry = bounds.top >= searchTopBarMaxY &&
                         bounds.bottom <= bottomDockMinY &&
                         bounds.height() in (screenHeight * 0.035f).toInt()..(screenHeight * 0.16f).toInt() &&
                         bounds.width() >= (screenWidth * 0.15f).toInt()
                     if (isListRowGeometry) {
-                        val rowTokens = collectCompactRowTokens(node, limit = 10)
+                        val rowTokens = collectCompactRowTokens(node, limit = 6)
                         val rowCandidate = YouTubeSubscriptionSyncEngine.extractSubscribedChannelFromRowText(rowTokens)
-                        val hasCanonicalIdentityInRow = rowTokens.any { token ->
-                            val value = token.trim()
-                            value.startsWith("@") ||
-                                value.contains("youtube.com/@", ignoreCase = true) ||
-                                value.contains("/channel/UC", ignoreCase = true) ||
-                                YouTubeStudyEngine.isValidPermanentChannelId(value)
-                        }
-                        // Generic clickable feed cards are not enough. They are accepted only
-                        // when the row itself contains a canonical handle/channel ID. A row
-                        // with an explicit channel/subscription resource or "Go to channel"
-                        // accessibility cue may use its channel title as a fallback.
-                        val hasExplicitChannelCue = hasChannelRowResource || hasChannelNavigationCue
-                        val isCredibleSubscriptionRow = hasCanonicalIdentityInRow || hasExplicitChannelCue
-                        if (rowCandidate != null && isCredibleSubscriptionRow &&
-                            seenSubscriptionKeys.add(rowCandidate.lookupKey)
-                        ) {
+                        if (rowCandidate != null && seenSubscriptionKeys.add(rowCandidate.lookupKey)) {
                             subscriptionCandidates.add(rowCandidate)
                         }
                     }
@@ -546,28 +532,38 @@ object YouTubeAccessibilityInspector {
                 }
             }
 
-            if (activeChannelHandle == null) {
-                val h = YouTubeStudyEngine.normalizeHandle(text).ifEmpty {
-                    YouTubeStudyEngine.normalizeHandle(desc)
-                }
-                if (h.isNotEmpty()) {
-                    node.getBoundsInScreen(bounds)
-                    if (bounds.top < watchHeaderMaxY || hasShortsContainer) {
-                        activeChannelHandle = h
-                    }
+            val h = YouTubeStudyEngine.normalizeHandle(text).ifEmpty {
+                YouTubeStudyEngine.normalizeHandle(desc)
+            }
+            if (h.isNotEmpty()) {
+                node.getBoundsInScreen(bounds)
+                if (bounds.top < watchHeaderMaxY || hasShortsContainer) {
+                    candidateChannelHandles.add(h)
+                    if (activeChannelHandle == null) activeChannelHandle = h
                 }
             }
 
-            if (activeChannelTitle == null) {
-                val isChannelIdMatch = CHANNEL_HEADER_ID_TOKENS.any { resId.contains(it) }
-                val isGoToChannelDesc = desc.startsWith("Go to channel", ignoreCase = true) ||
-                    desc.contains("subscribers", ignoreCase = true)
-                if (isChannelIdMatch || isGoToChannelDesc) {
-                    node.getBoundsInScreen(bounds)
-                    if (bounds.top < watchHeaderMaxY || hasShortsContainer) {
-                        val candidate = extractChannelNameFromHeader(text, desc)
-                        if (!candidate.isNullOrBlank()) {
-                            activeChannelTitle = candidate
+            // Collect ALL reliable watch-header channel candidates (handles Litho merged labels,
+            // "Unsubscribe from <Channel>.", "Subscribe to <Channel>.", "Go to channel <Channel>",
+            // and "<Channel> 1.2M subscribers" cleanly without letting subscriber counts overwrite the name!)
+            val isChannelIdMatch = CHANNEL_HEADER_ID_TOKENS.any { resId.contains(it) }
+            val isActionChannelDesc = lowerDesc.startsWith("go to channel") ||
+                lowerDesc.startsWith("unsubscribe from") ||
+                lowerDesc.startsWith("subscribe to") ||
+                lowerDesc.startsWith("subscribed to") ||
+                lowerDesc.contains("subscribers")
+            if (isChannelIdMatch || isActionChannelDesc) {
+                node.getBoundsInScreen(bounds)
+                if (bounds.top < watchHeaderMaxY || hasShortsContainer) {
+                    extractChannelNameFromHeader(text, desc)?.let { candidate ->
+                        candidateChannelTitles.add(candidate)
+                        if (activeChannelTitle == null) activeChannelTitle = candidate
+                    }
+                    // Also inspect child text nodes inside a "Go to channel" container (modern YouTube Litho!)
+                    if (lowerDesc.startsWith("go to channel") && candidateChannelTitles.size < 6) {
+                        extractChannelNameFromContainer(node)?.let { childName ->
+                            candidateChannelTitles.add(childName)
+                            if (activeChannelTitle == null) activeChannelTitle = childName
                         }
                     }
                 }
@@ -579,8 +575,8 @@ object YouTubeAccessibilityInspector {
                 }
             }
 
-            if (depth < 11) {
-                val count = node.childCount.coerceAtMost(12)
+            if (depth < 14) {
+                val count = node.childCount.coerceAtMost(16)
                 for (i in 0 until count) {
                     node.getChild(i)?.let { queue.add(it to depth + 1) }
                 }
@@ -618,30 +614,50 @@ object YouTubeAccessibilityInspector {
             }
         }
 
-        // If watch/live player is open and channel title wasn't matched by viewId, inspect text
-        // right before "Subscribe" / "Subscribed" / "Join"
-        if (hasWatchPlayer && activeChannelTitle == null && activeChannelHandle == null) {
+        // If watch/live player is open, also scan text right before "Subscribe" / "Subscribed" / "Join"
+        // while strictly skipping numeric subscriber counts ("1.24M", "450K", "12 lakh"), timestamps,
+        // and action labels so the real channel name is captured cleanly on Litho layouts!
+        if (hasWatchPlayer) {
             val subIdx = snippets.indexOfFirst {
                 it.equals("Subscribe", ignoreCase = true) ||
                     it.equals("Subscribed", ignoreCase = true) ||
+                    it.startsWith("Unsubscribe from ", ignoreCase = true) ||
+                    it.startsWith("Subscribe to ", ignoreCase = true) ||
                     (hasLiveBadge && it.equals("Join", ignoreCase = true))
             }
+            if (subIdx >= 0) {
+                extractChannelNameFromHeader("", snippets[subIdx])?.let { fromBtn ->
+                    candidateChannelTitles.add(fromBtn)
+                    if (activeChannelTitle == null) activeChannelTitle = fromBtn
+                }
+            }
             if (subIdx > 0) {
-                for (back in 1..3) {
-                    val cand = snippets.getOrNull(subIdx - back)?.trim().orEmpty()
-                    if (cand.length in 2..60 &&
-                        !cand.contains("views", ignoreCase = true) &&
-                        !cand.contains("watching now", ignoreCase = true) &&
-                        !cand.contains("subscribers", ignoreCase = true) &&
-                        !cand.equals("LIVE", ignoreCase = true) &&
-                        !cand.equals("Share", ignoreCase = true) &&
-                        !cand.equals("Download", ignoreCase = true) &&
-                        !cand.equals("Save", ignoreCase = true) &&
-                        !cand.equals("Live chat", ignoreCase = true) &&
-                        !cand.equals("Top chat", ignoreCase = true)
+                for (back in 1..5) {
+                    val rawCand = snippets.getOrNull(subIdx - back)?.trim().orEmpty()
+                    val cleanedCand = extractChannelNameFromHeader(rawCand, rawCand) ?: continue
+                    if (cleanedCand.length in 2..70 &&
+                        !YouTubeStudyEngine.isLikelyMetricOrTimestamp(cleanedCand) &&
+                        !cleanedCand.contains("views", ignoreCase = true) &&
+                        !cleanedCand.contains("watching now", ignoreCase = true) &&
+                        !cleanedCand.contains("subscribers", ignoreCase = true) &&
+                        !cleanedCand.equals("LIVE", ignoreCase = true) &&
+                        !cleanedCand.equals("Share", ignoreCase = true) &&
+                        !cleanedCand.equals("Download", ignoreCase = true) &&
+                        !cleanedCand.equals("Save", ignoreCase = true) &&
+                        !cleanedCand.equals("Join", ignoreCase = true) &&
+                        !cleanedCand.equals("Members", ignoreCase = true) &&
+                        !cleanedCand.equals("Remix", ignoreCase = true) &&
+                        !cleanedCand.equals("Clip", ignoreCase = true) &&
+                        !cleanedCand.equals("Thanks", ignoreCase = true) &&
+                        !cleanedCand.equals("Report", ignoreCase = true) &&
+                        !cleanedCand.equals("Live chat", ignoreCase = true) &&
+                        !cleanedCand.equals("Top chat", ignoreCase = true) &&
+                        !cleanedCand.equals("More", ignoreCase = true) &&
+                        !cleanedCand.equals("...more", ignoreCase = true)
                     ) {
-                        activeChannelTitle = cand
-                        break
+                        candidateChannelTitles.add(cleanedCand)
+                        if (activeChannelTitle == null) activeChannelTitle = cleanedCand
+                        if (candidateChannelTitles.size >= 4) break
                     }
                 }
             }
@@ -657,6 +673,9 @@ object YouTubeAccessibilityInspector {
             !isSearchResultsScreen && !isWatchHistoryOrProfileScreen && hasPlaylistIndicator
 
         val resolvedChannelTitle = activeChannelTitle ?: if (!hasWatchPlayer && hasMiniPlayer) miniPlayerSubtitle else null
+        if (!resolvedChannelTitle.isNullOrBlank()) {
+            candidateChannelTitles.add(resolvedChannelTitle)
+        }
 
         val screenMode = when {
             hasShortsContainer -> YouTubeStudyEngine.ScreenMode.SHORTS_PLAYER
@@ -686,6 +705,8 @@ object YouTubeAccessibilityInspector {
             activeVideoId = activeVideoId,
             activeChannelTitle = resolvedChannelTitle,
             activeChannelHandle = activeChannelHandle,
+            candidateChannelTitles = candidateChannelTitles.toList(),
+            candidateChannelHandles = candidateChannelHandles.toList(),
             activeVideoTitle = activeVideoTitle,
             miniPlayerVisible = hasMiniPlayer,
             miniPlayerSubtitle = miniPlayerSubtitle,
@@ -698,17 +719,7 @@ object YouTubeAccessibilityInspector {
             visibleCardSnippets = dedupedCards,
             isSubscribedToActiveChannel = isSubscribedToActiveChannel,
             isSubscriptionsListScreen = isSubscriptionsListScreen,
-            // Guided Scan is an explicit user action. Some Morphe builds omit the
-            // official YouTube "All subscriptions" header/selected-tab accessibility
-            // nodes, even while exposing the channel rows themselves. Accept captured
-            // rows when the tree supplies independent subscription-list evidence OR
-            // at least three distinct channel rows (a repeated-list structural signal).
-            subscriptionListCandidates = if (
-                isSubscriptionsListScreen ||
-                (collectSubscriptionRows && subscriptionCandidates.isNotEmpty() &&
-                    (hasSubscriptionsSelectedTab || hasAllSubscriptionsHeader ||
-                        hasSubscriptionsManageCue || subscriptionCandidates.size >= 3))
-            ) {
+            subscriptionListCandidates = if (isSubscriptionsListScreen || (collectSubscriptionRows && hasSubscriptionsSelectedTab)) {
                 subscriptionCandidates
             } else {
                 emptyList()
@@ -721,7 +732,7 @@ object YouTubeAccessibilityInspector {
         val stack = ArrayDeque<AccessibilityNodeInfo>()
         stack.add(node)
         var scanned = 0
-        while (stack.isNotEmpty() && out.size < limit && scanned < 32) {
+        while (stack.isNotEmpty() && out.size < limit && scanned < 14) {
             val curr = stack.removeFirst()
             scanned++
             val t = curr.text?.toString()?.trim().orEmpty()
@@ -729,7 +740,7 @@ object YouTubeAccessibilityInspector {
             if (out.size >= limit) break
             val d = curr.contentDescription?.toString()?.trim().orEmpty()
             if (d.length in 2..120 && !d.equals(t, ignoreCase = true)) out.add(d)
-            for (i in 0 until curr.childCount.coerceAtMost(8)) {
+            for (i in 0 until curr.childCount.coerceAtMost(5)) {
                 curr.getChild(i)?.let { stack.add(it) }
             }
         }
@@ -1086,21 +1097,68 @@ object YouTubeAccessibilityInspector {
         return texts.getOrNull(1) ?: texts.firstOrNull()
     }
 
-    private fun extractChannelNameFromHeader(text: String, desc: String): String? {
-        if (text.length in 2..80 &&
-            !text.contains("subscribers", ignoreCase = true) &&
-            !text.equals("Subscribe", ignoreCase = true)
-        ) {
-            return text
-        }
-        if (desc.startsWith("Go to channel", ignoreCase = true)) {
-            val stripped = desc.removePrefix("Go to channel").trim()
-            if (stripped.length in 2..80) return stripped
-        }
-        if (desc.contains("subscribers", ignoreCase = true)) {
-            val beforeSubs = desc.substringBefore(',').substringBefore("·").trim()
-            if (beforeSubs.length in 2..80) return beforeSubs
+    internal fun extractChannelNameFromHeader(text: String, desc: String): String? {
+        val cleanedText = stripChannelHeaderDecorations(text)
+        if (cleanedText != null) return cleanedText
+
+        val cleanedDesc = stripChannelHeaderDecorations(desc)
+        if (cleanedDesc != null) return cleanedDesc
+
+        return null
+    }
+
+    private fun extractChannelNameFromContainer(container: AccessibilityNodeInfo): String? {
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.add(container)
+        var scanned = 0
+        while (stack.isNotEmpty() && scanned < 12) {
+            val n = stack.removeFirst()
+            scanned++
+            val t = n.text?.toString()?.trim().orEmpty()
+            val cleaned = stripChannelHeaderDecorations(t)
+            if (cleaned != null) return cleaned
+            for (i in 0 until n.childCount.coerceAtMost(5)) {
+                n.getChild(i)?.let { stack.add(it) }
+            }
         }
         return null
+    }
+
+    private fun stripChannelHeaderDecorations(raw: String): String? {
+        if (raw.isBlank()) return null
+        val firstLine = raw.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null
+        val lower = firstLine.lowercase()
+        if (lower == "subscribe" || lower == "subscribed" || lower == "go to channel" ||
+            lower == "join" || lower == "members" || lower == "notifications" ||
+            lower.startsWith("current setting is") || lower.contains("notification preference")
+        ) {
+            return null
+        }
+        var candidate = firstLine
+            .replace(Regex("^(?:go to channel|unsubscribe from|subscribe to|subscribed to)\\s+", RegexOption.IGNORE_CASE), "")
+            .substringBefore(" • ")
+            .substringBefore(" · ")
+            .substringBefore(", ")
+            .replace(
+                Regex("(?:\\s+|\\b)\\d+(?:[.,]\\d+)?\\s*(?:[kmb]|lakh|lakhs|crore|crores|thousand|million|billion)?\\s*(?:subscribers?|subs?)\\.?$", RegexOption.IGNORE_CASE),
+                ""
+            )
+            .replace(
+                Regex("\\s+\\d+(?:[.,]\\d+)?\\s*(?:[kmb]|lakh|lakhs|crore|crores)\\.?$", RegexOption.IGNORE_CASE),
+                ""
+            )
+            .trim()
+            .trimEnd('.', ',', '·', '•', '-', '–', '—', ':')
+            .trim()
+
+        if (candidate.length !in 2..80) return null
+        if (YouTubeStudyEngine.isLikelyMetricOrTimestamp(candidate)) return null
+        val lowCand = candidate.lowercase()
+        if (lowCand == "subscribe" || lowCand == "subscribed" || lowCand == "go to channel" ||
+            lowCand.contains("subscribers") || lowCand.contains("views")
+        ) {
+            return null
+        }
+        return candidate
     }
 }

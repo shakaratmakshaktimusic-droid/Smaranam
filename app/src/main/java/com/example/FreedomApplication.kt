@@ -39,6 +39,10 @@ class FreedomContainer(app: Application) {
         filterSyncEngine = filterSyncEngine,
         youtubeChannelResolver = youtubeChannelResolver
     )
+    val visualClassifier: com.example.vision.OnDeviceVisualClassifier =
+        com.example.vision.OnDeviceVisualClassifier(app)
+    val visualDecisionEngine: com.example.vision.VisualContentDecisionEngine =
+        com.example.vision.VisualContentDecisionEngine()
 }
 
 class FreedomApplication : Application() {

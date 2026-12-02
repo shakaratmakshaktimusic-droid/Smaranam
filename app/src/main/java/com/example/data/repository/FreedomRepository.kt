@@ -720,6 +720,12 @@ class FreedomRepository(
             if (current.blockUnfilterableAppsInStrictMode && !updated.blockUnfilterableAppsInStrictMode) {
                 return StrictModePolicy.canWeakenContentProtectionRule("Unfilterable app blocking", true)
             }
+            if (current.visualProtectionEnabled && !updated.visualProtectionEnabled) {
+                return StrictModePolicy.canDisableContentProtection("On-Device Visual Protection", true)
+            }
+            if (current.strictRomanticKissingEnabled && !updated.strictRomanticKissingEnabled) {
+                return StrictModePolicy.canWeakenContentProtectionRule("Strict romantic & kissing recognition", true)
+            }
         }
 
         fastStore.writeContentProtectionConfig(updated)

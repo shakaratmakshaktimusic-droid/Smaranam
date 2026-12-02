@@ -21,6 +21,8 @@ data class ContentProtectionConfig(
     val safeSearchEnabled: Boolean = true,
     val blockUnverifiedSearchEnginesInStrictMode: Boolean = true,
     val inAppAdultFilterEnabled: Boolean = true,
+    val visualProtectionEnabled: Boolean = true,
+    val strictRomanticKissingEnabled: Boolean = true,
     val blockImageSearchInStrictMode: Boolean = true,
     val blockUnfilterableAppsInStrictMode: Boolean = true
 ) {

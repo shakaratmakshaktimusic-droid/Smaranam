@@ -24,7 +24,8 @@ object BrowserUrlExtractor {
         val isCustomTabOrWebView: Boolean = false,
         val isIncognitoOrPrivateMode: Boolean = false,
         val isBrowserHomeOrHistoryScreen: Boolean = false,
-        val isUrlBarFocused: Boolean = false
+        val isUrlBarFocused: Boolean = false,
+        val googleAppSearchQuery: String? = null
     )
 
     data class VisibleCardCandidate(
@@ -81,7 +82,19 @@ object BrowserUrlExtractor {
         option = RegexOption.IGNORE_CASE
     )
 
+    const val GOOGLE_APP_PACKAGE = "com.google.android.googlequicksearchbox"
+
+    private val GOOGLE_APP_SEARCH_BOX_IDS = listOf(
+        "com.google.android.googlequicksearchbox:id/googleapp_search_box",
+        "com.google.android.googlequicksearchbox:id/search_box",
+        "com.google.android.googlequicksearchbox:id/search_plate",
+        "com.google.android.googlequicksearchbox:id/query_header",
+        "com.google.android.googlequicksearchbox:id/search_bar_text"
+    )
+
     fun isBrowserPackage(packageName: String): Boolean = packageName in KNOWN_BROWSER_PACKAGES
+
+    fun isGoogleAppPackage(packageName: String): Boolean = packageName == GOOGLE_APP_PACKAGE
 
     fun inspectWindow(
         root: AccessibilityNodeInfo?,
@@ -214,6 +227,12 @@ object BrowserUrlExtractor {
             foundUrl == null &&
             hasBrowserChromePageMarker
 
+        val googleQuery = if (isGoogleAppPackage(packageName)) {
+            extractGoogleAppSearchQuery(root)
+        } else {
+            null
+        }
+
         return WebInspectionResult(
             extractedHost = foundUrl?.host,
             extractedFullUrl = foundUrl?.fullNormalizedUrl,
@@ -222,8 +241,35 @@ object BrowserUrlExtractor {
             isCustomTabOrWebView = hasWebViewNode,
             isIncognitoOrPrivateMode = isIncognito,
             isBrowserHomeOrHistoryScreen = isBrowserHomeOrHistory,
-            isUrlBarFocused = anyUrlBarFocused
+            isUrlBarFocused = anyUrlBarFocused,
+            googleAppSearchQuery = googleQuery
         )
+    }
+
+    /**
+     * Extracts the active search query inside the native Google App (Search / Google Images / Lens)
+     * when no standard browser URL bar is present.
+     */
+    private fun extractGoogleAppSearchQuery(root: AccessibilityNodeInfo): String? {
+        for (viewId in GOOGLE_APP_SEARCH_BOX_IDS) {
+            val nodes = runCatching { root.findAccessibilityNodeInfosByViewId(viewId) }.getOrNull()
+            if (!nodes.isNullOrEmpty()) {
+                for (n in nodes) {
+                    if (n.isFocused) continue // Avoid premature cut while user is mid-keystroke
+                    val t = n.text?.toString()?.trim().orEmpty()
+                    val low = t.lowercase()
+                    if (t.length in 2..140 &&
+                        low != "search" &&
+                        low != "search google" &&
+                        low != "search or type url" &&
+                        !low.startsWith("ask anything")
+                    ) {
+                        return t
+                    }
+                }
+            }
+        }
+        return null
     }
 
     /**

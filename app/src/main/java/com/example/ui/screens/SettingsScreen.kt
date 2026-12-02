@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.media.projection.MediaProjectionManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -51,15 +54,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.blocker.PermissionStatusChecker
 import com.example.domain.DndMode
 import com.example.domain.FilterUpdateFrequency
 import com.example.domain.ThemeMode
 import com.example.ui.FreedomUiState
+import com.example.vision.MediaProjectionBurstService
+import com.example.vision.VisualRuntimeStats
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import com.example.ui.theme.DevotionalArtworkBanner
 import com.example.ui.theme.DevotionalGoldDark
 import com.example.ui.theme.FreedomGlass
@@ -94,6 +103,8 @@ private enum class SettingsSubScreen {
 fun SettingsScreen(
     uiState: FreedomUiState,
     permissionChecker: PermissionStatusChecker,
+    visualStatsFlow: StateFlow<VisualRuntimeStats> = remember { MutableStateFlow(VisualRuntimeStats()) },
+    mediaProjectionBurstActiveFlow: StateFlow<Boolean> = remember { MutableStateFlow(false) },
     openBlockingDirectly: Boolean = false,
     onConsumeOpenBlockingDirectly: () -> Unit = {},
     onRefreshPermissions: () -> Unit,
@@ -102,6 +113,7 @@ fun SettingsScreen(
     onSetDndEnabled: (Boolean) -> Unit,
     onSetDndMode: (DndMode) -> Unit,
     onSetHideNotifications: (Boolean) -> Unit,
+    onSetStrictRomanticKissing: (Boolean) -> Unit = {},
     onSetAutoDetectUnknownSites: (Boolean) -> Unit,
     onSetFilterFrequency: (FilterUpdateFrequency) -> Unit,
     onUpdateFiltersNow: () -> Unit,
@@ -149,11 +161,14 @@ fun SettingsScreen(
                 BlockingSettingsView(
                     uiState = uiState,
                     permissionChecker = permissionChecker,
+                    visualStatsFlow = visualStatsFlow,
+                    mediaProjectionBurstActiveFlow = mediaProjectionBurstActiveFlow,
                     onRefreshPermissions = onRefreshPermissions,
                     onSetLockedModeDefault = onSetLockedModeDefault,
                     onSetDndEnabled = onSetDndEnabled,
                     onSetDndMode = onSetDndMode,
                     onSetHideNotifications = onSetHideNotifications,
+                    onSetStrictRomanticKissing = onSetStrictRomanticKissing,
                     onBack = { subScreen = SettingsSubScreen.ROOT },
                     modifier = modifier
                 )
@@ -291,22 +306,36 @@ private fun SettingsRootView(
 private fun BlockingSettingsView(
     uiState: FreedomUiState,
     permissionChecker: PermissionStatusChecker,
+    visualStatsFlow: StateFlow<VisualRuntimeStats>,
+    mediaProjectionBurstActiveFlow: StateFlow<Boolean>,
     onRefreshPermissions: () -> Unit,
     onSetLockedModeDefault: (Boolean) -> Unit,
     onSetDndEnabled: (Boolean) -> Unit,
     onSetDndMode: (DndMode) -> Unit,
     onSetHideNotifications: (Boolean) -> Unit,
+    onSetStrictRomanticKissing: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val g = FreedomGlass.colors
     val context = LocalContext.current
     val perms = uiState.permissions
+    val visualStats by visualStatsFlow.collectAsStateWithLifecycle()
+    val burstActive by mediaProjectionBurstActiveFlow.collectAsStateWithLifecycle()
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) {
         onRefreshPermissions()
+    }
+
+    val mediaProjectionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        if (result.resultCode == Activity.RESULT_OK && data != null) {
+            MediaProjectionBurstService.start(context, result.resultCode, data)
+        }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -364,6 +393,124 @@ private fun BlockingSettingsView(
                                 checked = uiState.lockedModeDefault,
                                 onCheckedChange = onSetLockedModeDefault,
                                 modifier = Modifier.testTag("settings_locked_mode_switch")
+                            )
+                        }
+                    }
+                }
+            }
+
+            // On-Device Visual Shield section
+            item(key = "blocking_visual_shield") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.visual_shield_section_title),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = g.textPrimary
+                    )
+                    GlassCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Shield,
+                                contentDescription = "On-Device Visual Shield status",
+                                tint = ShieldActiveDark,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Always-On Offline Image & Video Guard",
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = g.textPrimary
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                val statusLine = buildString {
+                                    append("Offline LiteRT INT8 · ")
+                                    if (visualStats.framesAnalyzed > 0L) {
+                                        append("${visualStats.framesAnalyzed} analyzed · ${visualStats.framesSkippedStatic} static skipped · ~${visualStats.avgInferenceMs} ms")
+                                    } else {
+                                        append("Ready across browsers, YouTube, Google App & video apps")
+                                    }
+                                    if (!visualStats.lastBlockCategory.isNullOrBlank()) {
+                                        append(" · Last: ${visualStats.lastBlockCategory}")
+                                    }
+                                }
+                                Text(
+                                    text = statusLine,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = g.textSecondary
+                                )
+                            }
+                        }
+
+                        GlassDivider()
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.visual_strict_romantic_title),
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = g.textPrimary
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(R.string.visual_strict_romantic_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = g.textSecondary
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            FreedomSwitch(
+                                checked = uiState.contentProtection.strictRomanticKissingEnabled,
+                                onCheckedChange = onSetStrictRomanticKissing,
+                                modifier = Modifier.testTag("settings_strict_romantic_switch")
+                            )
+                        }
+
+                        GlassDivider()
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.visual_burst_mode_title),
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = g.textPrimary
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(R.string.visual_burst_mode_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = g.textSecondary
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            FreedomSwitch(
+                                checked = burstActive,
+                                onCheckedChange = { enable ->
+                                    if (enable) {
+                                        val mpm = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
+                                        if (mpm != null) {
+                                            mediaProjectionLauncher.launch(mpm.createScreenCaptureIntent())
+                                        }
+                                    } else {
+                                        MediaProjectionBurstService.stop(context)
+                                    }
+                                },
+                                modifier = Modifier.testTag("settings_video_burst_switch")
                             )
                         }
                     }
@@ -793,13 +940,28 @@ private fun AboutAndLimitationsView(
             item {
                 GlassCard(contentPadding = PaddingValues(18.dp)) {
                     Text(
-                        text = "Honest Android OS Limits",
+                        text = "On-Device Visual Protection & Religious Exception",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = g.textPrimary
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "On a standard non-rooted Android device, no app can prevent Safe Mode reboot, ADB commands over USB, factory reset, or OS SystemUI Quick Settings icon taps. On Android 13+, sideloaded installs require tapping 'Allow restricted settings' in App Info before enabling Accessibility.",
+                        text = "Visual recognition runs 100% offline in RAM using bundled open-source LiteRT INT8 models (MIT & Apache-2.0). High-confidence explicit nudity and sexualized anime block immediately on Frame 1; borderline kissing or suggestive frames confirm across 2–3 burst frames. Religious paintings, sculptures, scriptures, and devotional videos remain permitted. Zero screenshots are stored or uploaded.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = g.textSecondary
+                    )
+                }
+            }
+            item {
+                GlassCard(contentPadding = PaddingValues(18.dp)) {
+                    Text(
+                        text = "Honest Android OS & DRM Limits",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = g.textPrimary
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "On a standard non-rooted Android device, no app can prevent Safe Mode reboot, ADB commands over USB, factory reset, or OS SystemUI Quick Settings icon taps. Apps protected by Android FLAG_SECURE or Widevine DRM (such as Netflix, Prime Video, Disney+ Hotstar, and banking apps) return blank frames to all Android screenshot and MediaProjection APIs; Smaranam skips those frames gracefully and continues filtering via metadata and blocklists.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = g.textSecondary
                     )
