@@ -1502,7 +1502,10 @@ class ContentProtectionUnitTest {
             "nude pictures",
             "naked images",
             "n*k*d photo",
-            "pr*n videos"
+            "pr*n videos",
+            "naked%20photo%20full",
+            "n%61ked%20pictures",
+            "nangi tasveeren"
         )
         explicit.forEach { query ->
             assertTrue("Expected explicit query to be flagged: $query",
