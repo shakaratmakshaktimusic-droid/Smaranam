@@ -203,6 +203,50 @@ class KrishnaSmaranamUnitTest {
         assertEquals(false, enabledButDisconnected.isCoreBlockingReady)
         assertEquals(true, enabledButDisconnected.copy(accessibilityServiceConnected = true).isCoreBlockingReady)
     }
+
+    @Test
+    fun allScripturesFilter_rotatesAcrossAllFourBooksOnConsecutiveRefreshes() {
+        val allRefs = KrishnaSmaranamCatalog.refsFor(com.example.domain.ScriptureFilter.ALL)
+        assertEquals(108, allRefs.size)
+        assertEquals(108, allRefs.map { it.id }.toSet().size)
+
+        // Check multiple days including Dec 1 (day 335) where sequential indexing previously
+        // caused 29 consecutive Bhagavad Gita verses in a row!
+        val sampleDays = listOf(1, 45, 180, 335, 365)
+        for (day in sampleDays) {
+            for (windowStart in listOf(0, 4, 8, 12)) {
+                val booksSeen = (windowStart until windowStart + 4).map { offset ->
+                    val ref = KrishnaSmaranamCatalog.refForDay(
+                        dayOfYear = day,
+                        offset = offset,
+                        filter = com.example.domain.ScriptureFilter.ALL
+                    )
+                    val book = com.example.domain.ScriptureFilter.forVerseId(ref.id)
+                    assertNotNull("Unknown book for ${ref.id}", book)
+
+                    // Offline fallback for that ref must ALSO match the exact same book (never leak BG!)
+                    val fallback = KrishnaSmaranamCatalog.offlineFallbackFor(
+                        refId = ref.id,
+                        dayOfYear = day,
+                        offset = offset,
+                        filter = com.example.domain.ScriptureFilter.ALL
+                    )
+                    assertEquals(
+                        "Offline fallback for ${ref.id} switched books to ${fallback.id}",
+                        book,
+                        com.example.domain.ScriptureFilter.forVerseId(fallback.id)
+                    )
+                    book!!
+                }.toSet()
+
+                assertEquals(
+                    "Expected all 4 scriptures across 4 consecutive refreshes on day $day (offset $windowStart..${windowStart + 3}), got $booksSeen",
+                    com.example.domain.ScriptureFilter.INDIVIDUAL_BOOKS.toSet(),
+                    booksSeen
+                )
+            }
+        }
+    }
 }
 
 

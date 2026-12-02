@@ -48,6 +48,7 @@ object BlockDecisionEngine {
         val extractedFullUrl: String? = null,
         val isKnownBrowser: Boolean = false,
         val isCustomTabOrWebView: Boolean = false,
+        val isUrlBarFocused: Boolean = false,
         val isPictureInPicture: Boolean = false,
         val isFloatingWindow: Boolean = false,
         val isSplitScreenActive: Boolean = false
@@ -119,13 +120,37 @@ object BlockDecisionEngine {
         "com.oplus.battery",
         "com.vivo.permissionmanager",
         "com.iqoo.secure",
+        "com.bbk.appstore",
+        "com.vivo.appstore",
+        "com.vivo.appclone",
+        "com.vivo.daemonService",
+        "com.oplus.appmarket",
+        "com.oplus.appdetail",
+        "com.oplus.multiapp",
+        "com.coloros.appmanager",
+        "com.coloros.multiapp",
         "com.huawei.systemmanager",
+        "com.huawei.appmarket",
         "com.android.vending", // Google Play Store (can uninstall apps)
         "com.sec.android.app.samsungapps", // Galaxy Store
+        "com.sec.android.preloadinstaller",
         "com.xiaomi.mipicks",
+        "com.xiaomi.market",
+        "com.miui.cleanmaster",
         "com.heytap.market",
+        "com.lbe.parallel.intl",
         "com.google.android.apps.wellbeing"
     )
+
+    /**
+     * Merges allowed app sets across overlapping active schedules conservatively using
+     * set intersection so an app must be permitted by EVERY overlapping active schedule.
+     */
+    fun mergeAllowedPackagesAcrossProfiles(profileAllowedPackages: List<Set<String>>): Set<String> {
+        if (profileAllowedPackages.isEmpty()) return emptySet()
+        if (profileAllowedPackages.size == 1) return profileAllowedPackages.first()
+        return profileAllowedPackages.reduce { acc, next -> acc intersect next }
+    }
 
     /**
      * Core survival OS packages that must ALWAYS remain exempt so emergency calls,
@@ -312,7 +337,7 @@ object BlockDecisionEngine {
                 val shouldAllowBrowserTyping =
                     window.isKnownBrowser &&
                         pkg in snapshot.allowedPackages &&
-                        !hasExtractedHost &&
+                        (!hasExtractedHost || window.isUrlBarFocused) &&
                         snapshot.allowedWebPatterns.isNotEmpty()
                 if (!shouldAllowBrowserTyping) {
                     return Decision.BlockBrowsing(
@@ -335,7 +360,9 @@ object BlockDecisionEngine {
         }
 
         // 7. Website Category & Custom Blocked Site Filtering (on allowlisted browsers, Custom Tabs & WebViews)
-        if (hasExtractedHost && !isExplicitlyAllowedWebsite) {
+        //    Wait until address-bar focus leaves the omnibox before blocking so mid-word autocomplete
+        //    never causes false blocks while the user is typing a benign query.
+        if (hasExtractedHost && !isExplicitlyAllowedWebsite && !(window.isKnownBrowser && window.isUrlBarFocused)) {
             val customMatch = DomainBlockMatcher.findMatchingBlockedDomain(
                 candidateHost = window.extractedHost,
                 blockedDomains = snapshot.customBlockedDomains

@@ -2,6 +2,7 @@ package com.example.data.repository
 
 import android.content.Context
 import android.os.SystemClock
+import com.example.blocker.FreedomAccessibilityService
 import com.example.blocker.FreedomMonitorService
 import com.example.blocker.FreedomNotificationListenerService
 import com.example.blocker.SessionAlarmScheduler
@@ -20,7 +21,9 @@ import com.example.data.local.ScheduleEntity
 import com.example.data.local.YouTubeVideoChannelCacheEntity
 import com.example.data.remote.YouTubeChannelResolver
 import com.example.data.sync.FilterListSyncEngine
+import com.example.domain.BlockDecisionEngine
 import com.example.domain.ChannelLookupState
+import com.example.domain.ChannelVerificationSource
 import com.example.domain.ContentProtectionConfig
 import com.example.domain.DndMode
 import com.example.domain.DomainBlockMatcher
@@ -34,9 +37,17 @@ import com.example.domain.ThemeMode
 import com.example.domain.VerifiedYouTubeChannel
 import com.example.domain.WebsiteCategory
 import com.example.domain.YouTubeStudyEngine
+import com.example.domain.YouTubeSubscriptionSyncEngine
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 class FreedomRepository(
     private val context: Context,
@@ -48,6 +59,17 @@ class FreedomRepository(
     val youtubeChannelResolver: YouTubeChannelResolver = YouTubeChannelResolver()
 ) {
     private val reconcileMutex = Mutex()
+    private val subscriptionSyncMutex = Mutex()
+    private val recentlyAttemptedSubscriptionKeys = ConcurrentHashMap<String, Long>()
+
+    private val _subscriptionSyncState = MutableStateFlow(
+        YouTubeSubscriptionSyncEngine.SubscriptionSyncUiState(
+            isGuidedScanActive = fastStore.getGuidedSubscriptionScanUntilMs() > System.currentTimeMillis(),
+            guidedScanExpiresAtMs = fastStore.getGuidedSubscriptionScanUntilMs()
+        )
+    )
+    val subscriptionSyncState: StateFlow<YouTubeSubscriptionSyncEngine.SubscriptionSyncUiState> =
+        _subscriptionSyncState.asStateFlow()
 
     val blocklistsFlow: Flow<List<BlocklistProfileEntity>> = dao.observeBlocklists()
     val allBlocklistAllowedAppsFlow: Flow<List<BlocklistAllowedAppEntity>> = dao.observeAllBlocklistAllowedApps()
@@ -282,10 +304,15 @@ class FreedomRepository(
             val newId = dao.insertSession(session)
             val persisted = session.copy(id = newId)
 
+            if (strictMode) {
+                pauseGuidedSubscriptionScanForLockedMode()
+            }
             syncFastStoreForSession(persisted)
             alarmScheduler.scheduleSessionEnd(persisted.endWallMs)
+            updateNextTransitionWakeupsLocked(nowWall, persisted)
             FreedomMonitorService.sync(context)
             FreedomNotificationListenerService.sweepNow()
+            FreedomAccessibilityService.triggerImmediateWindowCheck()
         }
     }
 
@@ -373,6 +400,7 @@ class FreedomRepository(
             fastStore.clearSession()
             alarmScheduler.cancelSessionEnd()
             FreedomMonitorService.stop(context)
+            updateNextTransitionWakeupsLocked(System.currentTimeMillis(), null)
             StrictModePolicy.GuardResult.Permitted
         }
     }
@@ -388,6 +416,7 @@ class FreedomRepository(
             dao.updateSession(updated)
             syncFastStoreForSession(updated)
             alarmScheduler.scheduleSessionEnd(updated.endWallMs)
+            updateNextTransitionWakeupsLocked(System.currentTimeMillis(), updated)
             FreedomMonitorService.sync(context)
         }
     }
@@ -411,6 +440,13 @@ class FreedomRepository(
 
             val enabledSchedules = dao.getEnabledSchedules().map { it.toSpec() }
             val activeScheduleWindow = ScheduleCalculator.findDominantActiveWindow(enabledSchedules, nowWall)
+
+            // If a non-strict scheduled session is active but the user disabled or deleted all matching
+            // schedules, end the scheduled session immediately instead of leaving it stuck until endWallMs.
+            if (active != null && active.isScheduled && !active.strictMode && activeScheduleWindow == null) {
+                dao.updateSession(active.copy(active = false, completedNormally = false))
+                active = null
+            }
 
             if (active == null && activeScheduleWindow != null) {
                 val primaryProfile = dao.getBlocklistById(activeScheduleWindow.schedule.blocklistId)
@@ -440,11 +476,25 @@ class FreedomRepository(
                 val mergedEndWall = maxOf(active.endWallMs, activeScheduleWindow.endEpochMs)
                 val neededRemaining = (mergedEndWall - nowWall).coerceAtLeast(0L)
                 val mergedMono = maxOf(active.endElapsedRealtimeMs, nowMono + neededRemaining)
-                if (mergedStrict != active.strictMode || mergedEndWall != active.endWallMs) {
+                val combinedProfileIds = activeScheduleWindow.allActiveBlocklistIds + active.blocklistId
+                val allProfiles = combinedProfileIds.mapNotNull { dao.getBlocklistById(it) }
+                val mergedCatsCsv = WebsiteCategory.toCsv(
+                    WebsiteCategory.parseCsv(active.blockedWebCategoriesCsv) +
+                        allProfiles.flatMap { WebsiteCategory.parseCsv(it.blockedWebCategoriesCsv) }
+                )
+                val mergedFullBrowsing = active.fullInternetBrowsingBlock ||
+                    allProfiles.any { it.fullInternetBrowsingBlock }
+                if (mergedStrict != active.strictMode ||
+                    mergedEndWall != active.endWallMs ||
+                    mergedCatsCsv != active.blockedWebCategoriesCsv ||
+                    mergedFullBrowsing != active.fullInternetBrowsingBlock
+                ) {
                     val updated = active.copy(
                         strictMode = mergedStrict,
                         endWallMs = mergedEndWall,
-                        endElapsedRealtimeMs = mergedMono
+                        endElapsedRealtimeMs = mergedMono,
+                        blockedWebCategoriesCsv = mergedCatsCsv,
+                        fullInternetBrowsingBlock = mergedFullBrowsing
                     )
                     dao.updateSession(updated)
                     active = updated
@@ -452,22 +502,57 @@ class FreedomRepository(
             }
 
             if (active != null) {
-                syncFastStoreForSession(active)
+                if (active.strictMode) {
+                    pauseGuidedSubscriptionScanForLockedMode()
+                }
+                val activeProfileIds = (activeScheduleWindow?.allActiveBlocklistIds ?: emptySet()) + active.blocklistId
+                syncFastStoreForSession(active, activeProfileIds)
                 alarmScheduler.scheduleSessionEnd(active.endWallMs)
                 FreedomMonitorService.sync(context)
+                FreedomNotificationListenerService.sweepNow()
+                FreedomAccessibilityService.triggerImmediateWindowCheck()
             } else {
                 fastStore.clearSession()
                 alarmScheduler.cancelSessionEnd()
                 FreedomMonitorService.stop(context)
             }
 
-            val nextTransition = ScheduleCalculator.findNextTransition(enabledSchedules, nowWall)
-            alarmScheduler.scheduleNextScheduleTransition(nextTransition?.triggerEpochMs)
+            updateNextTransitionWakeupsLocked(nowWall, active, enabledSchedules)
         }
     }
 
-    private suspend fun syncFastStoreForSession(session: FocusSessionEntity) {
-        val allowedApps = dao.getAllowedPackagesForBlocklist(session.blocklistId).toSet()
+    private suspend fun updateNextTransitionWakeupsLocked(
+        nowWall: Long,
+        active: FocusSessionEntity?,
+        preloadedEnabledSchedules: List<ScheduleCalculator.ScheduleSpec>? = null
+    ) {
+        val enabledSchedules = preloadedEnabledSchedules
+            ?: dao.getEnabledSchedules().map { it.toSpec() }
+        val nextTransition = ScheduleCalculator.findNextTransition(enabledSchedules, nowWall)
+        alarmScheduler.scheduleNextScheduleTransition(nextTransition?.triggerEpochMs)
+
+        val candidates = listOfNotNull(
+            nextTransition?.triggerEpochMs?.takeIf { it > nowWall },
+            active?.endWallMs?.takeIf { it > nowWall }
+        )
+        val earliestWakeWallMs = candidates.minOrNull() ?: 0L
+        fastStore.setNextScheduleTransitionWallMs(earliestWakeWallMs)
+        FreedomAccessibilityService.onScheduleTransitionUpdated(earliestWakeWallMs)
+    }
+
+    private suspend fun syncFastStoreForSession(
+        session: FocusSessionEntity,
+        activeBlocklistIds: Set<Long> = setOf(session.blocklistId)
+    ) {
+        val resolvedIds = if (activeBlocklistIds.isEmpty()) setOf(session.blocklistId) else activeBlocklistIds
+        val allowedApps = if (resolvedIds.size <= 1) {
+            dao.getAllowedPackagesForBlocklist(resolvedIds.first()).toSet()
+        } else {
+            val perProfileSets = resolvedIds.map { id ->
+                dao.getAllowedPackagesForBlocklist(id).toSet()
+            }
+            BlockDecisionEngine.mergeAllowedPackagesAcrossProfiles(perProfileSets)
+        }
         val allowedWebs = dao.getAllowedWebsitePatterns().toSet()
         val customBlocked = dao.getCustomBlockedDomains().toSet()
         fastStore.writeSession(
@@ -614,6 +699,9 @@ class FreedomRepository(
             if (!current.youtubeAllowLiveFromApproved && updated.youtubeAllowLiveFromApproved) {
                 return StrictModePolicy.canWeakenContentProtectionRule("YouTube Live blocking", true)
             }
+            if (!current.youtubeAutoSyncSubscriptionsEnabled && updated.youtubeAutoSyncSubscriptionsEnabled) {
+                return StrictModePolicy.canWeakenContentProtectionRule("YouTube subscription auto-sync", true)
+            }
             if (current.youtubeMaskFeedCards && !updated.youtubeMaskFeedCards) {
                 return StrictModePolicy.canWeakenContentProtectionRule("YouTube feed card masking", true)
             }
@@ -715,6 +803,243 @@ class FreedomRepository(
         val channels = dao.getAllApprovedYouTubeChannels()
         val videoCache = dao.getRecentVideoChannelCache().associate { it.videoId to it.channelId }
         fastStore.writeApprovedChannelsSnapshot(channels, videoCache)
+    }
+
+    // -------------------------------------------------------------------------
+    // YouTube Study Mode — Automatic Subscription Sync
+    //  1. Guided Accessibility Scan (YouTube -> Subscriptions -> All)
+    //  2. Live "Subscribed" Auto-Detection (pauses automatically in Locked Mode)
+    //  3. Google Takeout `subscriptions.csv` Bulk Import (zero storage permission)
+    // -------------------------------------------------------------------------
+
+    private fun pauseGuidedSubscriptionScanForLockedMode() {
+        if (fastStore.getGuidedSubscriptionScanUntilMs() > 0L) {
+            fastStore.setGuidedSubscriptionScanUntilMs(0L)
+        }
+        _subscriptionSyncState.update { state ->
+            if (state.isGuidedScanActive) {
+                state.copy(
+                    isGuidedScanActive = false,
+                    guidedScanExpiresAtMs = 0L,
+                    lastStatusNote = "Auto-sync paused while Locked Mode is active."
+                )
+            } else {
+                state
+            }
+        }
+    }
+
+    fun startGuidedSubscriptionScan(): StrictModePolicy.GuardResult {
+        if (!YouTubeSubscriptionSyncEngine.canAutoSyncSubscriptions(isStrictModeCurrentlyActive())) {
+            return StrictModePolicy.GuardResult.Denied(
+                "Subscription syncing is paused during Locked Mode to prevent bypasses."
+            )
+        }
+        val expiresAt = System.currentTimeMillis() + YouTubeSubscriptionSyncEngine.GUIDED_SCAN_DURATION_MS
+        recentlyAttemptedSubscriptionKeys.clear()
+        fastStore.setGuidedSubscriptionScanUntilMs(expiresAt)
+        _subscriptionSyncState.value = YouTubeSubscriptionSyncEngine.SubscriptionSyncUiState(
+            isGuidedScanActive = true,
+            guidedScanExpiresAtMs = expiresAt,
+            lastStatusNote = "Open YouTube → Subscriptions → All and scroll slowly to sync."
+        )
+        return StrictModePolicy.GuardResult.Permitted
+    }
+
+    fun stopGuidedSubscriptionScan() {
+        fastStore.setGuidedSubscriptionScanUntilMs(0L)
+        _subscriptionSyncState.update { state ->
+            state.copy(
+                isGuidedScanActive = false,
+                guidedScanExpiresAtMs = 0L,
+                lastStatusNote = if (state.verifiedAddedCount > 0) {
+                    "Synced ${state.verifiedAddedCount} subscribed channel${if (state.verifiedAddedCount == 1) "" else "s"}."
+                } else {
+                    "Subscription scan finished."
+                }
+            )
+        }
+    }
+
+    suspend fun enqueueDiscoveredSubscriptions(
+        candidates: List<YouTubeSubscriptionSyncEngine.SubscriptionCaptureCandidate>,
+        isGuidedScan: Boolean
+    ) {
+        if (candidates.isEmpty()) return
+        if (!YouTubeSubscriptionSyncEngine.canAutoSyncSubscriptions(isStrictModeCurrentlyActive())) {
+            pauseGuidedSubscriptionScanForLockedMode()
+            return
+        }
+        val nowWall = System.currentTimeMillis()
+        if (isGuidedScan && fastStore.getGuidedSubscriptionScanUntilMs() <= nowWall) {
+            stopGuidedSubscriptionScan()
+            return
+        }
+
+        val approved = fastStore.readApprovedChannelsSnapshot()
+        val freshCandidates = YouTubeSubscriptionSyncEngine.filterNewCandidates(candidates, approved)
+            .filter { cand ->
+                val lastAttempt = recentlyAttemptedSubscriptionKeys[cand.lookupKey]
+                lastAttempt == null || (nowWall - lastAttempt) > 10L * 60L * 1_000L
+            }
+        if (freshCandidates.isEmpty()) return
+
+        for (cand in freshCandidates) {
+            recentlyAttemptedSubscriptionKeys[cand.lookupKey] = nowWall
+        }
+        if (recentlyAttemptedSubscriptionKeys.size > 400) {
+            val cutoff = nowWall - 10L * 60L * 1_000L
+            recentlyAttemptedSubscriptionKeys.entries.removeIf { it.value < cutoff }
+        }
+
+        _subscriptionSyncState.update {
+            it.copy(
+                capturedCandidates = it.capturedCandidates + freshCandidates.size,
+                inFlightResolutions = it.inFlightResolutions + freshCandidates.size
+            )
+        }
+
+        subscriptionSyncMutex.withLock {
+            val apiKey = fastStore.readContentProtectionConfig().youtubeDataApiKey
+            var addedAny = false
+            for (cand in freshCandidates) {
+                try {
+                    if (!YouTubeSubscriptionSyncEngine.canAutoSyncSubscriptions(isStrictModeCurrentlyActive())) {
+                        pauseGuidedSubscriptionScanForLockedMode()
+                        break
+                    }
+                    val verified = withContext(Dispatchers.IO) {
+                        resolveSubscriptionCandidate(cand, apiKey)
+                    }
+                    if (verified != null && YouTubeSubscriptionSyncEngine.canAutoSyncSubscriptions(isStrictModeCurrentlyActive())) {
+                        val existing = dao.getApprovedYouTubeChannelById(verified.channelId)
+                        if (existing == null) {
+                            dao.upsertApprovedYouTubeChannel(
+                                ApprovedYouTubeChannelEntity(
+                                    channelId = verified.channelId,
+                                    handle = YouTubeStudyEngine.normalizeHandle(verified.handle),
+                                    title = verified.title.trim(),
+                                    avatarUrl = verified.avatarUrl.trim(),
+                                    subscriberSummary = verified.subscriberSummary.trim(),
+                                    verifiedSource = ChannelVerificationSource.SUBSCRIPTION_SYNC.name,
+                                    verifiedAtMs = System.currentTimeMillis()
+                                )
+                            )
+                            addedAny = true
+                            _subscriptionSyncState.update { state ->
+                                state.copy(
+                                    verifiedAddedCount = state.verifiedAddedCount + 1,
+                                    lastSyncedChannelTitle = verified.title.trim(),
+                                    lastStatusNote = "Added ${verified.title.trim()}"
+                                )
+                            }
+                        } else {
+                            _subscriptionSyncState.update { state ->
+                                state.copy(alreadyApprovedCount = state.alreadyApprovedCount + 1)
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Best-effort background verification; never crash accessibility sync
+                } finally {
+                    _subscriptionSyncState.update { state ->
+                        state.copy(inFlightResolutions = (state.inFlightResolutions - 1).coerceAtLeast(0))
+                    }
+                }
+            }
+            if (addedAny) {
+                syncApprovedYouTubeChannelsToFastStore()
+            }
+        }
+    }
+
+    private suspend fun resolveSubscriptionCandidate(
+        cand: YouTubeSubscriptionSyncEngine.SubscriptionCaptureCandidate,
+        apiKey: String
+    ): VerifiedYouTubeChannel? {
+        val state = when {
+            !cand.channelId.isNullOrBlank() && YouTubeStudyEngine.isValidPermanentChannelId(cand.channelId) ->
+                youtubeChannelResolver.verifyByPermanentChannelId(cand.channelId, apiKey)
+            !cand.handle.isNullOrBlank() ->
+                youtubeChannelResolver.resolveInput(cand.handle, apiKey)
+            !cand.title.isNullOrBlank() ->
+                youtubeChannelResolver.resolveInput(cand.title, apiKey)
+            else -> ChannelLookupState.Idle
+        }
+        return when (state) {
+            is ChannelLookupState.VerifiedCandidate -> state.channel
+            is ChannelLookupState.SearchResults -> {
+                val targetTitle = YouTubeStudyEngine.normalizeChannelTitle(cand.title)
+                val targetHandle = YouTubeStudyEngine.normalizeHandle(cand.handle)
+                state.candidates.firstOrNull { ch ->
+                    (targetHandle.isNotEmpty() && YouTubeStudyEngine.normalizeHandle(ch.handle) == targetHandle) ||
+                        (targetTitle.isNotEmpty() && YouTubeStudyEngine.normalizeChannelTitle(ch.title) == targetTitle)
+                } ?: state.candidates.firstOrNull { ch ->
+                    targetTitle.length >= 4 &&
+                        YouTubeStudyEngine.normalizeChannelTitle(ch.title).let { norm ->
+                            norm.startsWith(targetTitle) || targetTitle.startsWith(norm)
+                        }
+                }
+            }
+            else -> null
+        }
+    }
+
+    suspend fun importSubscriptionsFromTakeoutCsv(csvContent: String): Pair<StrictModePolicy.GuardResult, String> {
+        val guard = StrictModePolicy.canModifyApprovedYouTubeChannels(isStrictModeCurrentlyActive())
+        if (guard is StrictModePolicy.GuardResult.Denied) {
+            return guard to guard.reason
+        }
+
+        val parsed = YouTubeSubscriptionSyncEngine.parseTakeoutSubscriptionsCsv(csvContent)
+        if (parsed.validRows.isEmpty()) {
+            return StrictModePolicy.GuardResult.Denied(
+                "No valid YouTube subscriptions found in that CSV. Export YouTube subscriptions.csv from Google Takeout."
+            ) to "No valid YouTube subscriptions found in that CSV."
+        }
+
+        val existingIds = dao.getAllApprovedYouTubeChannels().map { it.channelId }.toSet()
+        val now = System.currentTimeMillis()
+        var added = 0
+        var alreadyApproved = 0
+
+        for (row in parsed.validRows) {
+            if (row.channelId in existingIds) {
+                alreadyApproved++
+                continue
+            }
+            dao.upsertApprovedYouTubeChannel(
+                ApprovedYouTubeChannelEntity(
+                    channelId = row.channelId,
+                    handle = "",
+                    title = row.title,
+                    avatarUrl = "",
+                    subscriberSummary = "",
+                    verifiedSource = ChannelVerificationSource.TAKEOUT_CSV.name,
+                    verifiedAtMs = now
+                )
+            )
+            added++
+        }
+
+        if (added > 0) {
+            syncApprovedYouTubeChannelsToFastStore()
+        }
+
+        val summary = buildString {
+            append("Imported $added subscribed channel${if (added == 1) "" else "s"}")
+            if (alreadyApproved > 0) append(" ($alreadyApproved already approved)")
+            if (parsed.skippedMalformed > 0) append(" · ${parsed.skippedMalformed} skipped")
+            append(".")
+        }
+        _subscriptionSyncState.update { state ->
+            state.copy(
+                verifiedAddedCount = state.verifiedAddedCount + added,
+                alreadyApprovedCount = state.alreadyApprovedCount + alreadyApproved,
+                lastStatusNote = summary
+            )
+        }
+        return StrictModePolicy.GuardResult.Permitted to summary
     }
 
     suspend fun ensureDefaultSafeSearchRulesSeeded() {

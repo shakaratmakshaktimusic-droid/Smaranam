@@ -23,7 +23,8 @@ object BrowserUrlExtractor {
         val isKnownBrowser: Boolean = false,
         val isCustomTabOrWebView: Boolean = false,
         val isIncognitoOrPrivateMode: Boolean = false,
-        val isBrowserHomeOrHistoryScreen: Boolean = false
+        val isBrowserHomeOrHistoryScreen: Boolean = false,
+        val isUrlBarFocused: Boolean = false
     )
 
     data class VisibleCardCandidate(
@@ -105,6 +106,8 @@ object BrowserUrlExtractor {
 
         val isIncognito = detectIncognitoOrPrivateMode(root)
 
+        var anyUrlBarFocused = false
+
         // 1. Fast path: known browser URL bar IDs
         val knownIds = BROWSER_URL_BAR_IDS[packageName]
         if (knownIds != null) {
@@ -112,6 +115,9 @@ object BrowserUrlExtractor {
                 val nodes = runCatching { root.findAccessibilityNodeInfosByViewId(viewId) }.getOrNull()
                 if (!nodes.isNullOrEmpty()) {
                     for (node in nodes) {
+                        if (node.isFocused) {
+                            anyUrlBarFocused = true
+                        }
                         val rawCandidate = node.text?.toString() ?: node.contentDescription?.toString()
                         val extracted = DomainBlockMatcher.extractUrlFromUiText(rawCandidate)
                         if (extracted != null) {
@@ -121,7 +127,8 @@ object BrowserUrlExtractor {
                                 rawUrlWithQuery = extractRawUrlWithQuery(rawCandidate),
                                 isKnownBrowser = true,
                                 isCustomTabOrWebView = classLooksLikeWebContainer,
-                                isIncognitoOrPrivateMode = isIncognito
+                                isIncognitoOrPrivateMode = isIncognito,
+                                isUrlBarFocused = node.isFocused
                             )
                         }
                     }
@@ -171,8 +178,11 @@ object BrowserUrlExtractor {
                 }
             }
 
+            val isUrlBarCandidate = GENERIC_URL_VIEW_ID_SUFFIXES.any { viewId.contains(it) }
+            if (isUrlBarCandidate && node.isFocused) {
+                anyUrlBarFocused = true
+            }
             if (foundUrl == null) {
-                val isUrlBarCandidate = GENERIC_URL_VIEW_ID_SUFFIXES.any { viewId.contains(it) }
                 if (isUrlBarCandidate || hasWebViewNode || isKnownBrowser) {
                     val txt = node.text?.toString()
                     val desc = node.contentDescription?.toString()
@@ -181,6 +191,9 @@ object BrowserUrlExtractor {
                     if (extracted != null) {
                         foundUrl = extracted
                         foundRawUrl = extractRawUrlWithQuery(txt) ?: extractRawUrlWithQuery(desc)
+                        if (isUrlBarCandidate && node.isFocused) {
+                            anyUrlBarFocused = true
+                        }
                     }
                 }
             }
@@ -208,7 +221,8 @@ object BrowserUrlExtractor {
             isKnownBrowser = isKnownBrowser,
             isCustomTabOrWebView = hasWebViewNode,
             isIncognitoOrPrivateMode = isIncognito,
-            isBrowserHomeOrHistoryScreen = isBrowserHomeOrHistory
+            isBrowserHomeOrHistoryScreen = isBrowserHomeOrHistory,
+            isUrlBarFocused = anyUrlBarFocused
         )
     }
 

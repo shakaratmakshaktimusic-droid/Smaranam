@@ -141,6 +141,59 @@ class FreedomEngineUnitTest {
         assertEquals(laterStart, next.triggerEpochMs)
     }
 
+    @Test
+    fun scheduleCalculator_recurringStartAndEndTransitions_activateCleanlyAtBoundaryWithSafetyMargin() {
+        val dailyMorning = ScheduleCalculator.ScheduleSpec(
+            id = 5L,
+            name = "Morning Sadhana",
+            blocklistId = 50L,
+            isRecurring = true,
+            daysMask = ScheduleCalculator.EVERY_DAY_MASK,
+            startMinuteOfDay = 6 * 60,
+            endMinuteOfDay = 7 * 60 + 30,
+            strictMode = true,
+            enabled = true
+        )
+        val beforeStart = utcTime(2026, Calendar.JANUARY, 5, 5, 55)
+        val expectedStart = utcTime(2026, Calendar.JANUARY, 5, 6, 0)
+        val expectedEnd = utcTime(2026, Calendar.JANUARY, 5, 7, 30)
+
+        val nextStart = ScheduleCalculator.findNextTransition(listOf(dailyMorning), beforeStart, utc)
+        assertNotNull(nextStart)
+        assertTrue(nextStart!!.isStart)
+        assertEquals(expectedStart, nextStart.triggerEpochMs)
+
+        // 1ms before start -> NOT active yet
+        assertNull(ScheduleCalculator.findDominantActiveWindow(listOf(dailyMorning), expectedStart - 1L, utc))
+
+        // At exact start and at start + safety margin (350ms) -> immediately active!
+        val activeAtStart = ScheduleCalculator.findDominantActiveWindow(
+            listOf(dailyMorning),
+            expectedStart + com.example.blocker.SessionAlarmScheduler.BOUNDARY_SAFETY_MARGIN_MS,
+            utc
+        )
+        assertNotNull(activeAtStart)
+        assertEquals(expectedEnd, activeAtStart!!.endEpochMs)
+
+        // Next transition while active must be the end time
+        val nextEnd = ScheduleCalculator.findNextTransition(
+            listOf(dailyMorning),
+            expectedStart + com.example.blocker.SessionAlarmScheduler.BOUNDARY_SAFETY_MARGIN_MS,
+            utc
+        )
+        assertNotNull(nextEnd)
+        assertFalse(nextEnd!!.isStart)
+        assertEquals(expectedEnd, nextEnd.triggerEpochMs)
+
+        // At end + safety margin -> expired cleanly and next transition is tomorrow's start
+        val afterEnd = expectedEnd + com.example.blocker.SessionAlarmScheduler.BOUNDARY_SAFETY_MARGIN_MS
+        assertNull(ScheduleCalculator.findDominantActiveWindow(listOf(dailyMorning), afterEnd, utc))
+        val tomorrowStart = ScheduleCalculator.findNextTransition(listOf(dailyMorning), afterEnd, utc)
+        assertNotNull(tomorrowStart)
+        assertTrue(tomorrowStart!!.isStart)
+        assertEquals(utcTime(2026, Calendar.JANUARY, 6, 6, 0), tomorrowStart.triggerEpochMs)
+    }
+
     // ---------------------------------------------------------
     // 2. DomainBlockMatcher & Highest-Precedence Website Allowlist
     // ---------------------------------------------------------
@@ -577,5 +630,97 @@ class FreedomEngineUnitTest {
         assertEquals("com.instagram.android", blockApp.packageName)
         assertTrue(blockApp.isFloatingWindow)
         assertTrue(blockApp.isMultiWindowOrPip)
+    }
+
+    @Test
+    fun decisionEngine_ignoresFocusedOmniboxTypingAndIntersectsOverlappingProfiles() {
+        val snap = BlockDecisionEngine.ActiveBlockSnapshot(
+            isActive = true,
+            sessionId = 10L,
+            label = "Focused Research",
+            endWallTimeMs = 200_000L,
+            endElapsedRealtimeMs = 150_000L,
+            strictMode = false,
+            allowedPackages = setOf("com.android.chrome"),
+            blockedWebCategories = setOf(WebsiteCategory.SOCIAL)
+        )
+
+        // While user is actively typing in the Chrome address bar, do NOT fire a premature block
+        val typingWindow = BlockDecisionEngine.ObservedWindow(
+            packageName = "com.android.chrome",
+            extractedHost = "instagram.com",
+            extractedFullUrl = "instagram.com",
+            isKnownBrowser = true,
+            isUrlBarFocused = true
+        )
+        val whileTyping = BlockDecisionEngine.evaluateWindows(
+            windows = listOf(typingWindow),
+            snapshot = snap,
+            domainIndex = domainIndex,
+            ownPackageName = ownPkg,
+            dynamicExemptPackages = launcherExempt,
+            nowWallMs = 100_000L,
+            nowElapsedRealtimeMs = 50_000L
+        )
+        assertEquals(BlockDecisionEngine.Decision.Allow, whileTyping)
+
+        // Once submitted / unfocused, the blocked site MUST be blocked immediately
+        val loadedDecision = BlockDecisionEngine.evaluateWindows(
+            windows = listOf(typingWindow.copy(isUrlBarFocused = false)),
+            snapshot = snap,
+            domainIndex = domainIndex,
+            ownPackageName = ownPkg,
+            dynamicExemptPackages = launcherExempt,
+            nowWallMs = 100_000L,
+            nowElapsedRealtimeMs = 50_000L
+        )
+        assertTrue(loadedDecision is BlockDecisionEngine.Decision.BlockWebsite)
+
+        // Overlapping schedules intersect allowed apps conservatively
+        val merged = BlockDecisionEngine.mergeAllowedPackagesAcrossProfiles(
+            listOf(
+                setOf("com.example.notes", "com.android.chrome", "com.whatsapp"),
+                setOf("com.example.notes", "com.android.chrome")
+            )
+        )
+        assertEquals(setOf("com.example.notes", "com.android.chrome"), merged)
+        assertEquals(emptySet<String>(), BlockDecisionEngine.mergeAllowedPackagesAcrossProfiles(emptyList()))
+    }
+
+    @Test
+    fun decisionEngine_hardBlocksExpandedOemTamperAndClonerPackagesInStrictMode() {
+        val snap = BlockDecisionEngine.ActiveBlockSnapshot(
+            isActive = true,
+            sessionId = 11L,
+            label = "Locked Mode",
+            endWallTimeMs = 200_000L,
+            endElapsedRealtimeMs = 150_000L,
+            strictMode = true,
+            allowedPackages = setOf("com.example.notes")
+        )
+
+        val oemTamperPackages = listOf(
+            "com.vivo.appclone",
+            "com.bbk.appstore",
+            "com.oplus.appmarket",
+            "com.coloros.multiapp",
+            "com.xiaomi.market",
+            "com.lbe.parallel.intl"
+        )
+        for (pkg in oemTamperPackages) {
+            val res = BlockDecisionEngine.evaluate(
+                foregroundPackage = pkg,
+                windowClassName = null,
+                extractedHost = null,
+                snapshot = snap,
+                domainIndex = domainIndex,
+                ownPackageName = ownPkg,
+                dynamicExemptPackages = launcherExempt,
+                nowWallMs = 100_000L,
+                nowElapsedRealtimeMs = 50_000L
+            )
+            assertTrue("Expected hard tamper lock for $pkg", res is BlockDecisionEngine.Decision.BlockApp)
+            assertTrue((res as BlockDecisionEngine.Decision.BlockApp).isSystemTamperLock)
+        }
     }
 }

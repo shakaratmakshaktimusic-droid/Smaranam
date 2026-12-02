@@ -5,6 +5,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.example.domain.YouTubeClientFamily
 import com.example.domain.YouTubeClientProfile
 import com.example.domain.YouTubeStudyEngine
+import com.example.domain.YouTubeSubscriptionSyncEngine
 
 /**
  * Ultra-lightweight, bounded single-pass Accessibility tree inspector & in-app
@@ -35,7 +36,10 @@ object YouTubeAccessibilityInspector {
         val isWatchHistoryOrProfileScreen: Boolean = false,
         val activeSearchQuery: String? = null,
         val allVisibleSnippets: List<String> = emptyList(),
-        val visibleCardSnippets: List<String> = emptyList()
+        val visibleCardSnippets: List<String> = emptyList(),
+        val isSubscribedToActiveChannel: Boolean = false,
+        val isSubscriptionsListScreen: Boolean = false,
+        val subscriptionListCandidates: List<YouTubeSubscriptionSyncEngine.SubscriptionCaptureCandidate> = emptyList()
     )
 
     private val EMBEDDED_YT_URL_REGEX = Regex(
@@ -146,7 +150,8 @@ object YouTubeAccessibilityInspector {
         root: AccessibilityNodeInfo?,
         client: YouTubeClientProfile,
         screenWidth: Int,
-        screenHeight: Int
+        screenHeight: Int,
+        collectSubscriptionRows: Boolean = false
     ): YouTubeWindowSnapshot {
         if (root == null) {
             return YouTubeWindowSnapshot(screenMode = YouTubeStudyEngine.ScreenMode.FEED_OR_SEARCH)
@@ -169,6 +174,12 @@ object YouTubeAccessibilityInspector {
         var topToolbarQueryCandidate: String? = null
         var hasPlaylistIndicator = false
         var hasWatchHistoryOrProfileIndicator = false
+        var isSubscribedToActiveChannel = false
+        var hasAllSubscriptionsHeader = false
+        var hasSubscriptionsManageCue = false
+        var hasSubscriptionsSelectedTab = false
+        val subscriptionCandidates = ArrayList<YouTubeSubscriptionSyncEngine.SubscriptionCaptureCandidate>(24)
+        val seenSubscriptionKeys = HashSet<String>(32)
         val snippets = ArrayList<String>(48)
         val visibleCardSnippets = ArrayList<String>(32)
 
@@ -244,6 +255,74 @@ object YouTubeAccessibilityInspector {
                     node.getBoundsInScreen(bounds)
                     if (bounds.top < (screenHeight * 0.62f).toInt()) {
                         hasPlaylistIndicator = true
+                    }
+                }
+            }
+
+            // Detect "Subscribed" state button on Watch / Channel header (strictly distinct from "Subscribe" & "subscribers")
+            if (!isSubscribedToActiveChannel) {
+                val isSubscribedCue = lowerText == "subscribed" ||
+                    lowerDesc == "subscribed" ||
+                    lowerDesc.startsWith("unsubscribe from") ||
+                    (lowerDesc.contains("subscribed") && !lowerDesc.contains("subscribers") && !lowerDesc.contains("unsubscribed")) ||
+                    lowerDesc.contains("notification preference") ||
+                    lowerDesc.startsWith("current setting is")
+                if (isSubscribedCue) {
+                    node.getBoundsInScreen(bounds)
+                    if (bounds.top < watchHeaderMaxY || hasShortsContainer) {
+                        isSubscribedToActiveChannel = true
+                    }
+                }
+            }
+
+            // Detect YouTube "Subscriptions -> All" / Manage Subscriptions screen
+            if (!hasAllSubscriptionsHeader) {
+                if (lowerText == "all subscriptions" || lowerDesc == "all subscriptions") {
+                    hasAllSubscriptionsHeader = true
+                }
+            }
+            if (!hasSubscriptionsSelectedTab && node.isSelected &&
+                (lowerText == "subscriptions" || lowerDesc == "subscriptions" || lowerDesc.startsWith("subscriptions,"))
+            ) {
+                hasSubscriptionsSelectedTab = true
+            }
+            if (!hasSubscriptionsManageCue && (
+                    lowerText == "most relevant" ||
+                        lowerText == "new activity" ||
+                        lowerText == "a-z" ||
+                        lowerText == "a–z" ||
+                        lowerText == "manage" ||
+                        resId.contains("subscription_channel") ||
+                        lowerDesc.contains("notification preference") ||
+                        lowerDesc.startsWith("current setting is")
+                    )
+            ) {
+                hasSubscriptionsManageCue = true
+            }
+
+            // Harvest visible subscribed channel rows during Guided Scan (or on All Subscriptions screen)
+            if ((collectSubscriptionRows || hasAllSubscriptionsHeader) &&
+                subscriptionCandidates.size < 24 &&
+                depth in 2..11 &&
+                !hasWatchPlayer &&
+                !hasShortsContainer
+            ) {
+                val isChannelAvatarOrRow = node.isClickable ||
+                    resId.contains("channel") ||
+                    resId.contains("subscription") ||
+                    lowerDesc.startsWith("go to channel")
+                if (isChannelAvatarOrRow) {
+                    node.getBoundsInScreen(bounds)
+                    val isListRowGeometry = bounds.top >= searchTopBarMaxY &&
+                        bounds.bottom <= bottomDockMinY &&
+                        bounds.height() in (screenHeight * 0.035f).toInt()..(screenHeight * 0.16f).toInt() &&
+                        bounds.width() >= (screenWidth * 0.15f).toInt()
+                    if (isListRowGeometry) {
+                        val rowTokens = collectCompactRowTokens(node, limit = 6)
+                        val rowCandidate = YouTubeSubscriptionSyncEngine.extractSubscribedChannelFromRowText(rowTokens)
+                        if (rowCandidate != null && seenSubscriptionKeys.add(rowCandidate.lookupKey)) {
+                            subscriptionCandidates.add(rowCandidate)
+                        }
                     }
                 }
             }
@@ -580,6 +659,9 @@ object YouTubeAccessibilityInspector {
             maxTotal = 32
         )
 
+        val isSubscriptionsListScreen = !hasWatchPlayer && !hasShortsContainer && !hasMiniPlayer &&
+            (hasAllSubscriptionsHeader || (hasSubscriptionsSelectedTab && hasSubscriptionsManageCue))
+
         return YouTubeWindowSnapshot(
             screenMode = screenMode,
             activeChannelId = activeChannelId,
@@ -595,8 +677,35 @@ object YouTubeAccessibilityInspector {
             isWatchHistoryOrProfileScreen = isWatchHistoryOrProfileScreen,
             activeSearchQuery = resolvedSearchQuery,
             allVisibleSnippets = dedupedSnippets,
-            visibleCardSnippets = dedupedCards
+            visibleCardSnippets = dedupedCards,
+            isSubscribedToActiveChannel = isSubscribedToActiveChannel,
+            isSubscriptionsListScreen = isSubscriptionsListScreen,
+            subscriptionListCandidates = if (isSubscriptionsListScreen || (collectSubscriptionRows && hasSubscriptionsSelectedTab)) {
+                subscriptionCandidates
+            } else {
+                emptyList()
+            }
         )
+    }
+
+    private fun collectCompactRowTokens(node: AccessibilityNodeInfo, limit: Int): List<String> {
+        val out = ArrayList<String>(limit)
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.add(node)
+        var scanned = 0
+        while (stack.isNotEmpty() && out.size < limit && scanned < 14) {
+            val curr = stack.removeFirst()
+            scanned++
+            val t = curr.text?.toString()?.trim().orEmpty()
+            if (t.length in 2..120) out.add(t)
+            if (out.size >= limit) break
+            val d = curr.contentDescription?.toString()?.trim().orEmpty()
+            if (d.length in 2..120 && !d.equals(t, ignoreCase = true)) out.add(d)
+            for (i in 0 until curr.childCount.coerceAtMost(5)) {
+                curr.getChild(i)?.let { stack.add(it) }
+            }
+        }
+        return out
     }
 
     /**

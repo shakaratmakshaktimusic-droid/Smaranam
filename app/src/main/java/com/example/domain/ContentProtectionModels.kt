@@ -16,6 +16,7 @@ data class ContentProtectionConfig(
     val youtubeMaskFeedCards: Boolean = false,
     val youtubeAllowShortsFromApproved: Boolean = false,
     val youtubeAllowLiveFromApproved: Boolean = true,
+    val youtubeAutoSyncSubscriptionsEnabled: Boolean = false,
     val youtubeDataApiKey: String = "",
     val safeSearchEnabled: Boolean = true,
     val blockUnverifiedSearchEnginesInStrictMode: Boolean = true,
@@ -59,7 +60,9 @@ data class YouTubeClientProfile(
 enum class ChannelVerificationSource(val label: String) {
     PUBLIC_METADATA("Verified via Public Metadata"),
     YOUTUBE_DATA_API_V3("Verified via YouTube Data API v3"),
-    MANUAL_ID_RSS("Verified via Channel ID + RSS");
+    MANUAL_ID_RSS("Verified via Channel ID + RSS"),
+    TAKEOUT_CSV("Imported via Takeout CSV"),
+    SUBSCRIPTION_SYNC("Synced from YouTube Subscriptions");
 
     companion object {
         fun fromName(raw: String?): ChannelVerificationSource =

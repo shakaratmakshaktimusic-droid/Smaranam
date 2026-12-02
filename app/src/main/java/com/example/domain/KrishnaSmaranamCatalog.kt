@@ -24,8 +24,20 @@ enum class ScriptureFilter(
     fun matches(verseId: String): Boolean = this == ALL || verseId.startsWith(prefix)
 
     companion object {
+        val INDIVIDUAL_BOOKS: List<ScriptureFilter> = listOf(
+            GITA,
+            BHAGAVATAM,
+            CHAITANYA,
+            UPADESAMRITA
+        )
+
         fun fromPrefix(raw: String?): ScriptureFilter =
             entries.firstOrNull { it.prefix == raw } ?: ALL
+
+        fun forVerseId(verseId: String?): ScriptureFilter? {
+            if (verseId.isNullOrBlank()) return null
+            return INDIVIDUAL_BOOKS.firstOrNull { verseId.startsWith(it.prefix) }
+        }
     }
 }
 
@@ -434,23 +446,90 @@ object KrishnaSmaranamCatalog {
         pillar = pillar
     )
 
+    private val refsByBook: Map<ScriptureFilter, List<VedabaseVerseRef>> =
+        ScriptureFilter.INDIVIDUAL_BOOKS.associateWith { book ->
+            VEDABASE_108_REFS.filter { book.matches(it.id) }
+        }
+
+    private val offlineByBook: Map<ScriptureFilter, List<DevotionalVerse>> =
+        ScriptureFilter.INDIVIDUAL_BOOKS.associateWith { book ->
+            VERIFIED_OFFLINE_VERSES.filter { book.matches(it.id) }
+        }
+
+    private val interleavedAllRefs: List<VedabaseVerseRef> =
+        interleaveBuckets(ScriptureFilter.INDIVIDUAL_BOOKS.map { refsByBook[it].orEmpty() })
+
+    private val interleavedAllOffline: List<DevotionalVerse> =
+        interleaveBuckets(ScriptureFilter.INDIVIDUAL_BOOKS.map { offlineByBook[it].orEmpty() })
+
+    private fun <T> interleaveBuckets(buckets: List<List<T>>): List<T> {
+        val total = buckets.sumOf { it.size }
+        if (total == 0) return emptyList()
+        val cursors = IntArray(buckets.size)
+        val result = ArrayList<T>(total)
+        var lastBucket = -1
+        repeat(total) {
+            var bestIdx = -1
+            var bestRatio = Double.MAX_VALUE
+            // Prefer a different scripture book than the immediately preceding slot
+            for (i in buckets.indices) {
+                val size = buckets[i].size
+                if (cursors[i] >= size) continue
+                if (i == lastBucket) continue
+                val ratio = (cursors[i] + 0.5) / size.toDouble()
+                if (ratio < bestRatio) {
+                    bestRatio = ratio
+                    bestIdx = i
+                }
+            }
+            if (bestIdx == -1) {
+                for (i in buckets.indices) {
+                    if (cursors[i] < buckets[i].size) {
+                        bestIdx = i
+                        break
+                    }
+                }
+            }
+            if (bestIdx != -1) {
+                result.add(buckets[bestIdx][cursors[bestIdx]++])
+                lastBucket = bestIdx
+            }
+        }
+        return result
+    }
+
     fun refsFor(filter: ScriptureFilter): List<VedabaseVerseRef> =
-        if (filter == ScriptureFilter.ALL) VEDABASE_108_REFS
-        else VEDABASE_108_REFS.filter { filter.matches(it.id) }
+        if (filter == ScriptureFilter.ALL) interleavedAllRefs
+        else refsByBook[filter].orEmpty()
 
     fun offlineVersesFor(filter: ScriptureFilter): List<DevotionalVerse> =
-        if (filter == ScriptureFilter.ALL) VERIFIED_OFFLINE_VERSES
-        else VERIFIED_OFFLINE_VERSES.filter { filter.matches(it.id) }
+        if (filter == ScriptureFilter.ALL) interleavedAllOffline
+        else offlineByBook[filter].orEmpty()
 
     /**
      * Picks a deterministic canonical Vedabase reference for the given day-of-year,
      * scripture family, and offset.
+     *
+     * When [ScriptureFilter.ALL] is active, cycles strictly round-robin across all four
+     * scriptures (Bhagavad Gita -> Srimad Bhagavatam -> Chaitanya Charitamrita -> Sri Upadesamrita)
+     * so every 4 consecutive refreshes or days visit all 4 scriptures instead of getting stuck
+     * in a single book's block.
      */
     fun refForDay(
         dayOfYear: Int,
         offset: Int = 0,
         filter: ScriptureFilter = ScriptureFilter.ALL
     ): VedabaseVerseRef {
+        if (filter == ScriptureFilter.ALL) {
+            val books = ScriptureFilter.INDIVIDUAL_BOOKS
+            val step = dayOfYear + offset
+            val book = books[Math.floorMod(step, books.size)]
+            val cycle = Math.floorDiv(step, books.size)
+            val bookPool = refsByBook[book].orEmpty()
+            if (bookPool.isNotEmpty()) {
+                return bookPool[Math.floorMod(cycle, bookPool.size)]
+            }
+        }
         val pool = refsFor(filter)
         val idx = Math.floorMod(dayOfYear + offset, pool.size)
         return pool[idx]
@@ -458,7 +537,8 @@ object KrishnaSmaranamCatalog {
 
     /**
      * Returns an instant verified offline verse strictly matching [filter] (never leaking
-     * Bhagavad Gita into another scripture family).
+     * Bhagavad Gita into another scripture family). When [filter] is [ScriptureFilter.ALL],
+     * preserves the scripture book of [refId] if provided, or rotates across all 4 books.
      */
     fun offlineFallbackFor(
         refId: String?,
@@ -468,6 +548,17 @@ object KrishnaSmaranamCatalog {
     ): DevotionalVerse {
         if (!refId.isNullOrBlank()) {
             offlineById[refId]?.takeIf { filter.matches(it.id) }?.let { return it }
+        }
+        if (filter == ScriptureFilter.ALL) {
+            val targetBook = ScriptureFilter.forVerseId(refId)
+                ?: ScriptureFilter.INDIVIDUAL_BOOKS[
+                    Math.floorMod(dayOfYear + offset, ScriptureFilter.INDIVIDUAL_BOOKS.size)
+                ]
+            val bookPool = offlineByBook[targetBook].orEmpty()
+            if (bookPool.isNotEmpty()) {
+                val cycle = Math.floorDiv(dayOfYear + offset, ScriptureFilter.INDIVIDUAL_BOOKS.size)
+                return bookPool[Math.floorMod(cycle, bookPool.size)]
+            }
         }
         val pool = offlineVersesFor(filter)
         val idx = Math.floorMod(dayOfYear + offset, pool.size)

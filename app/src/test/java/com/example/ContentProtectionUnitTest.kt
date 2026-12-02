@@ -1429,4 +1429,69 @@ class ContentProtectionUnitTest {
             StrictModePolicy.canModifyApprovedYouTubeChannels(false) is StrictModePolicy.GuardResult.Permitted
         )
     }
+
+    @Test
+    fun takeoutCsvParser_handlesBomQuotedCommasHeadersDeduplicationAndMalformedRows() {
+        val sampleCsv = "\uFEFFChannel Id,Channel Url,Channel Title\r\n" +
+            "UCYO_jab_esuFRV4b17AJtAw,http://www.youtube.com/channel/UCYO_jab_esuFRV4b17AJtAw,3Blue1Brown\r\n" +
+            "UC4a-Gbdw7vOaccHmFo40b9g,http://www.youtube.com/channel/UC4a-Gbdw7vOaccHmFo40b9g,\"Khan Academy, \"\"Math\"\" & Science\"\r\n" +
+            "UCYO_jab_esuFRV4b17AJtAw,http://www.youtube.com/channel/UCYO_jab_esuFRV4b17AJtAw,3Blue1Brown Duplicate\r\n" +
+            "BAD_ID,http://www.youtube.com/watch?v=invalid,Malformed Row\r\n" +
+            ",https://www.youtube.com/channel/UC1234567890abcdefghijkl,Fallback From Url\r\n"
+
+        val parsed = com.example.domain.YouTubeSubscriptionSyncEngine.parseTakeoutSubscriptionsCsv(sampleCsv)
+        assertEquals(3, parsed.validRows.size)
+        assertEquals(1, parsed.skippedMalformed)
+
+        assertEquals("UCYO_jab_esuFRV4b17AJtAw", parsed.validRows[0].channelId)
+        assertEquals("3Blue1Brown", parsed.validRows[0].title)
+
+        assertEquals("UC4a-Gbdw7vOaccHmFo40b9g", parsed.validRows[1].channelId)
+        assertEquals("Khan Academy, \"Math\" & Science", parsed.validRows[1].title)
+
+        assertEquals("UC1234567890abcdefghijkl", parsed.validRows[2].channelId)
+        assertEquals("Fallback From Url", parsed.validRows[2].title)
+    }
+
+    @Test
+    fun subscriptionSyncEngine_pausesInLockedModeExtractsCleanRowsAndFiltersExisting() {
+        // Hard anti-bypass guard: pauses automatically during Locked Mode
+        assertFalse(com.example.domain.YouTubeSubscriptionSyncEngine.canAutoSyncSubscriptions(isStrictModeActive = true))
+        assertTrue(com.example.domain.YouTubeSubscriptionSyncEngine.canAutoSyncSubscriptions(isStrictModeActive = false))
+
+        // Extracts clean channel name + handle while ignoring UI chrome and subscriber counts
+        val extracted = com.example.domain.YouTubeSubscriptionSyncEngine.extractSubscribedChannelFromRowText(
+            listOf("Go to channel Veritasium · 16M subscribers", "@veritasium", "Subscribed", "All notifications")
+        )
+        assertNotNull(extracted)
+        assertEquals("@veritasium", extracted?.handle)
+        assertEquals("Veritasium", extracted?.title)
+
+        // Pure UI controls produce null
+        val uiChromeOnly = com.example.domain.YouTubeSubscriptionSyncEngine.extractSubscribedChannelFromRowText(
+            listOf("All subscriptions", "Most relevant", "Manage", "Subscribed")
+        )
+        assertEquals(null, uiChromeOnly)
+
+        // Filters out already-approved channels and deduplicates new candidates
+        val filtered = com.example.domain.YouTubeSubscriptionSyncEngine.filterNewCandidates(
+            candidates = listOf(
+                com.example.domain.YouTubeSubscriptionSyncEngine.SubscriptionCaptureCandidate(
+                    handle = "@3blue1brown",
+                    title = "3Blue1Brown"
+                ),
+                com.example.domain.YouTubeSubscriptionSyncEngine.SubscriptionCaptureCandidate(
+                    handle = "@veritasium",
+                    title = "Veritasium"
+                ),
+                com.example.domain.YouTubeSubscriptionSyncEngine.SubscriptionCaptureCandidate(
+                    handle = "@veritasium",
+                    title = "Veritasium"
+                )
+            ),
+            approved = approvedSnapshot
+        )
+        assertEquals(1, filtered.size)
+        assertEquals("@veritasium", filtered.first().handle)
+    }
 }

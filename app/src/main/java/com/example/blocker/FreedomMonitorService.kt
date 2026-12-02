@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.example.FreedomApplication
@@ -100,6 +101,7 @@ class FreedomMonitorService : Service() {
         tickJob?.cancel()
         tickJob = serviceScope.launch {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
             var tickCount = 0
             while (isActive) {
                 val container = (applicationContext as? FreedomApplication)?.container ?: break
@@ -116,16 +118,22 @@ class FreedomMonitorService : Service() {
                     break
                 }
 
+                val isScreenInteractive = powerManager?.isInteractive ?: true
+
                 // Clear expired 3-minute Settings unlock & immediately eject if still in Settings
                 val unlockUntil = snap.settingsUnlockedUntilElapsedMs
                 val unlockRemMs = SettingsWaitStateMachine.remainingUnlockMs(nowElapsed, unlockUntil)
                 if (unlockUntil > 0L && unlockRemMs == 0L) {
                     container.fastStore.clearTemporarySettingsUnlock()
-                    FreedomAccessibilityService.triggerImmediateWindowCheck()
+                    if (isScreenInteractive) {
+                        FreedomAccessibilityService.triggerImmediateWindowCheck()
+                    }
                 }
 
-                // Every 2 seconds: enforce multi-window / PiP / Settings auto-relock
-                FreedomAccessibilityService.triggerImmediateWindowCheck()
+                // Battery-light enforcement: skip 2-second window polls while the screen is off
+                if (isScreenInteractive) {
+                    FreedomAccessibilityService.triggerImmediateWindowCheck()
+                }
 
                 // Every 10 seconds: refresh countdown notification & sweep blocked notifications
                 if (tickCount % 5 == 0) {

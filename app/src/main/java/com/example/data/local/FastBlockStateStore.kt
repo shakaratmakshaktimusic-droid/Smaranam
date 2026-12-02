@@ -25,6 +25,23 @@ class FastBlockStateStore(context: Context) {
     @Volatile
     private var cachedSnapshot: BlockDecisionEngine.ActiveBlockSnapshot? = null
 
+    @Volatile
+    private var cachedNextScheduleTransitionWallMs: Long = Long.MIN_VALUE
+
+    fun getNextScheduleTransitionWallMs(): Long {
+        val cached = cachedNextScheduleTransitionWallMs
+        if (cached != Long.MIN_VALUE) return cached
+        val loaded = prefs.getLong(KEY_NEXT_SCHEDULE_TRANSITION_WALL_MS, 0L)
+        cachedNextScheduleTransitionWallMs = loaded
+        return loaded
+    }
+
+    fun setNextScheduleTransitionWallMs(wallMs: Long) {
+        val sanitized = wallMs.coerceAtLeast(0L)
+        cachedNextScheduleTransitionWallMs = sanitized
+        prefs.edit().putLong(KEY_NEXT_SCHEDULE_TRANSITION_WALL_MS, sanitized).apply()
+    }
+
     fun readSnapshot(): BlockDecisionEngine.ActiveBlockSnapshot {
         cachedSnapshot?.let { return it }
         synchronized(stateLock) {
@@ -204,6 +221,23 @@ class FastBlockStateStore(context: Context) {
     private var cachedSafeSearchRules: List<com.example.domain.SafeSearchProviderRule> =
         com.example.domain.SafeSearchEngine.DEFAULT_PROVIDER_RULES
 
+    @Volatile
+    private var cachedGuidedSubscriptionScanUntilMs: Long = Long.MIN_VALUE
+
+    fun getGuidedSubscriptionScanUntilMs(): Long {
+        val cached = cachedGuidedSubscriptionScanUntilMs
+        if (cached != Long.MIN_VALUE) return cached
+        val loaded = prefs.getLong(KEY_YT_GUIDED_SCAN_UNTIL_MS, 0L)
+        cachedGuidedSubscriptionScanUntilMs = loaded
+        return loaded
+    }
+
+    fun setGuidedSubscriptionScanUntilMs(untilWallMs: Long) {
+        val sanitized = untilWallMs.coerceAtLeast(0L)
+        cachedGuidedSubscriptionScanUntilMs = sanitized
+        prefs.edit().putLong(KEY_YT_GUIDED_SCAN_UNTIL_MS, sanitized).apply()
+    }
+
     fun readContentProtectionConfig(): com.example.domain.ContentProtectionConfig {
         cachedContentProtectionConfig?.let { return it }
         synchronized(stateLock) {
@@ -213,6 +247,7 @@ class FastBlockStateStore(context: Context) {
                 youtubeMaskFeedCards = false,
                 youtubeAllowShortsFromApproved = prefs.getBoolean(KEY_YT_ALLOW_SHORTS, false),
                 youtubeAllowLiveFromApproved = prefs.getBoolean(KEY_YT_ALLOW_LIVE_V2, true),
+                youtubeAutoSyncSubscriptionsEnabled = prefs.getBoolean(KEY_YT_AUTO_SYNC_SUBSCRIPTIONS, false),
                 youtubeDataApiKey = prefs.getString(KEY_YT_API_KEY, "") ?: "",
                 safeSearchEnabled = true,
                 blockUnverifiedSearchEnginesInStrictMode = true,
@@ -239,6 +274,7 @@ class FastBlockStateStore(context: Context) {
             .putBoolean(KEY_YT_MASK_FEED_CARDS, false)
             .putBoolean(KEY_YT_ALLOW_SHORTS, enforced.youtubeAllowShortsFromApproved)
             .putBoolean(KEY_YT_ALLOW_LIVE_V2, enforced.youtubeAllowLiveFromApproved)
+            .putBoolean(KEY_YT_AUTO_SYNC_SUBSCRIPTIONS, enforced.youtubeAutoSyncSubscriptionsEnabled)
             .putString(KEY_YT_API_KEY, enforced.youtubeDataApiKey.trim())
             .putBoolean(KEY_SAFE_SEARCH_ENABLED, true)
             .putBoolean(KEY_BLOCK_UNVERIFIED_SEARCH, true)
@@ -459,6 +495,7 @@ class FastBlockStateStore(context: Context) {
         private const val KEY_LABEL = "label"
         private const val KEY_END_WALL_MS = "end_wall_ms"
         private const val KEY_END_ELAPSED_MS = "end_elapsed_ms"
+        private const val KEY_NEXT_SCHEDULE_TRANSITION_WALL_MS = "next_schedule_transition_wall_ms"
         private const val KEY_STRICT_MODE = "strict_mode"
         private const val KEY_FULL_BROWSING_BLOCK = "full_browsing_block"
         private const val KEY_SETTINGS_UNLOCKED_UNTIL_ELAPSED = "settings_unlocked_until_elapsed"
@@ -480,6 +517,8 @@ class FastBlockStateStore(context: Context) {
         private const val KEY_YT_MASK_FEED_CARDS = "cp_yt_mask_feed_cards"
         private const val KEY_YT_ALLOW_SHORTS = "cp_yt_allow_shorts"
         private const val KEY_YT_ALLOW_LIVE_V2 = "cp_yt_allow_live_v2"
+        private const val KEY_YT_AUTO_SYNC_SUBSCRIPTIONS = "cp_yt_auto_sync_subscriptions"
+        private const val KEY_YT_GUIDED_SCAN_UNTIL_MS = "cp_yt_guided_scan_until_ms"
         private const val KEY_YT_API_KEY = "cp_yt_api_key"
         private const val KEY_SAFE_SEARCH_ENABLED = "cp_safe_search_enabled"
         private const val KEY_BLOCK_UNVERIFIED_SEARCH = "cp_block_unverified_search"

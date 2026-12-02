@@ -3,8 +3,11 @@ package com.example.blocker
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.app.ActivityManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import android.graphics.Path
 import android.graphics.Rect
 import android.media.AudioAttributes
@@ -33,6 +36,7 @@ import com.example.domain.WebsiteCategory
 import com.example.domain.YouTubeChannelVerificationTracker
 import com.example.domain.YouTubeClientRegistry
 import com.example.domain.YouTubeStudyEngine
+import com.example.domain.YouTubeSubscriptionSyncEngine
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,6 +97,52 @@ class FreedomAccessibilityService : AccessibilityService() {
     // reload-loops or spams new tabs even when Bing/Brave/Google strip URL params after load.
     private val recentEnforcedSafeSearchQueries = ConcurrentHashMap<String, Long>()
 
+    // RAM-only per-browser last loaded host cache so scrolling down (which auto-hides Chrome/Brave/
+    // Samsung Internet's URL bar) never drops website/category/domain enforcement.
+    private data class CachedBrowserHost(
+        val host: String,
+        val fullUrl: String,
+        val rawUrl: String?,
+        val observedAtElapsedMs: Long
+    )
+    private val lastLoadedBrowserHosts = ConcurrentHashMap<String, CachedBrowserHost>()
+
+    private fun resolveEffectiveWebInspection(
+        pkg: String,
+        raw: BrowserUrlExtractor.WebInspectionResult,
+        nowElapsedMs: Long
+    ): BrowserUrlExtractor.WebInspectionResult {
+        if (!raw.isKnownBrowser) return raw
+        if (raw.isBrowserHomeOrHistoryScreen) {
+            lastLoadedBrowserHosts.remove(pkg)
+            return raw
+        }
+        if (!raw.extractedHost.isNullOrBlank() && !raw.isUrlBarFocused) {
+            if (lastLoadedBrowserHosts.size > 16) {
+                val cutoff = nowElapsedMs - 180_000L
+                lastLoadedBrowserHosts.entries.removeIf { it.value.observedAtElapsedMs < cutoff }
+            }
+            lastLoadedBrowserHosts[pkg] = CachedBrowserHost(
+                host = raw.extractedHost,
+                fullUrl = raw.extractedFullUrl ?: raw.extractedHost,
+                rawUrl = raw.rawUrlWithQuery,
+                observedAtElapsedMs = nowElapsedMs
+            )
+            return raw
+        }
+        if (raw.extractedHost.isNullOrBlank() && !raw.isUrlBarFocused) {
+            val cached = lastLoadedBrowserHosts[pkg]
+            if (cached != null && (nowElapsedMs - cached.observedAtElapsedMs) in 0L..180_000L) {
+                return raw.copy(
+                    extractedHost = cached.host,
+                    extractedFullUrl = cached.fullUrl,
+                    rawUrlWithQuery = cached.rawUrl
+                )
+            }
+        }
+        return raw
+    }
+
     @Volatile
     private var lastApprovedYouTubePkg: String = ""
 
@@ -148,12 +198,119 @@ class FreedomAccessibilityService : AccessibilityService() {
         recheckActiveWindowsNow()
     }
 
+    @Volatile
+    private var lastScheduleReconcileElapsedMs: Long = 0L
+
+    @Volatile
+    private var timeReceiverRegistered: Boolean = false
+
+    private val scheduleTransitionRunnable = Runnable {
+        val container = (applicationContext as? FreedomApplication)?.container ?: return@Runnable
+        val nextWall = container.fastStore.getNextScheduleTransitionWallMs()
+        val nowWall = System.currentTimeMillis()
+        if (nextWall > 0L && nowWall >= nextWall) {
+            requestScheduleReconciliation(force = true)
+        } else if (nextWall > nowWall) {
+            // Re-arm for remaining duration (guards against uptimeMillis pausing during deep sleep)
+            armNextScheduleTransitionTimer(nextWall)
+        }
+    }
+
+    private val timeAndScreenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val action = intent?.action ?: return
+            val container = (applicationContext as? FreedomApplication)?.container ?: return
+            val nowWall = System.currentTimeMillis()
+            val nowElapsed = SystemClock.elapsedRealtime()
+            val snapshot = container.fastStore.readSnapshot()
+            val nextWall = container.fastStore.getNextScheduleTransitionWallMs()
+
+            when (action) {
+                Intent.ACTION_TIME_CHANGED,
+                Intent.ACTION_TIMEZONE_CHANGED -> {
+                    requestScheduleReconciliation(force = true)
+                }
+                Intent.ACTION_TIME_TICK,
+                Intent.ACTION_SCREEN_ON,
+                Intent.ACTION_USER_PRESENT -> {
+                    val transitionDue = nextWall > 0L && nowWall >= nextWall
+                    val activeJustExpired = snapshot.isActive && !snapshot.isStillActive(nowWall, nowElapsed)
+                    if (transitionDue || activeJustExpired) {
+                        requestScheduleReconciliation(force = true)
+                    } else if (nextWall > nowWall) {
+                        armNextScheduleTransitionTimer(nextWall)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun registerTimeAndScreenReceiver() {
+        if (timeReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_TICK)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                timeAndScreenReceiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            timeReceiverRegistered = true
+        }
+    }
+
+    private fun unregisterTimeAndScreenReceiver() {
+        if (!timeReceiverRegistered) return
+        runCatching { unregisterReceiver(timeAndScreenReceiver) }
+        timeReceiverRegistered = false
+    }
+
+    private fun armNextScheduleTransitionTimer(nextWallMs: Long) {
+        mainHandler.removeCallbacks(scheduleTransitionRunnable)
+        if (nextWallMs <= 0L) return
+        val nowWall = System.currentTimeMillis()
+        val remainingMs = nextWallMs - nowWall
+        if (remainingMs <= 0L) {
+            requestScheduleReconciliation(force = false)
+            return
+        }
+        // Cap single postDelayed chunk at 10 minutes so Doze / deep-sleep clock drift
+        // can never delay a recurring schedule start; re-arms cleanly until exact trigger.
+        val delayMs = minOf(
+            remainingMs + SessionAlarmScheduler.BOUNDARY_SAFETY_MARGIN_MS,
+            10L * 60L * 1_000L
+        ).coerceAtLeast(250L)
+        mainHandler.postDelayed(scheduleTransitionRunnable, delayMs)
+    }
+
+    private fun requestScheduleReconciliation(force: Boolean) {
+        val nowElapsed = SystemClock.elapsedRealtime()
+        if (!force && nowElapsed - lastScheduleReconcileElapsedMs < 2_500L) return
+        lastScheduleReconcileElapsedMs = nowElapsed
+        val container = (applicationContext as? FreedomApplication)?.container ?: return
+        serviceScope.launch {
+            runCatching {
+                container.repository.reconcileSessionState()
+            }
+        }
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         overlayManager = FreedomOverlayManager(this)
         FreedomBlockNotifier.ensureChannel(this)
         _isRunning.value = true
         instance = this
+        registerTimeAndScreenReceiver()
+        // Immediately reconcile schedules & arm transition timer even if OS restarted
+        // the AccessibilityService in the background without opening Smaranam.
+        requestScheduleReconciliation(force = true)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -194,6 +351,16 @@ class FreedomAccessibilityService : AccessibilityService() {
 
         val isSessionActive = snapshot.isStillActive(nowWall, nowElapsed)
         val isStrictActive = isSessionActive && snapshot.strictMode
+
+        // O(1) self-healing schedule wakeup: if a recurring/later schedule start or end
+        // timestamp has arrived (even when AlarmManager was throttled by OEM/Doze or exact
+        // alarms are off), trigger background reconciliation immediately without app open.
+        val nextTransitionWallMs = container.fastStore.getNextScheduleTransitionWallMs()
+        if ((nextTransitionWallMs > 0L && nowWall >= nextTransitionWallMs) ||
+            (snapshot.isActive && !isSessionActive)
+        ) {
+            requestScheduleReconciliation(force = false)
+        }
 
         val (screenWidth, screenHeight) = getActualDisplayDimensions()
 
@@ -254,15 +421,16 @@ class FreedomAccessibilityService : AccessibilityService() {
             }
 
             val classForWindow = if (pkg == triggerPackage) triggerClassName else null
-            val webInspection = if (shouldInspectWebContent &&
+            val rawWebInspection = if (shouldInspectWebContent &&
                 (pkg in snapshot.allowedPackages || BrowserUrlExtractor.isBrowserPackage(pkg))
             ) {
                 BrowserUrlExtractor.inspectWindow(root, pkg, classForWindow)
             } else {
                 BrowserUrlExtractor.WebInspectionResult(isKnownBrowser = BrowserUrlExtractor.isBrowserPackage(pkg))
             }
+            val webInspection = resolveEffectiveWebInspection(pkg, rawWebInspection, nowElapsed)
 
-            if (webRootForClassifier == null && !webInspection.extractedHost.isNullOrBlank()) {
+            if (webRootForClassifier == null && !webInspection.extractedHost.isNullOrBlank() && !webInspection.isUrlBarFocused) {
                 webRootForClassifier = root to webInspection
             }
 
@@ -274,6 +442,7 @@ class FreedomAccessibilityService : AccessibilityService() {
                     extractedFullUrl = webInspection.extractedFullUrl,
                     isKnownBrowser = webInspection.isKnownBrowser,
                     isCustomTabOrWebView = webInspection.isCustomTabOrWebView,
+                    isUrlBarFocused = webInspection.isUrlBarFocused,
                     isPictureInPicture = isPip,
                     isFloatingWindow = isFloating,
                     isSplitScreenActive = hasSplitDivider
@@ -284,12 +453,13 @@ class FreedomAccessibilityService : AccessibilityService() {
         // Fallback if window enumeration returned empty
         if (observedWindows.isEmpty() && !triggerPackage.isNullOrBlank()) {
             val root = runCatching { rootInActiveWindow }.getOrNull()
-            val webInspection = if (shouldInspectWebContent) {
+            val rawWebInspection = if (shouldInspectWebContent) {
                 BrowserUrlExtractor.inspectWindow(root, triggerPackage, triggerClassName)
             } else {
                 BrowserUrlExtractor.WebInspectionResult(isKnownBrowser = BrowserUrlExtractor.isBrowserPackage(triggerPackage))
             }
-            if (root != null && !webInspection.extractedHost.isNullOrBlank()) {
+            val webInspection = resolveEffectiveWebInspection(triggerPackage, rawWebInspection, nowElapsed)
+            if (root != null && !webInspection.extractedHost.isNullOrBlank() && !webInspection.isUrlBarFocused) {
                 webRootForClassifier = root to webInspection
             }
             observedWindows.add(
@@ -299,7 +469,8 @@ class FreedomAccessibilityService : AccessibilityService() {
                     extractedHost = webInspection.extractedHost,
                     extractedFullUrl = webInspection.extractedFullUrl,
                     isKnownBrowser = webInspection.isKnownBrowser,
-                    isCustomTabOrWebView = webInspection.isCustomTabOrWebView
+                    isCustomTabOrWebView = webInspection.isCustomTabOrWebView,
+                    isUrlBarFocused = webInspection.isUrlBarFocused
                 )
             )
         }
@@ -424,7 +595,8 @@ class FreedomAccessibilityService : AccessibilityService() {
                         } else {
                             "Blocked by Freedom. Do what matters."
                         },
-                        snapshot = snapshot
+                        snapshot = snapshot,
+                        isSplitScreen = decision.isMultiWindowOrPip
                     )
                 }
             }
@@ -469,14 +641,15 @@ class FreedomAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Quietly evicts a blocked fullscreen/split-screen app to Home, terminates its
-     * background processes across multiple passes, and shows a clean heads-up notification.
+     * Quietly evicts a blocked fullscreen/split-screen app to Home, pauses its active media audio,
+     * terminates its background processes across multiple passes, and shows a clean heads-up notification.
      */
     private fun enforceQuietAppBlock(
         blockedPackage: String,
         reason: String,
         notificationText: String,
-        snapshot: BlockDecisionEngine.ActiveBlockSnapshot
+        snapshot: BlockDecisionEngine.ActiveBlockSnapshot,
+        isSplitScreen: Boolean = false
     ) {
         val key = "app:$blockedPackage"
         if (shouldThrottle(key, 650L)) return
@@ -484,13 +657,15 @@ class FreedomAccessibilityService : AccessibilityService() {
         val container = (applicationContext as? FreedomApplication)?.container ?: return
         val appLabel = container.installedAppsProvider.getAppLabel(blockedPackage)
 
-        // 1. Immediately evict to Home screen.
+        // 1. Immediately evict to Home screen & briefly claim transient audio focus so reels/music pause.
         performGlobalAction(GLOBAL_ACTION_HOME)
+        pauseEvictedMediaAudio()
 
         // 2. Android may ignore killBackgroundProcesses while a task remains foreground.
-        // Re-check once after the transition settles; if the blocked app is still visible,
-        // issue one bounded second eviction (never an unbounded retry loop).
+        // Re-check once after the transition settles (faster for split-screen); if the blocked app
+        // is still visible, issue one bounded second eviction (never an unbounded retry loop).
         scheduleBackgroundProcessKill(blockedPackage)
+        val recheckDelayMs = if (isSplitScreen) 450L else 850L
         mainHandler.postDelayed({
             // Re-verify the blocking session is still active before issuing the bounded retry
             val freshSnapshot = container.fastStore.readSnapshot()
@@ -513,9 +688,10 @@ class FreedomAccessibilityService : AccessibilityService() {
             }.getOrDefault(false)
             if (stillVisible) {
                 performGlobalAction(GLOBAL_ACTION_HOME)
+                pauseEvictedMediaAudio()
                 scheduleBackgroundProcessKill(blockedPackage)
             }
-        }, 850L)
+        }, recheckDelayMs)
 
         // 3. Clean heads-up focus notification
         FreedomBlockNotifier.showBlockedAlert(
@@ -531,6 +707,37 @@ class FreedomAccessibilityService : AccessibilityService() {
                 appLabel = appLabel,
                 reason = reason
             )
+        }
+    }
+
+    /**
+     * Briefly requests transient Android AudioFocus and abandons it after 240ms so any media
+     * player (Reels, TikTok, Spotify, Podcasts, browser video) immediately yields and pauses
+     * cleanly when evicted.
+     */
+    private fun pauseEvictedMediaAudio() {
+        val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build()
+                    )
+                    .setOnAudioFocusChangeListener { }
+                    .build()
+                am.requestAudioFocus(req)
+                mainHandler.postDelayed({ runCatching { am.abandonAudioFocusRequest(req) } }, 240L)
+            } else {
+                @Suppress("DEPRECATION")
+                am.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                mainHandler.postDelayed({
+                    @Suppress("DEPRECATION")
+                    runCatching { am.abandonAudioFocus(null) }
+                }, 240L)
+            }
         }
     }
 
@@ -713,6 +920,9 @@ class FreedomAccessibilityService : AccessibilityService() {
 
     /**
      * Quietly closes a blocked website or in-app WebView/Custom Tab and notifies cleanly.
+     * For blocked websites inside allowed browsers: navigates Back first, then performs ONE
+     * bounded check (460ms) — if the tab has no Back history and is still stuck on the blocked
+     * domain, escalates cleanly to Home + audio pause + background kill.
      */
     private fun enforceQuietWebBlock(
         blockedPackage: String,
@@ -727,11 +937,55 @@ class FreedomAccessibilityService : AccessibilityService() {
 
         val container = (applicationContext as? FreedomApplication)?.container ?: return
         val appLabel = container.installedAppsProvider.getAppLabel(blockedPackage)
+        lastLoadedBrowserHosts.remove(blockedPackage)
 
         if (isInAppWebView) {
             performGlobalAction(GLOBAL_ACTION_BACK)
+            // Bounded single follow-up: if the browser tab had no Back history (e.g. direct deep link
+            // or fresh tab) and is STILL parked on a blocked website, escalate cleanly to Home!
+            if (BrowserUrlExtractor.isBrowserPackage(blockedPackage)) {
+                mainHandler.postDelayed({
+                    val freshSnap = container.fastStore.readSnapshot()
+                    val nowW = System.currentTimeMillis()
+                    val nowE = SystemClock.elapsedRealtime()
+                    if (!freshSnap.isStillActive(nowW, nowE)) return@postDelayed
+                    val activeRoot = runCatching { rootInActiveWindow }.getOrNull() ?: return@postDelayed
+                    if (activeRoot.packageName?.toString() != blockedPackage) return@postDelayed
+                    val checkWeb = BrowserUrlExtractor.inspectWindow(activeRoot, blockedPackage, null)
+                    if (checkWeb.isUrlBarFocused || checkWeb.isBrowserHomeOrHistoryScreen) return@postDelayed
+                    val host = checkWeb.extractedHost
+                    if (!host.isNullOrBlank()) {
+                        val obs = BlockDecisionEngine.ObservedWindow(
+                            packageName = blockedPackage,
+                            extractedHost = host,
+                            extractedFullUrl = checkWeb.extractedFullUrl,
+                            isKnownBrowser = true,
+                            isCustomTabOrWebView = checkWeb.isCustomTabOrWebView,
+                            isUrlBarFocused = false
+                        )
+                        val reDecision = BlockDecisionEngine.evaluateWindows(
+                            windows = listOf(obs),
+                            snapshot = freshSnap,
+                            domainIndex = container.domainIndex,
+                            ownPackageName = packageName,
+                            dynamicExemptPackages = container.installedAppsProvider.getDynamicExemptPackages(),
+                            nowWallMs = nowW,
+                            nowElapsedRealtimeMs = nowE
+                        )
+                        if (reDecision is BlockDecisionEngine.Decision.BlockWebsite ||
+                            reDecision is BlockDecisionEngine.Decision.BlockBrowsing
+                        ) {
+                            lastLoadedBrowserHosts.remove(blockedPackage)
+                            performGlobalAction(GLOBAL_ACTION_HOME)
+                            pauseEvictedMediaAudio()
+                            scheduleBackgroundProcessKill(blockedPackage)
+                        }
+                    }
+                }, 460L)
+            }
         } else {
             performGlobalAction(GLOBAL_ACTION_HOME)
+            pauseEvictedMediaAudio()
         }
 
         if (killBrowserProcess) {
@@ -1061,12 +1315,48 @@ class FreedomAccessibilityService : AccessibilityService() {
                     continue
                 }
 
+                val guidedScanActive = YouTubeSubscriptionSyncEngine.canAutoSyncSubscriptions(strictMode) &&
+                    container.fastStore.getGuidedSubscriptionScanUntilMs() > System.currentTimeMillis()
+                val liveAutoSyncActive = YouTubeSubscriptionSyncEngine.canAutoSyncSubscriptions(strictMode) &&
+                    contentConfig.youtubeAutoSyncSubscriptionsEnabled
+
                 val ytSnapshot = YouTubeAccessibilityInspector.inspect(
                     root = root,
                     client = ytClient,
                     screenWidth = screenWidth,
-                    screenHeight = screenHeight
+                    screenHeight = screenHeight,
+                    collectSubscriptionRows = guidedScanActive
                 )
+
+                // Automatic YouTube Subscription Sync (Guided "Subscriptions -> All" Scan & Live "Subscribed" detection).
+                // Strictly paused whenever a Locked Mode session is active to prevent bypasses.
+                if (guidedScanActive && ytSnapshot.subscriptionListCandidates.isNotEmpty()) {
+                    val discoveredRows = ytSnapshot.subscriptionListCandidates
+                    serviceScope.launch {
+                        container.repository.enqueueDiscoveredSubscriptions(
+                            candidates = discoveredRows,
+                            isGuidedScan = true
+                        )
+                    }
+                }
+                if ((liveAutoSyncActive || guidedScanActive) && ytSnapshot.isSubscribedToActiveChannel) {
+                    val hasIdentity = !ytSnapshot.activeChannelId.isNullOrBlank() ||
+                        !ytSnapshot.activeChannelHandle.isNullOrBlank() ||
+                        !ytSnapshot.activeChannelTitle.isNullOrBlank()
+                    if (hasIdentity) {
+                        val activeCand = YouTubeSubscriptionSyncEngine.SubscriptionCaptureCandidate(
+                            channelId = ytSnapshot.activeChannelId,
+                            handle = ytSnapshot.activeChannelHandle,
+                            title = ytSnapshot.activeChannelTitle
+                        )
+                        serviceScope.launch {
+                            container.repository.enqueueDiscoveredSubscriptions(
+                                candidates = listOf(activeCand),
+                                isGuidedScan = guidedScanActive
+                            )
+                        }
+                    }
+                }
 
                 var isApprovedYouTubeChannel = false
 
@@ -1288,12 +1578,18 @@ class FreedomAccessibilityService : AccessibilityService() {
             val classForWindow = if (pkg == triggerPackage) triggerClassName else null
             val isKnownBrowserOrGoogle = BrowserUrlExtractor.isBrowserPackage(pkg) ||
                 pkg == "com.google.android.googlequicksearchbox"
-            val webInfo = BrowserUrlExtractor.inspectWindow(root, pkg, classForWindow)
+            val rawWebInfo = BrowserUrlExtractor.inspectWindow(root, pkg, classForWindow)
+            val webInfo = resolveEffectiveWebInspection(pkg, rawWebInfo, SystemClock.elapsedRealtime())
             val isBrowserOrWeb = isKnownBrowserOrGoogle ||
                 webInfo.isCustomTabOrWebView ||
                 !webInfo.extractedHost.isNullOrBlank()
 
             if (isBrowserOrWeb) {
+                // While the user is actively typing in the browser address bar, avoid premature
+                // autocomplete-URL evictions until they submit/load the page.
+                if (webInfo.isKnownBrowser && webInfo.isUrlBarFocused) {
+                    continue
+                }
                 // Automatic Strict Mode safeguard for Google App's native unfilterable views
                 if (pkg == "com.google.android.googlequicksearchbox" && strictMode) {
                     enforceContentProtectionEviction(
@@ -2093,11 +2389,12 @@ class FreedomAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        mainHandler.removeCallbacksAndMessages(null)
+        mainHandler.removeCallbacks(floatingWatchdogRunnable)
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        unregisterTimeAndScreenReceiver()
         mainHandler.removeCallbacksAndMessages(null)
         ytVerificationTracker.clearAllCache()
         if (::overlayManager.isInitialized) {
@@ -2116,7 +2413,13 @@ class FreedomAccessibilityService : AccessibilityService() {
         val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
 
         fun triggerImmediateWindowCheck() {
-            instance?.recheckActiveWindowsNow()
+            val svc = instance ?: return
+            svc.mainHandler.post { svc.recheckActiveWindowsNow() }
+        }
+
+        fun onScheduleTransitionUpdated(nextTransitionWallMs: Long) {
+            val svc = instance ?: return
+            svc.mainHandler.post { svc.armNextScheduleTransitionTimer(nextTransitionWallMs) }
         }
 
         /**

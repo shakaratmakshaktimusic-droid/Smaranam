@@ -1,8 +1,12 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -29,6 +33,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -38,6 +43,8 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,6 +68,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -72,6 +80,7 @@ import com.example.R
 import com.example.domain.ChannelLookupState
 import com.example.domain.VerifiedYouTubeChannel
 import com.example.domain.YouTubeClientSupportTier
+import com.example.domain.YouTubeSubscriptionSyncEngine
 import com.example.ui.FreedomUiState
 import com.example.ui.theme.DevotionalArtworkBanner
 import com.example.ui.theme.DevotionalGoldDark
@@ -99,9 +108,14 @@ private object ChannelAvatarCache {
 fun YouTubeStudyManagerView(
     uiState: FreedomUiState,
     channelLookupFlow: StateFlow<ChannelLookupState>,
+    subscriptionSyncFlow: StateFlow<YouTubeSubscriptionSyncEngine.SubscriptionSyncUiState>,
     onToggleStudyMode: (Boolean) -> Unit,
     onToggleAllowShorts: (Boolean) -> Unit,
     onToggleAllowLive: (Boolean) -> Unit,
+    onToggleAutoSyncSubscriptions: (Boolean) -> Unit,
+    onStartGuidedSubscriptionScan: () -> Unit,
+    onStopGuidedSubscriptionScan: () -> Unit,
+    onImportSubscriptionsCsv: (Uri) -> Unit,
     onSaveApiKey: (String) -> Unit,
     onLookupChannel: (String) -> Unit,
     onVerifyManualChannelId: (String) -> Unit,
@@ -118,7 +132,17 @@ fun YouTubeStudyManagerView(
     val cfg = uiState.contentProtection
     val strictActive = uiState.isStrictModeActive
     val lookupState by channelLookupFlow.collectAsStateWithLifecycle()
+    val syncState by subscriptionSyncFlow.collectAsStateWithLifecycle()
     val keyboardController = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+
+    val csvPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            onImportSubscriptionsCsv(uri)
+        }
+    }
 
     val approvedIds = remember(uiState.approvedYouTubeChannels) {
         uiState.approvedYouTubeChannels.map { it.channelId }.toSet()
@@ -243,6 +267,239 @@ fun YouTubeStudyManagerView(
                         onCheckedChange = onToggleAllowLive,
                         testTag = "yt_allow_live_switch"
                     )
+                }
+            }
+
+            // 1b. Automatic YouTube Subscription Sync Card (Guided Scan + Live Detection + Takeout CSV)
+            item(key = "yt_subscription_sync_card") {
+                val guidedActive = syncState.isGuidedScanActive && !strictActive
+                GlassCard(
+                    accentBorderColor = if (guidedActive) g.shieldActive else null,
+                    contentPadding = PaddingValues(0.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Sync,
+                                    contentDescription = null,
+                                    tint = if (guidedActive) g.shieldActive else g.primaryAccent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "Sync YouTube Subscriptions",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = g.textPrimary
+                                )
+                            }
+                            if (strictActive) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Lock,
+                                        contentDescription = "Paused in Locked Mode",
+                                        tint = g.lockedAmber,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "Paused",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = g.lockedAmber
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Add your subscribed channels via Guided YouTube Scan, live detection, or Google Takeout CSV. Automatically pauses during Locked Mode.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = g.textSecondary
+                        )
+                    }
+
+                    GlassDivider()
+                    StudyToggleRow(
+                        title = "Auto-add Subscribed channels",
+                        subtitle = if (strictActive) {
+                            "Paused automatically while Locked Mode is active."
+                        } else {
+                            "When you open a channel or video showing YouTube's Subscribed state, verify & add it automatically."
+                        },
+                        checked = cfg.youtubeAutoSyncSubscriptionsEnabled,
+                        onCheckedChange = onToggleAutoSyncSubscriptions,
+                        testTag = "yt_auto_sync_subscriptions_switch"
+                    )
+                    GlassDivider()
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (guidedActive) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(g.shieldActive.copy(alpha = 0.12f))
+                                    .border(1.dp, g.shieldActive.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = g.shieldActive
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = "Guided Scan Active · ${syncState.verifiedAddedCount} added",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = g.textPrimary
+                                    )
+                                }
+                                Text(
+                                    text = buildString {
+                                        append("Open YouTube → Subscriptions → All and scroll slowly.")
+                                        if (syncState.inFlightResolutions > 0) {
+                                            append(" Verifying ${syncState.inFlightResolutions}…")
+                                        }
+                                        if (syncState.lastSyncedChannelTitle.isNotBlank()) {
+                                            append(" Latest: ${syncState.lastSyncedChannelTitle}.")
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = g.textSecondary
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            val preferredPkg = uiState.detectedYouTubeClients
+                                                .firstOrNull { it.supportTier.canVerifyChannelsReliably }
+                                                ?.packageName
+                                                ?: "com.google.android.youtube"
+                                            val launchIntent = context.packageManager
+                                                .getLaunchIntentForPackage(preferredPkg)
+                                                ?: context.packageManager.getLaunchIntentForPackage("com.google.android.youtube")
+                                            if (launchIntent != null) {
+                                                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                runCatching { context.startActivity(launchIntent) }
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = g.shieldActive,
+                                            contentColor = g.onPrimaryAccent
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .testTag("yt_open_youtube_for_scan_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "Open YouTube",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = onStopGuidedSubscriptionScan,
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .testTag("yt_finish_guided_scan_button")
+                                    ) {
+                                        Text(
+                                            text = "Finish Sync",
+                                            color = g.textPrimary,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            Button(
+                                onClick = onStartGuidedSubscriptionScan,
+                                enabled = !strictActive,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = g.primaryAccent,
+                                    contentColor = g.onPrimaryAccent
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("yt_start_guided_scan_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Sync,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "Scan from YouTube App",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                )
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                csvPickerLauncher.launch(
+                                    arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*")
+                                )
+                            },
+                            enabled = !strictActive,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("yt_import_takeout_csv_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.UploadFile,
+                                contentDescription = null,
+                                tint = if (strictActive) g.textMuted else g.primaryAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Import Takeout subscriptions.csv",
+                                color = if (strictActive) g.textMuted else g.textPrimary,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                            )
+                        }
+
+                        if (!guidedActive && syncState.lastStatusNote.isNotBlank()) {
+                            Text(
+                                text = syncState.lastStatusNote,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = g.shieldActive
+                            )
+                        }
+                    }
                 }
             }
 

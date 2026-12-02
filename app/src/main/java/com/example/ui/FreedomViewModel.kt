@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.app.Application
+import android.net.Uri
 import android.os.SystemClock
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
@@ -34,9 +35,14 @@ import com.example.domain.VerifiedYouTubeChannel
 import com.example.domain.WebsiteCategory
 import com.example.domain.YouTubeClientProfile
 import com.example.domain.YouTubeClientRegistry
+import com.example.domain.YouTubeSubscriptionSyncEngine
+import java.io.ByteArrayOutputStream
+import java.nio.charset.StandardCharsets
 import java.util.Calendar
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -249,6 +255,9 @@ class FreedomViewModel(application: Application) : AndroidViewModel(application)
     private val _channelLookupState = MutableStateFlow<ChannelLookupState>(ChannelLookupState.Idle)
     val channelLookupState: StateFlow<ChannelLookupState> = _channelLookupState.asStateFlow()
 
+    val subscriptionSyncState: StateFlow<YouTubeSubscriptionSyncEngine.SubscriptionSyncUiState> =
+        repository.subscriptionSyncState
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
@@ -428,6 +437,10 @@ class FreedomViewModel(application: Application) : AndroidViewModel(application)
                     if (_remainingMillis.value != 0L) {
                         _remainingMillis.value = 0L
                     }
+                    val nextTransitionWallMs = fastStore.getNextScheduleTransitionWallMs()
+                    if (nextTransitionWallMs > 0L && System.currentTimeMillis() >= nextTransitionWallMs) {
+                        repository.reconcileSessionState()
+                    }
                     delay(1_000L)
                 }
             }
@@ -541,13 +554,20 @@ class FreedomViewModel(application: Application) : AndroidViewModel(application)
             }
         }
 
-        // 2. Build scripture-scoped offline pool (cached + verified offline verses for THIS book)
+        // 2. Scope the instant offline pool to the target reference's exact scripture book
+        //    so selecting "All" rotates cleanly across Gita, Bhagavatam, Chaitanya C.,
+        //    and Upadesamrita even before live Vedabase responses arrive or while offline.
+        val effectiveBookFilter = if (filter == ScriptureFilter.ALL) {
+            ScriptureFilter.forVerseId(nextRef.id) ?: filter
+        } else {
+            filter
+        }
         val selectedOfflinePool = buildList {
             val seen = HashSet<String>()
             for (v in fastStore.getAllCachedVedabaseVerses()) {
-                if (filter.matches(v.id) && seen.add(v.id)) add(v)
+                if (effectiveBookFilter.matches(v.id) && seen.add(v.id)) add(v)
             }
-            for (v in KrishnaSmaranamCatalog.offlineVersesFor(filter)) {
+            for (v in KrishnaSmaranamCatalog.offlineVersesFor(effectiveBookFilter)) {
                 if (seen.add(v.id)) add(v)
             }
         }
@@ -567,7 +587,7 @@ class FreedomViewModel(application: Application) : AndroidViewModel(application)
                 refId = nextRef.id,
                 dayOfYear = dayOfYear,
                 offset = verseOffset,
-                filter = filter
+                filter = effectiveBookFilter
             )
         }
         _currentVerse.value = nonRepeatingFallback
@@ -848,6 +868,59 @@ class FreedomViewModel(application: Application) : AndroidViewModel(application)
 
     fun setYouTubeAllowLive(enabled: Boolean) {
         applyContentProtectionUpdate { it.copy(youtubeAllowLiveFromApproved = enabled) }
+    }
+
+    fun setYouTubeAutoSyncSubscriptions(enabled: Boolean) {
+        applyContentProtectionUpdate { it.copy(youtubeAutoSyncSubscriptionsEnabled = enabled) }
+    }
+
+    fun startGuidedSubscriptionScan() {
+        val perms = permissionChecker.check()
+        _permissions.value = perms
+        if (!perms.isCoreBlockingReady) {
+            _messages.tryEmit("Enable Accessibility in Settings first to scan subscriptions from YouTube.")
+            return
+        }
+        when (val res = repository.startGuidedSubscriptionScan()) {
+            StrictModePolicy.GuardResult.Permitted ->
+                _messages.tryEmit("Subscription scan ready — open YouTube → Subscriptions → All and scroll slowly.")
+            is StrictModePolicy.GuardResult.Denied ->
+                _messages.tryEmit(res.reason)
+        }
+    }
+
+    fun stopGuidedSubscriptionScan() {
+        repository.stopGuidedSubscriptionScan()
+        _messages.tryEmit("Subscription scan finished.")
+    }
+
+    fun importSubscriptionsCsvFromUri(uri: Uri) {
+        viewModelScope.launch {
+            val csvText = withContext(Dispatchers.IO) {
+                runCatching {
+                    val resolver = getApplication<Application>().contentResolver
+                    resolver.openInputStream(uri)?.use { input ->
+                        val out = ByteArrayOutputStream()
+                        val buf = ByteArray(8192)
+                        var total = 0
+                        val maxBytes = 2 * 1024 * 1024 // 2 MB cap
+                        while (total < maxBytes) {
+                            val read = input.read(buf, 0, minOf(buf.size, maxBytes - total))
+                            if (read <= 0) break
+                            out.write(buf, 0, read)
+                            total += read
+                        }
+                        out.toString(StandardCharsets.UTF_8.name())
+                    }
+                }.getOrNull()
+            }
+            if (csvText.isNullOrBlank()) {
+                _messages.tryEmit("Could not read that CSV file. Select subscriptions.csv from Google Takeout.")
+                return@launch
+            }
+            val (_, summary) = repository.importSubscriptionsFromTakeoutCsv(csvText)
+            _messages.tryEmit(summary)
+        }
     }
 
     fun saveYouTubeDataApiKey(apiKey: String) {

@@ -16,11 +16,13 @@ class SessionAlarmScheduler(private val context: Context) {
     private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
     fun scheduleSessionEnd(triggerAtWallMs: Long) {
-        if (triggerAtWallMs <= System.currentTimeMillis()) return
+        val now = System.currentTimeMillis()
+        if (triggerAtWallMs <= now) return
+        val safeTrigger = maxOf(triggerAtWallMs + BOUNDARY_SAFETY_MARGIN_MS, now + 1_000L)
         scheduleExactOrFallback(
             requestCode = REQ_SESSION_END,
             action = FreedomSystemReceiver.ACTION_EVALUATE_SESSIONS,
-            triggerAtWallMs = triggerAtWallMs
+            triggerAtWallMs = safeTrigger
         )
     }
 
@@ -34,7 +36,10 @@ class SessionAlarmScheduler(private val context: Context) {
             alarmManager.cancel(pi)
             return
         }
-        val safeTrigger = maxOf(triggerAtWallMs, System.currentTimeMillis() + 1_000L)
+        val safeTrigger = maxOf(
+            triggerAtWallMs + BOUNDARY_SAFETY_MARGIN_MS,
+            System.currentTimeMillis() + 1_000L
+        )
         scheduleExactOrFallback(
             requestCode = REQ_SCHEDULE_TRANSITION,
             action = FreedomSystemReceiver.ACTION_EVALUATE_SESSIONS,
@@ -82,5 +87,6 @@ class SessionAlarmScheduler(private val context: Context) {
     companion object {
         private const val REQ_SESSION_END = 4001
         private const val REQ_SCHEDULE_TRANSITION = 4002
+        const val BOUNDARY_SAFETY_MARGIN_MS = 350L
     }
 }
