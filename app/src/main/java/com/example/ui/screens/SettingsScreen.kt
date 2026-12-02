@@ -429,14 +429,23 @@ private fun BlockingSettingsView(
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 val statusLine = buildString {
-                                    append("Offline LiteRT INT8 · ")
-                                    if (visualStats.framesAnalyzed > 0L) {
-                                        append("${visualStats.framesAnalyzed} analyzed · ${visualStats.framesSkippedStatic} static skipped · ~${visualStats.avgInferenceMs} ms")
-                                    } else {
-                                        append("Ready across browsers, YouTube, Google App & video apps")
+                                    when {
+                                        !visualStats.initError.isNullOrBlank() -> {
+                                            append("Model unavailable · ")
+                                            append(visualStats.initError)
+                                        }
+                                        visualStats.modelReady -> {
+                                            append("On-device model ready · ${visualStats.acceleratorLabel}")
+                                            if (visualStats.framesAnalyzed > 0L) {
+                                                append(" · ${visualStats.framesAnalyzed} analyzed")
+                                                append(" · ${visualStats.framesSkippedStatic} static skipped")
+                                                append(" · avg ${visualStats.avgInferenceMs} ms")
+                                            }
+                                        }
+                                        else -> append("On-device · Waiting for first eligible screen")
                                     }
                                     if (!visualStats.lastBlockCategory.isNullOrBlank()) {
-                                        append(" · Last: ${visualStats.lastBlockCategory}")
+                                        append(" · Last blocked: ${visualStats.lastBlockCategory}")
                                     }
                                 }
                                 Text(
