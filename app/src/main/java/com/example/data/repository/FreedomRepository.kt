@@ -880,7 +880,7 @@ class FreedomRepository(
         val freshCandidates = YouTubeSubscriptionSyncEngine.filterNewCandidates(candidates, approved)
             .filter { cand ->
                 val lastAttempt = recentlyAttemptedSubscriptionKeys[cand.lookupKey]
-                lastAttempt == null || (nowWall - lastAttempt) > 10L * 60L * 1_000L
+                lastAttempt == null || (nowWall - lastAttempt) > 90L * 1_000L
             }
         if (freshCandidates.isEmpty()) return
 
@@ -888,7 +888,7 @@ class FreedomRepository(
             recentlyAttemptedSubscriptionKeys[cand.lookupKey] = nowWall
         }
         if (recentlyAttemptedSubscriptionKeys.size > 400) {
-            val cutoff = nowWall - 10L * 60L * 1_000L
+            val cutoff = nowWall - 90L * 1_000L
             recentlyAttemptedSubscriptionKeys.entries.removeIf { it.value < cutoff }
         }
 
@@ -974,11 +974,6 @@ class FreedomRepository(
                 state.candidates.firstOrNull { ch ->
                     (targetHandle.isNotEmpty() && YouTubeStudyEngine.normalizeHandle(ch.handle) == targetHandle) ||
                         (targetTitle.isNotEmpty() && YouTubeStudyEngine.normalizeChannelTitle(ch.title) == targetTitle)
-                } ?: state.candidates.firstOrNull { ch ->
-                    targetTitle.length >= 4 &&
-                        YouTubeStudyEngine.normalizeChannelTitle(ch.title).let { norm ->
-                            norm.startsWith(targetTitle) || targetTitle.startsWith(norm)
-                        }
                 }
             }
             else -> null
