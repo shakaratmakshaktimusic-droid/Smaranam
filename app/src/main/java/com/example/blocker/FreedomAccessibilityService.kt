@@ -162,19 +162,6 @@ class FreedomAccessibilityService : AccessibilityService() {
         val eventPkg = event.packageName?.toString()
         val eventClass = event.className?.toString()
 
-        // Track whether a supported YouTube client is the foreground app. When the user
-        // leaves it (including opening the notification shade), ask the media-session
-        // listener to stop any YouTube audio that is still playing in the background.
-        if (!eventPkg.isNullOrBlank() && eventPkg != lastObservedForegroundPackage) {
-            lastObservedForegroundPackage = eventPkg
-            val container = (applicationContext as? FreedomApplication)?.container
-            val label = container?.installedAppsProvider?.getAppLabel(eventPkg).orEmpty()
-            isYouTubeClientForeground = YouTubeClientRegistry.identifyClient(eventPkg, label) != null
-            if (!isYouTubeClientForeground) {
-                FreedomNotificationListenerService.enforceBackgroundYouTubePlaybackIfNeeded()
-            }
-        }
-
         // Tighter 120ms throttle inside YouTube clients so fast click + swipe-down to miniplayer
         // is caught before playback buffers; 240ms elsewhere to keep CPU near zero.
         if (eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
@@ -2173,11 +2160,9 @@ class FreedomAccessibilityService : AccessibilityService() {
         private var instance: FreedomAccessibilityService? = null
 
         @Volatile
-        internal var isYouTubeClientForeground: Boolean = false
             private set
 
         @Volatile
-        private var lastObservedForegroundPackage: String = ""
 
         private val _isRunning = MutableStateFlow(false)
         val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
