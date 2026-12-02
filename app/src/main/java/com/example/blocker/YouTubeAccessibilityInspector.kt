@@ -197,7 +197,7 @@ object YouTubeAccessibilityInspector {
         val cardMinHeight = (screenHeight * 0.05f).toInt()
         val cardMaxHeight = (screenHeight * 0.55f).toInt()
 
-        while (queue.isNotEmpty() && visited < 210) {
+        while (queue.isNotEmpty() && visited < (if (collectSubscriptionRows) 560 else 210)) {
             val (node, depth) = queue.removeFirst()
             visited++
 
@@ -302,25 +302,43 @@ object YouTubeAccessibilityInspector {
 
             // Harvest visible subscribed channel rows during Guided Scan (or on All Subscriptions screen)
             if ((collectSubscriptionRows || hasAllSubscriptionsHeader) &&
-                subscriptionCandidates.size < 24 &&
-                depth in 2..11 &&
+                subscriptionCandidates.size < 64 &&
+                depth in 2..14 &&
                 !hasWatchPlayer &&
                 !hasShortsContainer
             ) {
-                val isChannelAvatarOrRow = node.isClickable ||
-                    resId.contains("channel") ||
-                    resId.contains("subscription") ||
-                    lowerDesc.startsWith("go to channel")
-                if (isChannelAvatarOrRow) {
+                // Morphe often exposes the channel handle on a descendant (the second
+                // text line), while the clickable row container itself has no text/description.
+                // Always inspect clickable row containers before deciding whether they are
+                // subscription rows; requiring identity on the container silently drops them.
+                val hasChannelRowResource = resId.contains("channel") || resId.contains("subscription")
+                val hasChannelNavigationCue = lowerDesc.startsWith("go to channel")
+                val isPotentialChannelRow = node.isClickable || hasChannelRowResource || hasChannelNavigationCue
+                if (isPotentialChannelRow) {
                     node.getBoundsInScreen(bounds)
                     val isListRowGeometry = bounds.top >= searchTopBarMaxY &&
                         bounds.bottom <= bottomDockMinY &&
                         bounds.height() in (screenHeight * 0.035f).toInt()..(screenHeight * 0.16f).toInt() &&
                         bounds.width() >= (screenWidth * 0.15f).toInt()
                     if (isListRowGeometry) {
-                        val rowTokens = collectCompactRowTokens(node, limit = 6)
+                        val rowTokens = collectCompactRowTokens(node, limit = 10)
                         val rowCandidate = YouTubeSubscriptionSyncEngine.extractSubscribedChannelFromRowText(rowTokens)
-                        if (rowCandidate != null && seenSubscriptionKeys.add(rowCandidate.lookupKey)) {
+                        val hasCanonicalIdentityInRow = rowTokens.any { token ->
+                            val value = token.trim()
+                            value.startsWith("@") ||
+                                value.contains("youtube.com/@", ignoreCase = true) ||
+                                value.contains("/channel/UC", ignoreCase = true) ||
+                                YouTubeStudyEngine.isValidPermanentChannelId(value)
+                        }
+                        // Generic clickable feed cards are not enough. They are accepted only
+                        // when the row itself contains a canonical handle/channel ID. A row
+                        // with an explicit channel/subscription resource or "Go to channel"
+                        // accessibility cue may use its channel title as a fallback.
+                        val hasExplicitChannelCue = hasChannelRowResource || hasChannelNavigationCue
+                        val isCredibleSubscriptionRow = hasCanonicalIdentityInRow || hasExplicitChannelCue
+                        if (rowCandidate != null && isCredibleSubscriptionRow &&
+                            seenSubscriptionKeys.add(rowCandidate.lookupKey)
+                        ) {
                             subscriptionCandidates.add(rowCandidate)
                         }
                     }
@@ -703,7 +721,7 @@ object YouTubeAccessibilityInspector {
         val stack = ArrayDeque<AccessibilityNodeInfo>()
         stack.add(node)
         var scanned = 0
-        while (stack.isNotEmpty() && out.size < limit && scanned < 14) {
+        while (stack.isNotEmpty() && out.size < limit && scanned < 32) {
             val curr = stack.removeFirst()
             scanned++
             val t = curr.text?.toString()?.trim().orEmpty()
@@ -711,7 +729,7 @@ object YouTubeAccessibilityInspector {
             if (out.size >= limit) break
             val d = curr.contentDescription?.toString()?.trim().orEmpty()
             if (d.length in 2..120 && !d.equals(t, ignoreCase = true)) out.add(d)
-            for (i in 0 until curr.childCount.coerceAtMost(5)) {
+            for (i in 0 until curr.childCount.coerceAtMost(8)) {
                 curr.getChild(i)?.let { stack.add(it) }
             }
         }

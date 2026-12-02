@@ -39,13 +39,19 @@ import com.example.domain.WebsiteCategory
 import com.example.domain.YouTubeStudyEngine
 import com.example.domain.YouTubeSubscriptionSyncEngine
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -880,7 +886,7 @@ class FreedomRepository(
         val freshCandidates = YouTubeSubscriptionSyncEngine.filterNewCandidates(candidates, approved)
             .filter { cand ->
                 val lastAttempt = recentlyAttemptedSubscriptionKeys[cand.lookupKey]
-                lastAttempt == null || (nowWall - lastAttempt) > 10L * 60L * 1_000L
+                lastAttempt == null || (nowWall - lastAttempt) > 90L * 1_000L
             }
         if (freshCandidates.isEmpty()) return
 
@@ -888,7 +894,7 @@ class FreedomRepository(
             recentlyAttemptedSubscriptionKeys[cand.lookupKey] = nowWall
         }
         if (recentlyAttemptedSubscriptionKeys.size > 400) {
-            val cutoff = nowWall - 10L * 60L * 1_000L
+            val cutoff = nowWall - 90L * 1_000L
             recentlyAttemptedSubscriptionKeys.entries.removeIf { it.value < cutoff }
         }
 
@@ -902,49 +908,74 @@ class FreedomRepository(
         subscriptionSyncMutex.withLock {
             val apiKey = fastStore.readContentProtectionConfig().youtubeDataApiKey
             var addedAny = false
-            for (cand in freshCandidates) {
-                try {
-                    if (!YouTubeSubscriptionSyncEngine.canAutoSyncSubscriptions(isStrictModeCurrentlyActive())) {
-                        pauseGuidedSubscriptionScanForLockedMode()
-                        break
-                    }
-                    val verified = withContext(Dispatchers.IO) {
-                        resolveSubscriptionCandidate(cand, apiKey)
-                    }
-                    if (verified != null && YouTubeSubscriptionSyncEngine.canAutoSyncSubscriptions(isStrictModeCurrentlyActive())) {
-                        val existing = dao.getApprovedYouTubeChannelById(verified.channelId)
-                        if (existing == null) {
-                            dao.upsertApprovedYouTubeChannel(
-                                ApprovedYouTubeChannelEntity(
-                                    channelId = verified.channelId,
-                                    handle = YouTubeStudyEngine.normalizeHandle(verified.handle),
-                                    title = verified.title.trim(),
-                                    avatarUrl = verified.avatarUrl.trim(),
-                                    subscriberSummary = verified.subscriberSummary.trim(),
-                                    verifiedSource = ChannelVerificationSource.SUBSCRIPTION_SYNC.name,
-                                    verifiedAtMs = System.currentTimeMillis()
-                                )
-                            )
-                            addedAny = true
+
+            // Resolve a small bounded batch in parallel. Each resolver performs network I/O;
+            // keeping the limit low avoids flooding YouTube or exhausting device connections.
+            val resolutionSlots = Semaphore(3)
+            val resolvedCandidates = coroutineScope {
+                freshCandidates.map { cand ->
+                    async {
+                        try {
+                            resolutionSlots.withPermit {
+                                try {
+                                    cand to resolveSubscriptionCandidate(cand, apiKey)
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    cand to null
+                                }
+                            }
+                        } finally {
                             _subscriptionSyncState.update { state ->
                                 state.copy(
-                                    verifiedAddedCount = state.verifiedAddedCount + 1,
-                                    lastSyncedChannelTitle = verified.title.trim(),
-                                    lastStatusNote = "Added ${verified.title.trim()}"
+                                    inFlightResolutions =
+                                        (state.inFlightResolutions - 1).coerceAtLeast(0)
                                 )
-                            }
-                        } else {
-                            _subscriptionSyncState.update { state ->
-                                state.copy(alreadyApprovedCount = state.alreadyApprovedCount + 1)
                             }
                         }
                     }
-                } catch (_: Exception) {
-                    // Best-effort background verification; never crash accessibility sync
-                } finally {
-                    _subscriptionSyncState.update { state ->
-                        state.copy(inFlightResolutions = (state.inFlightResolutions - 1).coerceAtLeast(0))
+                }.awaitAll()
+            }
+
+            // Keep persistence ordered and re-check Locked Mode immediately before each write.
+            for ((_, verified) in resolvedCandidates) {
+                if (!YouTubeSubscriptionSyncEngine.canAutoSyncSubscriptions(isStrictModeCurrentlyActive())) {
+                    pauseGuidedSubscriptionScanForLockedMode()
+                    break
+                }
+                if (verified == null) continue
+
+                try {
+                    val existing = dao.getApprovedYouTubeChannelById(verified.channelId)
+                    if (existing == null) {
+                        dao.upsertApprovedYouTubeChannel(
+                            ApprovedYouTubeChannelEntity(
+                                channelId = verified.channelId,
+                                handle = YouTubeStudyEngine.normalizeHandle(verified.handle),
+                                title = verified.title.trim(),
+                                avatarUrl = verified.avatarUrl.trim(),
+                                subscriberSummary = verified.subscriberSummary.trim(),
+                                verifiedSource = ChannelVerificationSource.SUBSCRIPTION_SYNC.name,
+                                verifiedAtMs = System.currentTimeMillis()
+                            )
+                        )
+                        addedAny = true
+                        _subscriptionSyncState.update { state ->
+                            state.copy(
+                                verifiedAddedCount = state.verifiedAddedCount + 1,
+                                lastSyncedChannelTitle = verified.title.trim(),
+                                lastStatusNote = "Added ${verified.title.trim()}"
+                            )
+                        }
+                    } else {
+                        _subscriptionSyncState.update { state ->
+                            state.copy(alreadyApprovedCount = state.alreadyApprovedCount + 1)
+                        }
                     }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Best-effort persistence; one failed row must not abort the remaining batch.
                 }
             }
             if (addedAny) {
@@ -974,11 +1005,6 @@ class FreedomRepository(
                 state.candidates.firstOrNull { ch ->
                     (targetHandle.isNotEmpty() && YouTubeStudyEngine.normalizeHandle(ch.handle) == targetHandle) ||
                         (targetTitle.isNotEmpty() && YouTubeStudyEngine.normalizeChannelTitle(ch.title) == targetTitle)
-                } ?: state.candidates.firstOrNull { ch ->
-                    targetTitle.length >= 4 &&
-                        YouTubeStudyEngine.normalizeChannelTitle(ch.title).let { norm ->
-                            norm.startsWith(targetTitle) || targetTitle.startsWith(norm)
-                        }
                 }
             }
             else -> null

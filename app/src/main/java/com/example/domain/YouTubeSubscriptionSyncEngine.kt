@@ -224,7 +224,8 @@ object YouTubeSubscriptionSyncEngine {
                 }
             }
 
-            if (foundHandle == null) {
+            if (foundHandle == null && (trimmed.startsWith("@") ||
+                    trimmed.contains("youtube.com/@", ignoreCase = true))) {
                 val h = YouTubeStudyEngine.normalizeHandle(trimmed)
                 if (h.isNotEmpty()) {
                     foundHandle = h
