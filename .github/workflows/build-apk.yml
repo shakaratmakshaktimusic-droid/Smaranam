@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-release-apk:
     name: Build Permanently Signed Release APK
@@ -137,3 +140,31 @@ jobs:
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish Smaranam 2.0 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+          cat > "$NOTES_FILE" <<'EOF'
+          ## Smaranam 2.0
+
+          Built from the latest original `main` branch source.
+
+          - Daily Sadhana checklist with automatic daily reset
+          - Scripture selection filtering
+          - Accessibility service stability improvements
+          - Premium devotional interface refinements
+          - Signed Android release APK
+          EOF
+
+          if gh release view v2.0 >/dev/null 2>&1; then
+            gh release upload v2.0 "$APK_PATH" --clobber
+          else
+            gh release create v2.0 "$APK_PATH" \\
+              --target "$GITHUB_SHA" \\
+              --title "Smaranam 2.0" \\
+              --notes-file "$NOTES_FILE" \\
+              --latest
+          fi
