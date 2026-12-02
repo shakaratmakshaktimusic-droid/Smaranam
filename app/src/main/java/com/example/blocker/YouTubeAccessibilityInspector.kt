@@ -197,7 +197,7 @@ object YouTubeAccessibilityInspector {
         val cardMinHeight = (screenHeight * 0.05f).toInt()
         val cardMaxHeight = (screenHeight * 0.55f).toInt()
 
-        while (queue.isNotEmpty() && visited < if (collectSubscriptionRows) 560 else 210) {
+        while (queue.isNotEmpty() && visited < (if (collectSubscriptionRows) 560 else 210)) {
             val (node, depth) = queue.removeFirst()
             visited++
 
