@@ -119,7 +119,7 @@ object InAppAdultFilterEngine {
             listOf(
                 // Explicit English phrases
                 "aG90IHNleA==", "c2V4IHZpZGVv", "c2V4IHZpZGVvcw==", "bnVkZSBnaXJs",
-                "bnVkZSBnaXJscw==", "bmFrZWQgZ2lybA==", "bmFrZWQgZ2lybHM=", "bnVkZSB2aWRlbw==",
+                "bnVkZSBnaXJscw==", "bmFrZWQgZ2lybA==", "bmFrZWQgZ2lybHM=", "bmFrZWQgcGhvdG8=", "bmFrZWQgcGljdHVyZXM=", "bnVkZSBwaG90bw==", "bnVkZSBwaWN0dXJlcw==", "bmFrZWQgaW1hZ2Vz", "bnVkZSBpbWFnZXM=", "bnVkZSB2aWRlbw==",
                 "bnVkZSB2aWRlb3M=", "bmFrZWQgdmlkZW8=", "bmFrZWQgdmlkZW9z", "bnVkZSBib2R5",
                 "bmFrZWQgYm9keQ==", "ZmVtYWxlIGFuYXRvbXk=", "YWR1bHQgdmlkZW8=",
                 "YWR1bHQgdmlkZW9z", "YWR1bHQgY29udGVudA==", "MTggcGx1cyB2aWRlbw==",
@@ -352,7 +352,14 @@ object InAppAdultFilterEngine {
         // 0. Check for explicit YouTube / browser maturity & age-restriction banners
         val hasMaturityMarker = MATURITY_MARKERS.any { normalized.contains(it) }
 
-        val tokens = UNICODE_TOKEN_SPLIT_REGEX.split(normalized).filter { it.length >= 2 }
+        // Expand deliberately obfuscated tokens before scoring. This stays local and
+        // conservative: only well-known adult-search spellings are expanded; arbitrary
+        // educational vocabulary is not rewritten.
+        val baseTokens = UNICODE_TOKEN_SPLIT_REGEX.split(normalized).filter { it.length >= 2 }
+        val tokens = baseTokens.flatMap { token ->
+            val expanded = expandObfuscatedAdultToken(token)
+            if (expanded == token) listOf(token) else listOf(token, expanded)
+        }
         if (tokens.isEmpty() && !hasMaturityMarker) return DetectionResult(false, 0)
 
         var score = 0
@@ -433,6 +440,31 @@ object InAppAdultFilterEngine {
      *  - Folds Latin accents (e.g. "desnudá" -> "desnuda", "érotique" -> "erotique") while
      *    preserving Indic (Devanagari/Tamil/etc.), Arabic, and Cyrillic characters intact!
      */
+    private fun expandObfuscatedAdultToken(token: String): String {
+        // Remove inserted punctuation/symbols and normalize common digit substitutions.
+        val compact = buildString(token.length) {
+            for (ch in token) {
+                when (ch) {
+                    '0' -> append('o')
+                    '1' -> append('i')
+                    '3' -> append('e')
+                    '4' -> append('a')
+                    '5' -> append('s')
+                    '7' -> append('t')
+                    else -> if (ch.isLetter()) append(ch)
+                }
+            }
+        }
+        return when (compact) {
+            "nkd", "nked" -> "naked"
+            "nd" -> "nude"
+            "prn" -> "porn"
+            "sx" -> "sex"
+            "xnx" -> "xxx"
+            else -> compact
+        }
+    }
+
     internal fun normalizeUnicodeForMatching(raw: String): String {
         val nfkc = Normalizer.normalize(raw, Normalizer.Form.NFKC).lowercase().trim()
         // Only strip Latin diacritics; do NOT decompose Devanagari matras or Arabic vowel marks
