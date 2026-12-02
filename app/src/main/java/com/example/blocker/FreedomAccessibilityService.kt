@@ -1214,8 +1214,20 @@ class FreedomAccessibilityService : AccessibilityService() {
                             isApprovedYouTubeChannel = true
                             lastApprovedYouTubeTimeMs = nowElapsedMs
                             if (lastUnverifiedYouTubePkg == pkg) lastUnverifiedYouTubePkg = ""
+                        } else if (
+                            ytSnapshot.screenMode == YouTubeStudyEngine.ScreenMode.MINI_PLAYER &&
+                            sameApprovedSession &&
+                            lastApprovedYouTubePkg == pkg
+                        ) {
+                            // The in-app miniplayer is still cut below, but it must not revoke
+                            // the already-verified channel approval. Keep the approved session
+                            // so notification/background playback remains eligible after the
+                            // miniplayer is closed.
+                            isApprovedYouTubeChannel = true
+                            lastApprovedYouTubeTimeMs = nowElapsedMs
+                            if (lastUnverifiedYouTubePkg == pkg) lastUnverifiedYouTubePkg = ""
                         } else {
-                            if (ytSnapshot.screenMode != YouTubeStudyEngine.ScreenMode.MINI_PLAYER && lastApprovedYouTubePkg == pkg) {
+                            if (lastApprovedYouTubePkg == pkg) {
                                 lastApprovedYouTubePkg = ""
                                 lastApprovedYouTubeSessionKey = ""
                                 lastApprovedYouTubeWasLive = false
@@ -1227,7 +1239,13 @@ class FreedomAccessibilityService : AccessibilityService() {
 
                     when (playbackDecision) {
                         is YouTubeStudyEngine.StudyDecision.BlockPlayback -> {
-                            if (lastApprovedYouTubePkg == pkg) {
+                            // MINI_PLAYER is intentionally blocked for every channel, but a
+                            // miniplayer cut must not revoke a previously verified approved
+                            // watch session: background/notification audio is a separate mode.
+                            if (
+                                ytSnapshot.screenMode != YouTubeStudyEngine.ScreenMode.MINI_PLAYER &&
+                                lastApprovedYouTubePkg == pkg
+                            ) {
                                 lastApprovedYouTubePkg = ""
                                 lastApprovedYouTubeSessionKey = ""
                                 lastApprovedYouTubeWasLive = false
