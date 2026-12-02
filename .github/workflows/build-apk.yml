@@ -106,7 +106,7 @@ jobs:
           STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
           APP_VERSION_CODE: ${{ github.run_number }}
-          APP_VERSION_NAME: 1.0.${{ github.run_number }}
+          APP_VERSION_NAME: 2.0
         run: gradle :app:assembleRelease --no-daemon
 
       - name: Verify APK signature
@@ -133,7 +133,7 @@ jobs:
       - name: Upload Freedom Signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: freedom-release-apk
+          name: smaranam-v2.0-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
