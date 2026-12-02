@@ -574,16 +574,22 @@ class FreedomAccessibilityService : AccessibilityService() {
         val isMiniWindow = !isPip && targetBounds != null &&
             (targetBounds.width() < (screenWidth * 0.45f) || targetBounds.height() < (screenHeight * 0.36f))
 
-        // Step 1: Attempt Accessibility Close ("×") node click across target window + ALL overlapping caption windows
-        val clickedClose = attemptCloseFloatingOrPipWindow(
-            targetRoot = targetRoot,
-            targetBounds = targetBounds,
-            allWindows = allWindows
-        )
+        // PiP is a system-managed surface: never guess its close-button coordinates or send
+        // global Back. First request the platform's accessibility dismiss action, then look
+        // only for explicitly identified close controls. OEM freeform windows retain their
+        // existing gesture fallback because their caption controls are different.
+        val clickedClose = if (isPip) {
+            attemptDismissPictureInPicture(targetRoot, targetBounds, allWindows)
+        } else {
+            attemptCloseFloatingOrPipWindow(
+                targetRoot = targetRoot,
+                targetBounds = targetBounds,
+                allWindows = allWindows
+            )
+        }
 
-        // Step 2: If no Accessibility close node was exposed (common on Vivo smartmultiwindow where the
-        // caption bar "×" is compositor-drawn), use real dispatchGesture() directly on the window controls!
-        if (!clickedClose && targetBounds != null) {
+        // Coordinate gestures are reserved for OEM freeform windows, never Android PiP.
+        if (!isPip && !clickedClose && targetBounds != null) {
             val density = resources.displayMetrics.density
             if (isMiniWindow) {
                 when (consecutiveFloatingHits) {
@@ -620,7 +626,9 @@ class FreedomAccessibilityService : AccessibilityService() {
 
                 dispatchTapGesture(x = tapX, y = tapY)
             }
-        } else if (!clickedClose) {
+        } else if (!isPip && !clickedClose) {
+            // Back can dismiss an unrelated screen or trigger system navigation; do not
+            // use it as a blind PiP/freeform close fallback.
             performGlobalAction(GLOBAL_ACTION_BACK)
         }
 
@@ -809,6 +817,30 @@ class FreedomAccessibilityService : AccessibilityService() {
     }
 
     /**
+     * Dismisses Android PiP without coordinate guesses or global navigation actions.
+     * ACTION_DISMISS is attempted on the PiP root; if unavailable, only a semantically
+     * labelled close control in the PiP/overlapping system window is considered.
+     */
+    private fun attemptDismissPictureInPicture(
+        targetRoot: AccessibilityNodeInfo?,
+        targetBounds: Rect?,
+        allWindows: List<AccessibilityWindowInfo>
+    ): Boolean {
+        if (targetRoot != null) {
+            val dismissed = runCatching {
+                targetRoot.performAction(AccessibilityNodeInfo.ACTION_DISMISS)
+            }.getOrDefault(false)
+            if (dismissed) return true
+        }
+        return attemptCloseFloatingOrPipWindow(
+            targetRoot = targetRoot,
+            targetBounds = targetBounds,
+            allWindows = allWindows,
+            allowCornerHeuristic = false
+        )
+    }
+
+    /**
      * Searches BOTH the floating/PiP app window AND any overlapping OEM window-manager
      * caption window (Vivo smartmultiwindow, ColorOS, MIUI, SystemUI) for Close controls,
      * including unlabeled clickable buttons located in the top-right caption corner.
@@ -816,10 +848,11 @@ class FreedomAccessibilityService : AccessibilityService() {
     private fun attemptCloseFloatingOrPipWindow(
         targetRoot: AccessibilityNodeInfo?,
         targetBounds: Rect?,
-        allWindows: List<AccessibilityWindowInfo>
+        allWindows: List<AccessibilityWindowInfo>,
+        allowCornerHeuristic: Boolean = true
     ): Boolean {
         val density = resources.displayMetrics.density
-        if (targetRoot != null && findAndClickCloseNode(targetRoot, targetBounds, density)) {
+        if (targetRoot != null && findAndClickCloseNode(targetRoot, targetBounds, density, allowCornerHeuristic)) {
             return true
         }
         if (targetBounds == null) return false
@@ -839,7 +872,7 @@ class FreedomAccessibilityService : AccessibilityService() {
             val winBounds = Rect()
             win.getBoundsInScreen(winBounds)
             if (Rect.intersects(expanded, winBounds)) {
-                if (findAndClickCloseNode(winRoot, targetBounds, density)) {
+                if (findAndClickCloseNode(winRoot, targetBounds, density, allowCornerHeuristic)) {
                     return true
                 }
             }
@@ -850,7 +883,8 @@ class FreedomAccessibilityService : AccessibilityService() {
     private fun findAndClickCloseNode(
         root: AccessibilityNodeInfo,
         targetBounds: Rect?,
-        density: Float
+        density: Float,
+        allowCornerHeuristic: Boolean = true
     ): Boolean {
         val closeTokens = listOf(
             "close", "dismiss", "exit picture-in-picture", "exit freeform",
@@ -878,7 +912,7 @@ class FreedomAccessibilityService : AccessibilityService() {
             val matchesLabel = closeTokens.any { desc.contains(it) || text == it } ||
                 closeIdTokens.any { resId.contains(it) }
 
-            val matchesTopRightCorner = if (!matchesLabel && targetBounds != null && node.isClickable) {
+            val matchesTopRightCorner = if (allowCornerHeuristic && !matchesLabel && targetBounds != null && node.isClickable) {
                 node.getBoundsInScreen(nodeBounds)
                 val isSmallIcon = nodeBounds.width() in 1..(64 * density).toInt() &&
                     nodeBounds.height() in 1..(64 * density).toInt()
@@ -1890,21 +1924,13 @@ class FreedomAccessibilityService : AccessibilityService() {
         val key = "ytpip:$pkg"
         if (shouldThrottle(key, 700L)) return
 
-        val clickedClose = attemptCloseFloatingOrPipWindow(
+        // Use the same system-safe PiP dismissal path as focus-session app blocking.
+        // Do not drag across the display: that can interact with system navigation/shade UI.
+        attemptDismissPictureInPicture(
             targetRoot = targetRoot,
             targetBounds = targetBounds,
             allWindows = allWindows
         )
-        if (!clickedClose && targetBounds.width() > 0 && targetBounds.height() > 0) {
-            // Drag PiP window cleanly down to Android's bottom-center Dismiss ("×") target
-            dispatchDragGesture(
-                startX = targetBounds.exactCenterX().coerceIn(8f, screenWidth - 8f),
-                startY = targetBounds.exactCenterY().coerceIn(8f, screenHeight - 8f),
-                endX = screenWidth * 0.5f,
-                endY = screenHeight * 0.92f,
-                durationMs = 260L
-            )
-        }
 
         FreedomBlockNotifier.showBlockedAlert(
             context = this,
