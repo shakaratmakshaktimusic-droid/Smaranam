@@ -162,9 +162,5 @@ jobs:
           if gh release view v2.0 >/dev/null 2>&1; then
             gh release upload v2.0 "$APK_PATH" --clobber
           else
-            gh release create v2.0 "$APK_PATH" \\
-              --target "$GITHUB_SHA" \\
-              --title "Smaranam 2.0" \\
-              --notes-file "$NOTES_FILE" \\
-              --latest
+            gh release create v2.0 "$APK_PATH" --target "$GITHUB_SHA" --title "Smaranam 2.0" --notes-file "$NOTES_FILE" --latest
           fi
