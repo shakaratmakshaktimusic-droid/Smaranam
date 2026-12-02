@@ -68,15 +68,19 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.domain.ChannelLookupState
 import com.example.domain.VerifiedYouTubeChannel
 import com.example.domain.YouTubeClientSupportTier
 import com.example.ui.FreedomUiState
+import com.example.ui.theme.DevotionalArtworkBanner
+import com.example.ui.theme.DevotionalGoldDark
 import com.example.ui.theme.FreedomGlass
 import com.example.ui.theme.FreedomSwitch
 import com.example.ui.theme.GlassCard
 import com.example.ui.theme.GlassDivider
 import com.example.ui.theme.GlassSegmentedControl
+import com.example.ui.theme.ShieldActiveDark
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
@@ -193,6 +197,23 @@ fun YouTubeStudyManagerView(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item(key = "yt_study_banner") {
+                DevotionalArtworkBanner(
+                    drawableResId = R.drawable.img_blocker_vrindavan_foliage,
+                    contentDescription = "Vrindavan twilight foliage accent for YouTube Study Mode",
+                    overline = "CONSCIOUS STUDY GUARD",
+                    title = "Verified Channels Only",
+                    subtitle = "Allow lectures, kirtan, and study channels while cutting distractions cleanly inside YouTube.",
+                    minHeight = 124.dp,
+                    badgeText = if (cfg.youtubeStudyModeEnabled) {
+                        "On · ${uiState.approvedYouTubeChannels.size}"
+                    } else {
+                        "Standby"
+                    },
+                    badgeColor = if (cfg.youtubeStudyModeEnabled) ShieldActiveDark else DevotionalGoldDark
+                )
+            }
+
             // 1. Study Mode Rules Card (Zero floating overlays — cuts unapproved playback cleanly in-app)
             item(key = "yt_rules_card") {
                 GlassCard(

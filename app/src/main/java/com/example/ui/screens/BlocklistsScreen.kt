@@ -69,10 +69,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import com.example.R
 import com.example.data.local.BlocklistProfileEntity
 import com.example.data.repository.InstalledAppInfo
 import com.example.domain.WebsiteCategory
 import com.example.ui.FreedomUiState
+import com.example.ui.theme.DevotionalArtworkBanner
 import com.example.ui.theme.FreedomGlass
 import com.example.ui.theme.FreedomMotion
 import com.example.ui.theme.FreedomSwitch
@@ -81,6 +83,7 @@ import com.example.ui.theme.GlassDivider
 import com.example.ui.theme.GlassGroupedRow
 import com.example.ui.theme.GlassPillButton
 import com.example.ui.theme.GlassSegmentedControl
+import com.example.ui.theme.ShieldActiveDark
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -294,33 +297,16 @@ private fun BlocklistListView(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item(key = "blocklists_title") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 2.dp, bottom = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = "YOUR DIGITAL BOUNDARIES",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.5.sp
-                        ),
-                        color = g.devotionalGold
-                    )
-                    Text(
-                        text = "Blocklists",
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = g.textPrimary
-                    )
-                    Text(
-                        text = "Shape the apps and websites that can reach you.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = g.textSecondary
-                    )
-                }
+                DevotionalArtworkBanner(
+                    drawableResId = R.drawable.img_blocker_vrindavan_foliage,
+                    contentDescription = "Nocturnal Vrindavan Kadamba foliage illuminated by warm golden fireflies",
+                    overline = "YOUR DIGITAL BOUNDARIES",
+                    title = "Blocklists",
+                    subtitle = "Shape the apps and websites that can reach you during focus.",
+                    minHeight = 136.dp,
+                    badgeText = "${uiState.blocklists.size} Profiles",
+                    badgeColor = ShieldActiveDark
+                )
             }
 
             items(uiState.blocklists, key = { it.id }) { profile ->
@@ -440,7 +426,7 @@ private fun BlocklistListView(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(g.navSurface.copy(alpha = 0.85f))
+                .background(g.bgBottom.copy(alpha = 0.88f))
                 .padding(horizontal = 20.dp, vertical = 14.dp)
         ) {
             GlassPillButton(
@@ -628,7 +614,7 @@ private fun BlocklistEditorView(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(g.navSurface.copy(alpha = 0.85f))
+                .background(g.bgBottom.copy(alpha = 0.88f))
                 .padding(horizontal = 20.dp, vertical = 14.dp)
         ) {
             GlassPillButton(

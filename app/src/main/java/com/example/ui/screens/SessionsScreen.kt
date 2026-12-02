@@ -68,12 +68,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.local.BlocklistProfileEntity
 import com.example.data.local.ScheduleEntity
 import com.example.domain.ScheduleCalculator
 import com.example.domain.WebsiteCategory
 import com.example.ui.FreedomUiState
 import com.example.ui.theme.ClockTimeWheelPicker
+import com.example.ui.theme.DevotionalArtworkBanner
+import com.example.ui.theme.DevotionalGoldDark
 import com.example.ui.theme.DurationWheelBounds
 import com.example.ui.theme.DurationWheelPicker
 import com.example.ui.theme.FreedomGlass
@@ -85,6 +88,8 @@ import com.example.ui.theme.GlassGroupedRow
 import com.example.ui.theme.GlassPillButton
 import com.example.ui.theme.GlassSegmentedControl
 import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.LoraFontFamily
+import com.example.ui.theme.PeacockFeatherEmblem
 import com.example.ui.theme.colorOsPressScale
 import com.example.ui.theme.rememberFreedomHaptics
 import java.text.SimpleDateFormat
@@ -191,35 +196,30 @@ fun SessionsScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Editorial page heading + ColorOS fluid sliding 3-way segmented pill
+            // Vrindavan twilight temple artwork header + fluid sliding 3-way segmented pill
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                horizontalAlignment = Alignment.Start
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(
-                    text = "FOCUS, WITH INTENTION",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.6.sp
-                    ),
-                    color = g.devotionalGold
+                val previewMins = computeNowDurationMinutes()
+                DevotionalArtworkBanner(
+                    drawableResId = R.drawable.img_sessions_temple_twilight,
+                    contentDescription = "Illuminated Vrindavan temple pavilion by a sunset river",
+                    overline = "FOCUS, WITH INTENTION",
+                    title = "Sessions",
+                    subtitle = "Choose how and when to protect your attention.",
+                    minHeight = 132.dp,
+                    badgeText = if (activeTab == SessionTabMode.NOW) {
+                        formatMinutesCompact(previewMins)
+                    } else if (uiState.schedules.isNotEmpty()) {
+                        "${uiState.schedules.size} Saved"
+                    } else {
+                        "Calm Focus"
+                    },
+                    badgeColor = if (strictMode) g.lockedAmber else DevotionalGoldDark
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "Sessions",
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    color = g.textPrimary
-                )
-                Text(
-                    text = "Choose how and when to protect your attention.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = g.textSecondary
-                )
-                Spacer(Modifier.height(16.dp))
                 GlassSegmentedControl(
                     options = SessionTabMode.entries.map { it.label },
                     selectedIndex = activeTab.ordinal,
@@ -251,6 +251,83 @@ fun SessionsScreen(
                             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 104.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
+                            // Luminous Focus Duration Preview Ring (inspired by Images 2, 4, 6)
+                            item(key = "now_preview_ring") {
+                                val currentMins = computeNowDurationMinutes()
+                                val ringTimeLabel = remember(currentMins) {
+                                    val hrs = currentMins / 60
+                                    val mins = currentMins % 60
+                                    if (hrs > 0) String.format(Locale.US, "%d:%02d:00", hrs, mins)
+                                    else String.format(Locale.US, "%02d:00", mins)
+                                }
+                                GlassCard(
+                                    accentBorderColor = if (strictMode) g.lockedAmber else g.devotionalGold,
+                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(18.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(92.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (strictMode) g.lockedAmber.copy(alpha = 0.14f)
+                                                    else g.devotionalGold.copy(alpha = 0.14f)
+                                                )
+                                                .border(
+                                                    width = 2.5.dp,
+                                                    color = if (strictMode) g.lockedAmber else g.devotionalGold,
+                                                    shape = CircleShape
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                PeacockFeatherEmblem(size = 18.dp, contentDesc = null)
+                                                Spacer(Modifier.height(3.dp))
+                                                Text(
+                                                    text = ringTimeLabel,
+                                                    style = MaterialTheme.typography.titleMedium.copy(
+                                                        fontFamily = InterFontFamily,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontFeatureSettings = "tnum"
+                                                    ),
+                                                    color = g.textPrimary
+                                                )
+                                            }
+                                        }
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = if (strictMode) "LOCKED FOCUS SESSION" else "GENTLE FOCUS SESSION",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    letterSpacing = 1.0.sp
+                                                ),
+                                                color = if (strictMode) g.lockedAmber else g.devotionalGold
+                                            )
+                                            Text(
+                                                text = selectedBlocklist?.name ?: "Default Blocklist",
+                                                style = MaterialTheme.typography.titleMedium.copy(
+                                                    fontFamily = LoraFontFamily,
+                                                    fontWeight = FontWeight.SemiBold
+                                                ),
+                                                color = g.textPrimary
+                                            )
+                                            Text(
+                                                text = "${formatMinutesHuman(currentMins)} · Distractions quietly paused",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = g.textSecondary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
                             // Name glass card
                             item(key = "now_name_card") {
                                 GlassCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
@@ -644,7 +721,7 @@ fun SessionsScreen(
                                         )
                                         Spacer(Modifier.height(6.dp))
                                         Text(
-                                            text = "Automate daily, weekday, or overnight focus blocks so Freedom activates on schedule without effort.",
+                                            text = "Automate daily, weekday, or overnight focus blocks so Smaranam activates on schedule without effort.",
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = g.textSecondary
                                         )

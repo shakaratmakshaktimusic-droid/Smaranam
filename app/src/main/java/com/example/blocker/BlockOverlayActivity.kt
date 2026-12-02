@@ -8,6 +8,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -45,15 +47,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.FreedomApplication
+import com.example.R
 import com.example.domain.KrishnaSmaranamCatalog
 import com.example.domain.SettingsWaitStateMachine
 import com.example.ui.theme.BackdropMood
+import com.example.ui.theme.DevotionalGoldDark
+import com.example.ui.theme.ForestDarkTextPrimary
 import com.example.ui.theme.ForestGlassBackdrop
 import com.example.ui.theme.FreedomGlass
 import com.example.ui.theme.FreedomTheme
@@ -306,14 +314,50 @@ private fun BlockedShieldScreen(
 
             Spacer(Modifier.height(20.dp))
 
-            // Hare Krishna Mahamantra card for silent remembrance
-            GlassCard(
-                accentBorderColor = g.devotionalGold.copy(alpha = 0.55f),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-                modifier = Modifier.testTag("block_mahamantra_card")
+            // Hare Krishna Mahamantra card backed by glowing Vrindavan lotus twilight artwork
+            val mantraShape = remember { RoundedCornerShape(24.dp) }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(mantraShape)
+                    .border(
+                        BorderStroke(
+                            1.dp,
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    DevotionalGoldDark.copy(alpha = 0.60f),
+                                    g.lotusRose.copy(alpha = 0.36f),
+                                    DevotionalGoldDark.copy(alpha = 0.25f)
+                                )
+                            )
+                        ),
+                        mantraShape
+                    )
+                    .testTag("block_mahamantra_card")
             ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_scripture_lotus_pond),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    g.heroScrimStart.copy(alpha = 0.86f),
+                                    g.heroScrimStart.copy(alpha = 0.80f),
+                                    g.heroScrimStart.copy(alpha = 0.90f)
+                                )
+                            )
+                        )
+                )
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     SacredTilakDivider()
@@ -328,7 +372,7 @@ private fun BlockedShieldScreen(
                                 lineHeight = 28.sp,
                                 letterSpacing = 0.3.sp
                             ),
-                            color = g.textPrimary,
+                            color = ForestDarkTextPrimary,
                             textAlign = TextAlign.Center
                         )
                     }

@@ -348,6 +348,59 @@ class FastBlockStateStore(context: Context) {
             .apply()
     }
 
+    fun getSelectedScripturePrefix(): String =
+        prefs.getString(KEY_SELECTED_SCRIPTURE_PREFIX, "all").orEmpty().ifBlank { "all" }
+
+    fun setSelectedScripturePrefix(prefix: String) {
+        val valid = com.example.domain.ScriptureFilter.fromPrefix(prefix).prefix
+        prefs.edit().putString(KEY_SELECTED_SCRIPTURE_PREFIX, valid).apply()
+    }
+
+    /**
+     * Loads the user's lightweight Daily Sadhana checklist for [todayKey].
+     * Automatically clears checkmarks on a new calendar day while keeping custom item titles.
+     * Zero streaks, scores, or productivity analytics.
+     */
+    fun getDailySadhanaItems(todayKey: String): List<com.example.domain.DailySadhanaItem> = synchronized(stateLock) {
+        val storedDay = prefs.getString(KEY_SADHANA_DAY_KEY, "").orEmpty()
+        val completedIds = if (storedDay == todayKey) {
+            prefs.getStringSet(KEY_SADHANA_COMPLETED_IDS, emptySet()).orEmpty()
+        } else {
+            emptySet()
+        }
+        val rawTitles = prefs.getString(KEY_SADHANA_ITEMS_SERIALIZED, null)
+        val baseItems = if (rawTitles.isNullOrBlank()) {
+            com.example.domain.KrishnaSmaranamCatalog.DEFAULT_SADHANA_ITEMS
+        } else {
+            rawTitles.split(VERSE_NL).mapNotNull { line ->
+                val idx = line.indexOf(VERSE_SEP)
+                if (idx <= 0 || idx >= line.lastIndex) return@mapNotNull null
+                val id = line.substring(0, idx).trim()
+                val title = line.substring(idx + 1).trim()
+                if (id.isEmpty() || title.isEmpty()) null
+                else com.example.domain.DailySadhanaItem(id = id, title = title)
+            }.ifEmpty { com.example.domain.KrishnaSmaranamCatalog.DEFAULT_SADHANA_ITEMS }
+        }
+        baseItems.map { item -> item.copy(completed = item.id in completedIds) }
+    }
+
+    fun saveDailySadhanaItems(
+        todayKey: String,
+        items: List<com.example.domain.DailySadhanaItem>
+    ) = synchronized(stateLock) {
+        val serialized = items.take(12).joinToString(VERSE_NL) { item ->
+            val safeId = item.id.replace(VERSE_SEP, "_").replace(VERSE_NL, "_")
+            val safeTitle = item.title.replace(VERSE_SEP, " ").replace(VERSE_NL, " ").trim().take(80)
+            "$safeId$VERSE_SEP$safeTitle"
+        }
+        val completedIds = items.filter { it.completed }.map { it.id }.toSet()
+        prefs.edit()
+            .putString(KEY_SADHANA_DAY_KEY, todayKey)
+            .putString(KEY_SADHANA_ITEMS_SERIALIZED, serialized)
+            .putStringSet(KEY_SADHANA_COMPLETED_IDS, completedIds)
+            .apply()
+    }
+
     fun putCachedVedabaseVerse(verse: com.example.domain.DevotionalVerse) = synchronized(stateLock) {
         val encoded = listOf(
             verse.id,
@@ -438,12 +491,16 @@ class FastBlockStateStore(context: Context) {
         private const val KEY_APPROVED_YT_TITLES = "cp_approved_yt_titles"
         private const val KEY_YT_VIDEO_CACHE_PAIRS = "cp_yt_video_cache_pairs"
 
-        // Krishna-Smaranam Daily Offering & Vedabase Cache Keys
+        // Krishna-Smaranam Daily Offering, Sadhana Checklist & Vedabase Cache Keys
         private const val KEY_DAILY_OFFERING_TEXT = "smaranam_daily_offering"
+        private const val KEY_SELECTED_SCRIPTURE_PREFIX = "smaranam_selected_scripture_prefix"
+        private const val KEY_SADHANA_DAY_KEY = "smaranam_sadhana_day_key"
+        private const val KEY_SADHANA_ITEMS_SERIALIZED = "smaranam_sadhana_items_v1"
+        private const val KEY_SADHANA_COMPLETED_IDS = "smaranam_sadhana_completed_ids_v1"
         private const val KEY_VEDABASE_DAILY_DAY_KEY = "smaranam_vedabase_day_key"
         private const val KEY_VEDABASE_DAILY_VERSE_ID = "smaranam_vedabase_day_verse_id"
         private const val KEY_VEDABASE_VERSE_CACHE = "smaranam_vedabase_cache_v1"
-        private const val MAX_CACHED_VEDABASE_VERSES = 24
+        private const val MAX_CACHED_VEDABASE_VERSES = 36
         private const val VERSE_SEP = "\u001F"
         private const val VERSE_NL = "\u001E"
     }

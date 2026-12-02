@@ -492,10 +492,23 @@ class FreedomAccessibilityService : AccessibilityService() {
         // issue one bounded second eviction (never an unbounded retry loop).
         scheduleBackgroundProcessKill(blockedPackage)
         mainHandler.postDelayed({
+            // Re-verify the blocking session is still active before issuing the bounded retry
+            val freshSnapshot = container.fastStore.readSnapshot()
+            if (!freshSnapshot.isActive) return@postDelayed
+            if (freshSnapshot.remainingMillis(System.currentTimeMillis(), SystemClock.elapsedRealtime()) <= 0L) {
+                return@postDelayed
+            }
+            if (blockedPackage in freshSnapshot.allowedPackages) return@postDelayed
+
             val stillVisible = runCatching {
                 windows.any { window ->
-                    window.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
-                        window.root?.packageName?.toString() == blockedPackage
+                    if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) return@any false
+                    val root = window.root ?: return@any false
+                    try {
+                        root.packageName?.toString() == blockedPackage
+                    } finally {
+                        runCatching { root.recycle() }
+                    }
                 }
             }.getOrDefault(false)
             if (stillVisible) {
@@ -2079,7 +2092,9 @@ class FreedomAccessibilityService : AccessibilityService() {
         return dm.widthPixels.coerceAtLeast(1) to dm.heightPixels.coerceAtLeast(1)
     }
 
-    override fun onInterrupt() = Unit
+    override fun onInterrupt() {
+        mainHandler.removeCallbacksAndMessages(null)
+    }
 
     override fun onDestroy() {
         super.onDestroy()

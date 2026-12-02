@@ -54,11 +54,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.blocker.PermissionStatusChecker
 import com.example.domain.DndMode
 import com.example.domain.FilterUpdateFrequency
 import com.example.domain.ThemeMode
 import com.example.ui.FreedomUiState
+import com.example.ui.theme.DevotionalArtworkBanner
+import com.example.ui.theme.DevotionalGoldDark
 import com.example.ui.theme.FreedomGlass
 import com.example.ui.theme.FreedomMotion
 import com.example.ui.theme.FreedomSwitch
@@ -67,6 +70,7 @@ import com.example.ui.theme.GlassDivider
 import com.example.ui.theme.GlassGroupedRow
 import com.example.ui.theme.GlassPillButton
 import com.example.ui.theme.GlassSegmentedControl
+import com.example.ui.theme.ShieldActiveDark
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -197,39 +201,22 @@ private fun SettingsRootView(
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item(key = "settings_title") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp, bottom = 2.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "MAKE SMARANAM YOURS",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.5.sp
-                    ),
-                    color = g.devotionalGold
-                )
-                Text(
-                    text = "Settings",
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    color = g.textPrimary
-                )
-                Text(
-                    text = "Fine-tune your focus environment and experience.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = g.textSecondary
-                )
-            }
+            DevotionalArtworkBanner(
+                drawableResId = R.drawable.img_sessions_temple_twilight,
+                contentDescription = "Vrindavan twilight temple banner for Smaranam Settings",
+                overline = "MAKE SMARANAM YOURS",
+                title = "Settings",
+                subtitle = "Fine-tune your focus environment, permissions, and theme.",
+                minHeight = 132.dp,
+                badgeText = if (readinessText.isNotEmpty()) "$readinessText Ready" else null,
+                badgeColor = if (perms?.isCoreBlockingReady == true) ShieldActiveDark else DevotionalGoldDark
+            )
         }
 
         item(key = "settings_configure") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Configure Freedom",
+                    text = "Configure Smaranam",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = g.textPrimary
                 )
@@ -495,7 +482,7 @@ private fun BlockingSettingsView(
                         GlassDivider()
                         PermissionRowItem(
                             title = "Uninstall Protection (Device Admin)",
-                            subtitle = "Prevents uninstalling Freedom during Locked Mode",
+                            subtitle = "Prevents uninstalling Smaranam during Locked Mode",
                             granted = perms?.deviceAdminEnabled == true,
                             onClick = {
                                 runCatching { context.startActivity(permissionChecker.createDeviceAdminIntent()) }
@@ -513,7 +500,7 @@ private fun BlockingSettingsView(
                         GlassDivider()
                         PermissionRowItem(
                             title = "Do Not Disturb Access",
-                            subtitle = "Allows Freedom to switch DnD on and restore it after sessions",
+                            subtitle = "Allows Smaranam to switch DnD on and restore it after sessions",
                             granted = perms?.dndPolicyAccessGranted == true,
                             onClick = {
                                 runCatching { context.startActivity(permissionChecker.createDndPolicySettingsIntent()) }
@@ -531,7 +518,7 @@ private fun BlockingSettingsView(
                         GlassDivider()
                         PermissionRowItem(
                             title = "Block Alerts & Session Notifications",
-                            subtitle = "Shows the 'Blocked by Freedom' notification banner and live focus timer",
+                            subtitle = "Shows the 'Blocked by Smaranam' notification banner and live focus timer",
                             granted = perms?.notificationsGranted == true,
                             onClick = {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -544,7 +531,7 @@ private fun BlockingSettingsView(
                         GlassDivider()
                         PermissionRowItem(
                             title = "Unrestricted Battery",
-                            subtitle = "Stops Android from killing Freedom in the background",
+                            subtitle = "Stops Android from killing Smaranam in the background",
                             granted = perms?.batteryOptimizationIgnored == true,
                             onClick = {
                                 runCatching { context.startActivity(permissionChecker.createBatteryOptimizationIntent()) }
@@ -762,7 +749,7 @@ private fun AboutAndLimitationsView(
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = g.primaryAccent)
             }
             Text(
-                text = "How Freedom Works",
+                text = "How Smaranam Works",
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 color = g.textPrimary
             )
@@ -782,7 +769,7 @@ private fun AboutAndLimitationsView(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Freedom operates locally on your phone with no account and no VPN. Internet access is used solely to refresh public open-source domain filter feeds into hidden 64-bit hash files.",
+                        text = "Smaranam operates locally on your phone with no account and no VPN. Internet access is used solely to refresh public open-source domain filter feeds and daily Vedabase scripture passages.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = g.textSecondary
                     )

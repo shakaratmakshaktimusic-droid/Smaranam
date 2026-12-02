@@ -22,10 +22,12 @@ import com.example.data.sync.FilterSyncUiState
 import com.example.data.remote.VedabaseVerseService
 import com.example.domain.ChannelLookupState
 import com.example.domain.ContentProtectionConfig
+import com.example.domain.DailySadhanaItem
 import com.example.domain.DevotionalVerse
 import com.example.domain.DndMode
 import com.example.domain.FilterUpdateFrequency
 import com.example.domain.KrishnaSmaranamCatalog
+import com.example.domain.ScriptureFilter
 import com.example.domain.StrictModePolicy
 import com.example.domain.ThemeMode
 import com.example.domain.VerifiedYouTubeChannel
@@ -111,69 +113,128 @@ class FreedomViewModel(application: Application) : AndroidViewModel(application)
     private val _dailyOfferingText = MutableStateFlow(fastStore.getDailyOffering())
     val dailyOfferingText: StateFlow<String> = _dailyOfferingText.asStateFlow()
 
-    private val _currentVerse = MutableStateFlow(resolveInitialDailyVerse())
+    private val _selectedScripture = MutableStateFlow(
+        ScriptureFilter.fromPrefix(fastStore.getSelectedScripturePrefix())
+    )
+    val selectedScripture: StateFlow<ScriptureFilter> = _selectedScripture.asStateFlow()
+
+    private val _currentVerse = MutableStateFlow(resolveInitialDailyVerse(_selectedScripture.value))
     val currentVerse: StateFlow<DevotionalVerse> = _currentVerse.asStateFlow()
 
     private val _isFetchingVerse = MutableStateFlow(false)
     val isFetchingVerse: StateFlow<Boolean> = _isFetchingVerse.asStateFlow()
 
-    // Start with the complete library, regardless of which book supplied today's verse.
-    private var selectedScripturePrefix: String = "all"
-    private var verseOffset: Int = KrishnaSmaranamCatalog.VEDABASE_108_REFS
-        .indexOfFirst { it.id == _currentVerse.value.id }.coerceAtLeast(0)
-    private fun selectedScriptureRefs() =
-        KrishnaSmaranamCatalog.VEDABASE_108_REFS.filter {
-            selectedScripturePrefix == "all" || it.id.startsWith(selectedScripturePrefix)
-        }
+    private val _dailySadhanaItems = MutableStateFlow(
+        fastStore.getDailySadhanaItems(todayDateKeyAndDayOfYear().first)
+    )
+    val dailySadhanaItems: StateFlow<List<DailySadhanaItem>> = _dailySadhanaItems.asStateFlow()
+
+    private var verseOffset: Int = 0
+    private var verseRequestSeq: Long = 0L
     private var verseFetchJob: Job? = null
 
     /**
-     * Selects a scripture family explicitly. The selected family is kept for refresh
-     * and next-verse actions; a missing offline translation is never replaced with
-     * a verse from a different book.
+     * Selects a scripture family explicitly and persists it across tabs and restarts.
+     * Immediately renders a verified or cached passage from that exact book (never
+     * falling back to Bhagavad Gita when another book is selected) and guards any
+     * async Vedabase fetch with a monotonic request ID to eliminate cross-book overwrites.
      */
     fun selectScripture(prefix: String) {
-        val normalized = when (prefix) {
-            "all", "bg_", "sb_", "cc_", "noi_" -> prefix
-            else -> return
-        }
-        val refs = KrishnaSmaranamCatalog.VEDABASE_108_REFS.filter {
-            normalized == "all" || it.id.startsWith(normalized)
-        }
-        val target = refs.firstOrNull() ?: return
-        selectedScripturePrefix = normalized
+        selectScripture(ScriptureFilter.fromPrefix(prefix))
+    }
+
+    fun selectScripture(filter: ScriptureFilter) {
+        fastStore.setSelectedScripturePrefix(filter.prefix)
+        _selectedScripture.value = filter
         verseOffset = 0
         verseFetchJob?.cancel()
+        val requestId = ++verseRequestSeq
 
-        val saved = fastStore.getCachedVedabaseVerse(target.id)
-            ?: KrishnaSmaranamCatalog.VERIFIED_OFFLINE_VERSES.firstOrNull { it.id == target.id }
-        _currentVerse.value = saved ?: DevotionalVerse(
-            id = target.id,
-            citation = target.citation,
-            vedabaseUrl = target.vedabaseUrl,
-            pillar = target.pillar,
-            sanskritIast = "",
-            englishTranslation = "Loading this scripture from Vedabase…",
-            fromLiveVedabase = false
-        )
+        val (todayKey, dayOfYear) = todayDateKeyAndDayOfYear()
+        val target = KrishnaSmaranamCatalog.refForDay(dayOfYear, offset = 0, filter = filter)
+        val exactCached = fastStore.getCachedVedabaseVerse(target.id)
+        val exactOffline = KrishnaSmaranamCatalog.VERIFIED_OFFLINE_VERSES
+            .firstOrNull { it.id == target.id && filter.matches(it.id) }
 
-        if (saved != null) return
+        val instantVerse = exactCached
+            ?: exactOffline
+            ?: KrishnaSmaranamCatalog.offlineFallbackFor(
+                refId = target.id,
+                dayOfYear = dayOfYear,
+                offset = 0,
+                filter = filter
+            )
+        _currentVerse.value = instantVerse
+
+        if (exactCached != null) {
+            _isFetchingVerse.value = false
+            return
+        }
+
         verseFetchJob = viewModelScope.launch {
             _isFetchingVerse.value = true
             try {
                 val live = vedabaseService.fetchLiveVerse(target)
-                if (live != null) {
+                if (live != null &&
+                    requestId == verseRequestSeq &&
+                    _selectedScripture.value == filter &&
+                    filter.matches(live.id)
+                ) {
                     fastStore.putCachedVedabaseVerse(live)
+                    fastStore.saveDailyVerseSelection(todayKey, live.id)
                     _currentVerse.value = live
-                } else if (_currentVerse.value.id == target.id) {
-                    _currentVerse.value = _currentVerse.value.copy(
-                        englishTranslation = "This passage could not load. Check the internet connection and try again."
-                    )
                 }
             } finally {
-                _isFetchingVerse.value = false
+                if (requestId == verseRequestSeq) {
+                    _isFetchingVerse.value = false
+                }
             }
         }
+    }
+
+    fun refreshDailySadhanaIfNewDay() {
+        val (todayKey, _) = todayDateKeyAndDayOfYear()
+        _dailySadhanaItems.value = fastStore.getDailySadhanaItems(todayKey)
+    }
+
+    fun toggleSadhanaItem(id: String) {
+        val (todayKey, _) = todayDateKeyAndDayOfYear()
+        val updated = _dailySadhanaItems.value.map { item ->
+            if (item.id == id) item.copy(completed = !item.completed) else item
+        }
+        _dailySadhanaItems.value = updated
+        fastStore.saveDailySadhanaItems(todayKey, updated)
+    }
+
+    fun addSadhanaItem(rawTitle: String) {
+        val cleaned = rawTitle.replace('\n', ' ').trim().take(48)
+        if (cleaned.isBlank()) return
+        val (todayKey, _) = todayDateKeyAndDayOfYear()
+        val current = _dailySadhanaItems.value
+        if (current.size >= 8) {
+            _messages.tryEmit("Keep your Daily Sadhana calm and focused (up to 8 items).")
+            return
+        }
+        val newItem = DailySadhanaItem(
+            id = "sadhana_${System.currentTimeMillis()}",
+            title = cleaned,
+            completed = false
+        )
+        val updated = current + newItem
+        _dailySadhanaItems.value = updated
+        fastStore.saveDailySadhanaItems(todayKey, updated)
+    }
+
+    fun removeSadhanaItem(id: String) {
+        val (todayKey, _) = todayDateKeyAndDayOfYear()
+        val current = _dailySadhanaItems.value
+        if (current.size <= 1) {
+            _messages.tryEmit("Keep at least one Daily Sadhana item.")
+            return
+        }
+        val updated = current.filterNot { it.id == id }
+        _dailySadhanaItems.value = updated
+        fastStore.saveDailySadhanaItems(todayKey, updated)
     }
 
     private val _themeMode = MutableStateFlow(repository.getThemeMode())
@@ -290,8 +351,12 @@ class FreedomViewModel(application: Application) : AndroidViewModel(application)
         _isLoadingApps,
         _permissions,
         FreedomAccessibilityService.isRunning
-    ) { apps, loading, perms, _ ->
-        Triple(apps, loading, perms)
+    ) { apps, loading, perms, isServiceRunning ->
+        Triple(
+            apps,
+            loading,
+            perms.copy(accessibilityServiceConnected = isServiceRunning)
+        )
     }
 
     val uiState: StateFlow<FreedomUiState> = combine(
@@ -378,15 +443,22 @@ class FreedomViewModel(application: Application) : AndroidViewModel(application)
         return "$year-$dayOfYear" to dayOfYear
     }
 
-    private fun resolveInitialDailyVerse(): DevotionalVerse {
+    private fun resolveInitialDailyVerse(filter: ScriptureFilter): DevotionalVerse {
         val (todayKey, dayOfYear) = todayDateKeyAndDayOfYear()
         if (fastStore.getLastDailyVerseDayKey() == todayKey) {
             val cachedId = fastStore.getCachedDailyVerseId()
-            fastStore.getCachedVedabaseVerse(cachedId)?.let { return it }
+            if (filter.matches(cachedId)) {
+                fastStore.getCachedVedabaseVerse(cachedId)?.let { return it }
+            }
         }
-        val ref = KrishnaSmaranamCatalog.refForDay(dayOfYear)
+        val ref = KrishnaSmaranamCatalog.refForDay(dayOfYear, offset = 0, filter = filter)
         fastStore.getCachedVedabaseVerse(ref.id)?.let { return it }
-        return KrishnaSmaranamCatalog.offlineFallbackFor(ref.id, dayOfYear)
+        return KrishnaSmaranamCatalog.offlineFallbackFor(
+            refId = ref.id,
+            dayOfYear = dayOfYear,
+            offset = 0,
+            filter = filter
+        )
     }
 
     fun updateDailyOffering(text: String) {
@@ -396,94 +468,128 @@ class FreedomViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /**
-     * Fetches today's canonical verse from vedabase.io once per day when online.
-     * Silently keeps the cached or pre-verified offline verse if offline or timed out.
+     * Fetches today's canonical verse from vedabase.io once per day when online,
+     * strictly honoring the currently selected scripture family and preventing
+     * stale async responses from overwriting a newer scripture selection.
      */
     fun refreshDailyVerseIfNeeded() {
+        val filter = _selectedScripture.value
         val (todayKey, dayOfYear) = todayDateKeyAndDayOfYear()
-        val scriptureRefs = selectedScriptureRefs()
-        val targetRef = scriptureRefs.getOrNull(Math.floorMod(verseOffset, scriptureRefs.size))
-            ?: KrishnaSmaranamCatalog.refForDay(dayOfYear, verseOffset)
+        if (!filter.matches(_currentVerse.value.id)) {
+            _currentVerse.value = resolveInitialDailyVerse(filter)
+        }
+        val targetRef = KrishnaSmaranamCatalog.refForDay(dayOfYear, offset = verseOffset, filter = filter)
         val alreadyFetchedToday = fastStore.getLastDailyVerseDayKey() == todayKey &&
             fastStore.getCachedDailyVerseId() == targetRef.id &&
+            filter.matches(targetRef.id) &&
             fastStore.getCachedVedabaseVerse(targetRef.id) != null
         if (alreadyFetchedToday) {
             fastStore.getCachedVedabaseVerse(targetRef.id)?.let { _currentVerse.value = it }
             return
         }
         if (verseFetchJob?.isActive == true) return
+        val requestId = ++verseRequestSeq
 
         verseFetchJob = viewModelScope.launch {
             _isFetchingVerse.value = true
             try {
                 val live = vedabaseService.fetchLiveVerse(targetRef)
-                if (live != null) {
+                if (live != null &&
+                    requestId == verseRequestSeq &&
+                    _selectedScripture.value == filter &&
+                    filter.matches(live.id)
+                ) {
                     fastStore.putCachedVedabaseVerse(live)
                     fastStore.saveDailyVerseSelection(todayKey, live.id)
                     _currentVerse.value = live
                 }
             } finally {
-                _isFetchingVerse.value = false
+                if (requestId == verseRequestSeq) {
+                    _isFetchingVerse.value = false
+                }
             }
         }
     }
 
     /**
-     * Advances to the next verse in the 108-verse Vedabase catalog.
-     * Uses cached/live Vedabase when online and rotates cleanly through saved +
-     * verified offline verses when offline so every tap gives an authentic shloka.
+     * Advances to the next verse strictly inside the selected scripture family.
+     * Guarantees every tap shows a visibly new passage even offline, never leaks
+     * Bhagavad Gita into other books, and upgrades via live Vedabase when online.
      */
     fun nextDevotionalVerse() {
-        verseOffset += 1
+        val filter = _selectedScripture.value
+        val previousId = _currentVerse.value.id
         val (todayKey, dayOfYear) = todayDateKeyAndDayOfYear()
-        val scriptureRefs = selectedScriptureRefs()
-        val nextRef = scriptureRefs.getOrNull(Math.floorMod(verseOffset, scriptureRefs.size))
-            ?: KrishnaSmaranamCatalog.refForDay(dayOfYear, verseOffset)
+        val refs = KrishnaSmaranamCatalog.refsFor(filter)
 
-        // Instant hit from local Vedabase cache
-        fastStore.getCachedVedabaseVerse(nextRef.id)?.let { cached ->
-            _currentVerse.value = cached
-            return
+        verseOffset += 1
+        var nextRef = KrishnaSmaranamCatalog.refForDay(dayOfYear, offset = verseOffset, filter = filter)
+        if (nextRef.id == previousId && refs.size > 1) {
+            verseOffset += 1
+            nextRef = KrishnaSmaranamCatalog.refForDay(dayOfYear, offset = verseOffset, filter = filter)
         }
 
-        // Immediate offline fallback pool (cached Vedabase verses + 14 verified offline verses)
-        val offlinePool = buildList {
-            addAll(fastStore.getAllCachedVedabaseVerses())
-            val seen = map { it.id }.toMutableSet()
-            for (v in KrishnaSmaranamCatalog.VERIFIED_OFFLINE_VERSES) {
+        verseFetchJob?.cancel()
+        val requestId = ++verseRequestSeq
+
+        // 1. Instant hit from local Vedabase cache for this exact reference
+        fastStore.getCachedVedabaseVerse(nextRef.id)?.let { cached ->
+            if (filter.matches(cached.id)) {
+                _currentVerse.value = cached
+                _isFetchingVerse.value = false
+                return
+            }
+        }
+
+        // 2. Build scripture-scoped offline pool (cached + verified offline verses for THIS book)
+        val selectedOfflinePool = buildList {
+            val seen = HashSet<String>()
+            for (v in fastStore.getAllCachedVedabaseVerses()) {
+                if (filter.matches(v.id) && seen.add(v.id)) add(v)
+            }
+            for (v in KrishnaSmaranamCatalog.offlineVersesFor(filter)) {
                 if (seen.add(v.id)) add(v)
             }
         }
-        // Never leak a verse from another scripture into the selected collection.
-        val selectedOfflinePool = if (selectedScripturePrefix == "all") offlinePool
-            else offlinePool.filter { it.id.startsWith(selectedScripturePrefix) }
-        val instantFallback = offlinePool.firstOrNull { it.id == nextRef.id }
-            ?: selectedOfflinePool.getOrNull(
-                Math.floorMod(dayOfYear + verseOffset, selectedOfflinePool.size.coerceAtLeast(1))
-            )
-            ?: DevotionalVerse(
-                id = nextRef.id,
-                citation = nextRef.citation,
-                vedabaseUrl = nextRef.vedabaseUrl,
-                pillar = nextRef.pillar,
-                sanskritIast = "",
-                englishTranslation = "Loading this verse from Vedabase…"
-            )
-        _currentVerse.value = instantFallback
 
-        // Best-effort online upgrade from vedabase.io (non-blocking, silent fallback)
-        verseFetchJob?.cancel()
+        val exactOffline = selectedOfflinePool.firstOrNull { it.id == nextRef.id }
+        val nonRepeatingFallback = if (exactOffline != null) {
+            exactOffline
+        } else {
+            val candidates = if (selectedOfflinePool.size > 1) {
+                selectedOfflinePool.filterNot { it.id == previousId }
+            } else {
+                selectedOfflinePool
+            }
+            candidates.getOrNull(
+                Math.floorMod(dayOfYear + verseOffset, candidates.size.coerceAtLeast(1))
+            ) ?: KrishnaSmaranamCatalog.offlineFallbackFor(
+                refId = nextRef.id,
+                dayOfYear = dayOfYear,
+                offset = verseOffset,
+                filter = filter
+            )
+        }
+        _currentVerse.value = nonRepeatingFallback
+
+        // 3. Best-effort guarded live upgrade from vedabase.io (non-blocking, silent fallback)
         verseFetchJob = viewModelScope.launch {
             _isFetchingVerse.value = true
             try {
                 val live = vedabaseService.fetchLiveVerse(nextRef)
-                if (live != null) {
+                if (live != null &&
+                    requestId == verseRequestSeq &&
+                    _selectedScripture.value == filter &&
+                    filter.matches(live.id)
+                ) {
                     fastStore.putCachedVedabaseVerse(live)
                     fastStore.saveDailyVerseSelection(todayKey, live.id)
                     _currentVerse.value = live
                 }
             } finally {
-                _isFetchingVerse.value = false
+                if (requestId == verseRequestSeq) {
+                    _isFetchingVerse.value = false
+                }
             }
         }
     }

@@ -125,7 +125,7 @@ class PermissionStatusChecker(private val context: Context) {
             putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
             putExtra(
                 DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                "Prevents uninstalling Freedom while Locked Mode is active. Freedom requests zero wipe or lock policies."
+                "Prevents uninstalling Smaranam while Locked Mode is active. Smaranam requests zero wipe or lock policies."
             )
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }

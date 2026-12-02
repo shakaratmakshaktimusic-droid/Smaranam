@@ -118,6 +118,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         viewModel.refreshPermissions()
         viewModel.refreshDailyVerseIfNeeded()
+        viewModel.refreshDailySadhanaIfNewDay()
     }
 }
 
@@ -208,11 +209,17 @@ private fun FreedomAppRoot(viewModel: FreedomViewModel) {
                             remainingMillisFlow = viewModel.remainingMillis,
                             dailyOfferingFlow = viewModel.dailyOfferingText,
                             currentVerseFlow = viewModel.currentVerse,
+                            selectedScriptureFlow = viewModel.selectedScripture,
                             isFetchingVerseFlow = viewModel.isFetchingVerse,
+                            dailySadhanaFlow = viewModel.dailySadhanaItems,
                             onUpdateDailyOffering = { viewModel.updateDailyOffering(it) },
                             onNextVerse = { viewModel.nextDevotionalVerse() },
                             onSelectScripture = { viewModel.selectScripture(it) },
+                            onToggleSadhana = { viewModel.toggleSadhanaItem(it) },
+                            onAddSadhana = { viewModel.addSadhanaItem(it) },
+                            onRemoveSadhana = { viewModel.removeSadhanaItem(it) },
                             onStartSessionClick = { currentTab = FreedomTab.SESSIONS },
+                            onOpenBlocklists = { currentTab = FreedomTab.BLOCKLISTS },
                             onStopSession = { viewModel.stopActiveSession() },
                             onExtendSession = { viewModel.extendActiveSession(it) },
                             onToggleSchedule = { sched, enabled -> viewModel.toggleSchedule(sched, enabled) },
@@ -330,7 +337,7 @@ private fun FreedomBottomNavBar(
                     label = "dock_active_capsule"
                 )
 
-                // GPU-only sliding capsule under the active tab
+                // GPU-only sliding Vrindavan golden-twilight capsule under the active tab
                 Box(
                     modifier = Modifier
                         .width(tabWidth)
@@ -342,12 +349,16 @@ private fun FreedomBottomNavBar(
                         .background(
                             Brush.linearGradient(
                                 colors = listOf(
-                                    g.primaryAccent.copy(alpha = if (g.isDark) 0.20f else 0.12f),
-                                    g.shieldActive.copy(alpha = if (g.isDark) 0.14f else 0.10f)
+                                    g.devotionalGold.copy(alpha = if (g.isDark) 0.28f else 0.16f),
+                                    g.lotusRose.copy(alpha = if (g.isDark) 0.16f else 0.10f)
                                 )
                             )
                         )
-                        .border(1.dp, g.primaryAccent.copy(alpha = 0.16f), DockCapsuleShape)
+                        .border(
+                            1.dp,
+                            g.devotionalGold.copy(alpha = if (g.isDark) 0.36f else 0.26f),
+                            DockCapsuleShape
+                        )
                 )
 
                 Row(

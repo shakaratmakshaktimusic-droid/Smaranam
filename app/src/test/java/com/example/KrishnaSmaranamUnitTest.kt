@@ -127,4 +127,82 @@ class KrishnaSmaranamUnitTest {
         val result = offlineService.fetchLiveVerse(ref)
         assertNull(result)
     }
+
+    @Test
+    fun scriptureFilter_strictlyIsolatesEachBookAndNeverFallsBackToBhagavadGita() {
+        val nonAllFilters = listOf(
+            com.example.domain.ScriptureFilter.GITA,
+            com.example.domain.ScriptureFilter.BHAGAVATAM,
+            com.example.domain.ScriptureFilter.CHAITANYA,
+            com.example.domain.ScriptureFilter.UPADESAMRITA
+        )
+
+        for (filter in nonAllFilters) {
+            val refs = KrishnaSmaranamCatalog.refsFor(filter)
+            assertTrue("Expected refs for $filter", refs.isNotEmpty())
+            assertTrue("Cross-book leak in refsFor($filter)", refs.all { filter.matches(it.id) })
+
+            val offline = KrishnaSmaranamCatalog.offlineVersesFor(filter)
+            assertTrue("Expected >= 4 offline verses for $filter, got ${offline.size}", offline.size >= 4)
+            assertTrue("Cross-book leak in offlineVersesFor($filter)", offline.all { filter.matches(it.id) })
+
+            // Verify across 30 days & 10 offsets that refForDay and offlineFallbackFor NEVER leak another book
+            for (day in 1..30) {
+                for (offset in 0..9) {
+                    val dailyRef = KrishnaSmaranamCatalog.refForDay(dayOfYear = day, offset = offset, filter = filter)
+                    assertTrue(
+                        "refForDay leaked ${dailyRef.id} for $filter",
+                        filter.matches(dailyRef.id)
+                    )
+                    val fallback = KrishnaSmaranamCatalog.offlineFallbackFor(
+                        refId = "nonexistent_uncached_id",
+                        dayOfYear = day,
+                        offset = offset,
+                        filter = filter
+                    )
+                    assertTrue(
+                        "offlineFallbackFor leaked ${fallback.id} for $filter",
+                        filter.matches(fallback.id)
+                    )
+                    if (filter != com.example.domain.ScriptureFilter.GITA) {
+                        assertTrue(
+                            "Non-Gita filter $filter must NEVER fall back to Bhagavad Gita",
+                            !fallback.id.startsWith("bg_")
+                        )
+                    }
+                }
+            }
+        }
+
+        // Prefix parsing defaults unknown/blank safely to ALL
+        assertEquals(com.example.domain.ScriptureFilter.ALL, com.example.domain.ScriptureFilter.fromPrefix("unknown"))
+        assertEquals(com.example.domain.ScriptureFilter.BHAGAVATAM, com.example.domain.ScriptureFilter.fromPrefix("sb_"))
+        assertEquals(com.example.domain.ScriptureFilter.CHAITANYA, com.example.domain.ScriptureFilter.fromPrefix("cc_"))
+        assertEquals(com.example.domain.ScriptureFilter.UPADESAMRITA, com.example.domain.ScriptureFilter.fromPrefix("noi_"))
+        assertEquals(com.example.domain.ScriptureFilter.GITA, com.example.domain.ScriptureFilter.fromPrefix("bg_"))
+    }
+
+    @Test
+    fun dailySadhanaDefaults_andGuardPermissionStatusReadiness_areValid() {
+        val defaults = KrishnaSmaranamCatalog.DEFAULT_SADHANA_ITEMS
+        assertTrue(defaults.size >= 3)
+        assertEquals(defaults.size, defaults.map { it.id }.toSet().size)
+        assertTrue(defaults.all { it.title.isNotBlank() && !it.completed })
+
+        val enabledButDisconnected = com.example.blocker.GuardPermissionStatus(
+            accessibilityEnabled = true,
+            accessibilityServiceConnected = false,
+            deviceAdminEnabled = false,
+            overlayGranted = true,
+            notificationListenerEnabled = false,
+            dndPolicyAccessGranted = false,
+            exactAlarmGranted = true,
+            notificationsGranted = true,
+            batteryOptimizationIgnored = true
+        )
+        assertEquals(false, enabledButDisconnected.isCoreBlockingReady)
+        assertEquals(true, enabledButDisconnected.copy(accessibilityServiceConnected = true).isCoreBlockingReady)
+    }
 }
+
+

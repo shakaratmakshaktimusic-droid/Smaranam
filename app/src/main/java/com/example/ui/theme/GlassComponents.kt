@@ -1,13 +1,16 @@
 package com.example.ui.theme
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -48,8 +51,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -66,9 +71,9 @@ enum class BackdropMood {
 private val PillShape = RoundedCornerShape(50)
 
 /**
- * High-performance Forest Dark / Botanical Light glassmorphism backdrop.
+ * High-performance Vrindavan Twilight / Golden Morning backdrop.
  * Uses a single drawBehind radial-gradient pass instead of expensive RenderEffect
- * Modifier.blur(96.dp) layers, keeping 60 FPS locked during scrolling & tab switches.
+ * blur layers, keeping 60 FPS locked during scrolling and tab transitions.
  */
 @Composable
 fun ForestGlassBackdrop(
@@ -98,35 +103,35 @@ fun ForestGlassBackdrop(
             .fillMaxSize()
             .background(bgBrush)
             .drawBehind {
-                val topOrbRadius = size.minDimension * 0.85f
-                val topAlpha = if (g.isDark) 0.24f else 0.30f
+                val topOrbRadius = size.minDimension * 0.90f
+                val topAlpha = if (g.isDark) 0.22f else 0.34f
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
                             glowColor.copy(alpha = topAlpha),
-                            glowColor.copy(alpha = topAlpha * 0.35f),
+                            glowColor.copy(alpha = topAlpha * 0.32f),
                             Color.Transparent
                         ),
-                        center = Offset(size.width * 0.92f, size.height * 0.06f),
+                        center = Offset(size.width * 0.88f, size.height * 0.05f),
                         radius = topOrbRadius
                     ),
                     radius = topOrbRadius,
-                    center = Offset(size.width * 0.92f, size.height * 0.06f)
+                    center = Offset(size.width * 0.88f, size.height * 0.05f)
                 )
 
-                val bottomOrbRadius = size.minDimension * 0.72f
-                val bottomAlpha = if (g.isDark) 0.12f else 0.16f
+                val bottomOrbRadius = size.minDimension * 0.78f
+                val bottomAlpha = if (g.isDark) 0.14f else 0.16f
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            g.primaryAccent.copy(alpha = bottomAlpha),
+                            g.lotusRose.copy(alpha = bottomAlpha),
                             Color.Transparent
                         ),
-                        center = Offset(size.width * 0.08f, size.height * 0.92f),
+                        center = Offset(size.width * 0.10f, size.height * 0.90f),
                         radius = bottomOrbRadius
                     ),
                     radius = bottomOrbRadius,
-                    center = Offset(size.width * 0.08f, size.height * 0.92f)
+                    center = Offset(size.width * 0.10f, size.height * 0.90f)
                 )
             }
     ) {
@@ -135,8 +140,9 @@ fun ForestGlassBackdrop(
 }
 
 /**
- * Refined glass card with consistent 22.dp corners, cached specular border stroke,
- * crisp light/dark contrast, and lightweight GPU press feedback when clickable.
+ * Refined OriginOS / ColorOS restrained glass card with 22.dp corners,
+ * golden specular rim in dark mode, clean ivory surface in light mode,
+ * and GPU-only press feedback when clickable.
  */
 @Composable
 fun GlassCard(
@@ -157,8 +163,8 @@ fun GlassCard(
             width = 1.dp,
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    accentBorderColor?.copy(alpha = 0.62f)
-                        ?: if (g.isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.96f),
+                    accentBorderColor?.copy(alpha = 0.65f)
+                        ?: if (g.isDark) g.devotionalGold.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.96f),
                     accentBorderColor?.copy(alpha = 0.24f) ?: g.glassBorder
                 )
             )
@@ -196,6 +202,147 @@ fun GlassCard(
         shadowElevation = if (g.isDark) 0.dp else 3.dp
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
+    }
+}
+
+/**
+ * Full-bleed pre-bundled devotional artwork banner card used to give every major screen
+ * (Sessions, Blocklists, Study Mode) the same Vrindavan twilight depth and crisp typography.
+ */
+@Composable
+fun DevotionalArtworkBanner(
+    @DrawableRes drawableResId: Int,
+    contentDescription: String,
+    overline: String,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    minHeight: Dp = 148.dp,
+    badgeText: String? = null,
+    badgeColor: Color? = null,
+    footerContent: (@Composable ColumnScope.() -> Unit)? = null
+) {
+    val g = FreedomGlass.colors
+    val shape = remember { RoundedCornerShape(26.dp) }
+    val borderStroke = remember(g.isDark, g.devotionalGold) {
+        BorderStroke(
+            width = 1.dp,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    g.devotionalGold.copy(alpha = if (g.isDark) 0.50f else 0.40f),
+                    g.lotusRose.copy(alpha = 0.26f),
+                    g.devotionalGold.copy(alpha = 0.16f)
+                )
+            )
+        )
+    }
+    val scrimBrush = remember(g.heroScrimStart, g.heroScrimMid, g.heroScrimEnd) {
+        Brush.horizontalGradient(
+            colorStops = arrayOf(
+                0.0f to g.heroScrimStart,
+                0.56f to g.heroScrimMid,
+                1.0f to g.heroScrimEnd
+            )
+        )
+    }
+    val verticalVignette = remember(g.heroScrimStart) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.Transparent,
+                g.heroScrimStart.copy(alpha = 0.62f)
+            )
+        )
+    }
+    val ivoryText = ForestDarkTextPrimary
+    val warmSubText = ForestDarkTextSecondary
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = minHeight)
+            .clip(shape)
+            .border(borderStroke, shape)
+    ) {
+        Image(
+            painter = painterResource(id = drawableResId),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.CenterEnd,
+            modifier = Modifier.matchParentSize()
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(scrimBrush)
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(verticalVignette)
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = overline.uppercase(),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.1.sp
+                    ),
+                    color = DevotionalGoldDark,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (!badgeText.isNullOrBlank()) {
+                    val accent = badgeColor ?: DevotionalGoldDark
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(PillShape)
+                            .background(accent.copy(alpha = 0.22f))
+                            .border(1.dp, accent.copy(alpha = 0.50f), PillShape)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = badgeText,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = ivoryText,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = ivoryText,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = warmSubText,
+                modifier = Modifier.fillMaxWidth(0.76f)
+            )
+
+            if (footerContent != null) {
+                Spacer(Modifier.height(6.dp))
+                footerContent()
+            }
+        }
     }
 }
 
@@ -285,7 +432,6 @@ fun GlassSegmentedControl(
             label = "segment_thumb_index"
         )
 
-        // GPU-only sliding active capsule (zero relayout passes during glide)
         Box(
             modifier = Modifier
                 .width(segmentWidth)
@@ -387,7 +533,7 @@ fun GlassGroupedRow(
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = null,
-                tint = g.textPrimary.copy(alpha = 0.9f),
+                tint = g.devotionalGold.copy(alpha = 0.92f),
                 modifier = Modifier.size(21.dp)
             )
             Spacer(Modifier.width(14.dp))

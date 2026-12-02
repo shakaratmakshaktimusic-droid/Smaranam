@@ -193,6 +193,17 @@ class FreedomEngineUnitTest {
                 allowedPatterns = allowPatterns
             )
         )
+
+        // IDN / Punycode allowlist rule & trailing-dot host normalization
+        val idnRule = DomainBlockMatcher.normalizeAllowRule("https://BÜCHER.DE./shop/")
+        assertEquals("xn--bcher-kva.de/shop" to true, idnRule)
+        assertTrue(
+            DomainBlockMatcher.isAllowedByWebsiteAllowlist(
+                candidateHost = "xn--bcher-kva.de",
+                candidateFullUrl = "xn--bcher-kva.de/shop/books",
+                allowedPatterns = setOf(idnRule!!.first)
+            )
+        )
     }
 
     // ---------------------------------------------------------

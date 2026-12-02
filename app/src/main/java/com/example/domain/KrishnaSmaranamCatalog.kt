@@ -10,6 +10,32 @@ enum class DevotionalPillar(val label: String) {
     SADHU_SANGA("Sadhu-Sanga")
 }
 
+enum class ScriptureFilter(
+    val prefix: String,
+    val shortLabel: String,
+    val fullLabel: String
+) {
+    ALL("all", "All", "All Scriptures"),
+    GITA("bg_", "Gita", "Bhagavad Gita"),
+    BHAGAVATAM("sb_", "Bhagavatam", "Srimad Bhagavatam"),
+    CHAITANYA("cc_", "Chaitanya C.", "Chaitanya Charitamrita"),
+    UPADESAMRITA("noi_", "Upadesamrita", "Sri Upadesamrita");
+
+    fun matches(verseId: String): Boolean = this == ALL || verseId.startsWith(prefix)
+
+    companion object {
+        fun fromPrefix(raw: String?): ScriptureFilter =
+            entries.firstOrNull { it.prefix == raw } ?: ALL
+    }
+}
+
+@Immutable
+data class DailySadhanaItem(
+    val id: String,
+    val title: String,
+    val completed: Boolean = false
+)
+
 @Immutable
 data class VedabaseVerseRef(
     val id: String,
@@ -50,6 +76,12 @@ object KrishnaSmaranamCatalog {
     )
 
     val MAHAMANTRA_TEXT: String = MAHAMANTRA_LINES.joinToString("\n")
+
+    val DEFAULT_SADHANA_ITEMS: List<DailySadhanaItem> = listOf(
+        DailySadhanaItem(id = "japa_beads", title = "Chanting on physical japa beads"),
+        DailySadhanaItem(id = "shastra_reading", title = "Daily scripture reading"),
+        DailySadhanaItem(id = "sadhu_sanga", title = "Devotee association / Kirtan")
+    )
 
     /**
      * Rotating, guilt-free active-service & sadhu-sanga reminders shown when a
@@ -193,6 +225,54 @@ object KrishnaSmaranamCatalog {
             pillar = DevotionalPillar.ACTIVE_SERVICE,
             sanskritIast = "anāsaktasya viṣayān yathārham upayuñjataḥ\nnirbandhaḥ kṛṣṇa-sambandhe yuktaṁ vairāgyam ucyate",
             englishTranslation = "When one is not attached to anything, but at the same time accepts everything in relation to Krsna, one is rightly situated above possessiveness. This is known as advanced or practical renunciation (yukta-vairagya)."
+        ),
+        DevotionalVerse(
+            id = "bg_9_22",
+            citation = "Bhagavad-gita 9.22",
+            vedabaseUrl = "https://vedabase.io/en/library/bg/9/22/",
+            pillar = DevotionalPillar.KRISHNA_SMARANAM,
+            sanskritIast = "ananyāś cintayanto māṁ ye janāḥ paryupāsate\nteṣāṁ nityābhiyuktānāṁ yoga-kṣemaṁ vahāmy aham",
+            englishTranslation = "But those who always worship Me with exclusive devotion, meditating on My transcendental form — to them I carry what they lack, and I preserve what they have."
+        ),
+        DevotionalVerse(
+            id = "sb_1_2_6",
+            citation = "Srimad-Bhagavatam 1.2.6",
+            vedabaseUrl = "https://vedabase.io/en/library/sb/1/2/6/",
+            pillar = DevotionalPillar.ACTIVE_SERVICE,
+            sanskritIast = "sa vai puṁsāṁ paro dharmo yato bhaktir adhokṣaje\nahaituky apratihatā yayātmā suprasīdati",
+            englishTranslation = "The supreme occupation [dharma] for all humanity is that by which men can attain to loving devotional service unto the transcendent Lord. Such devotional service must be unmotivated and uninterrupted to completely satisfy the self."
+        ),
+        DevotionalVerse(
+            id = "sb_1_2_18",
+            citation = "Srimad-Bhagavatam 1.2.18",
+            vedabaseUrl = "https://vedabase.io/en/library/sb/1/2/18/",
+            pillar = DevotionalPillar.SADHU_SANGA,
+            sanskritIast = "naṣṭa-prāyeṣv abhadreṣu nityaṁ bhāgavata-sevayā\nbhagavaty uttama-śloke bhaktir bhavati naiṣṭhikī",
+            englishTranslation = "By regular attendance in classes on the Bhagavatam and by rendering of service to the pure devotee, all that is troublesome to the heart is almost completely destroyed, and loving service unto the Personality of Godhead, who is praised with transcendental songs, is established as an irrevocable fact."
+        ),
+        DevotionalVerse(
+            id = "cc_adi_7_73",
+            citation = "Sri Caitanya-caritamrta, Adi 7.73",
+            vedabaseUrl = "https://vedabase.io/en/library/cc/adi/7/73/",
+            pillar = DevotionalPillar.KRISHNA_SMARANAM,
+            sanskritIast = "kṛṣṇa-mantra haite habe saṁsāra-mocana\nkṛṣṇa-nāma haite pābe kṛṣṇera caraṇa",
+            englishTranslation = "Simply by chanting the holy name of Krsna one can obtain freedom from material existence. Indeed, simply by chanting the Hare Krsna mantra one will be able to see the lotus feet of the Lord."
+        ),
+        DevotionalVerse(
+            id = "noi_2",
+            citation = "Sri Upadesamrta, Text 2",
+            vedabaseUrl = "https://vedabase.io/en/library/noi/2/",
+            pillar = DevotionalPillar.STEADY_MIND,
+            sanskritIast = "atyāhāraḥ prayāsaś ca prajalpo niyamāgrahaḥ\njana-saṅgaś ca laulyaṁ ca ṣaḍbhir bhaktir vinaśyati",
+            englishTranslation = "One’s devotional service is spoiled when he becomes too entangled in the following six activities: eating more than necessary or collecting more funds than required; overendeavoring for mundane things that are very difficult to obtain; talking unnecessarily about mundane subject matters; practicing the scriptural rules and regulations only for the sake of following them and not for the sake of spiritual advancement, or rejecting the rules and regulations of the scriptures and working independently or whimsically; associating with worldly-minded persons who are not interested in Krsna consciousness; and being greedy for mundane achievements."
+        ),
+        DevotionalVerse(
+            id = "noi_3",
+            citation = "Sri Upadesamrta, Text 3",
+            vedabaseUrl = "https://vedabase.io/en/library/noi/3/",
+            pillar = DevotionalPillar.ACTIVE_SERVICE,
+            sanskritIast = "utsāhān niścayād dhairyāt tat-tat-karma-pravartanāt\nsaṅga-tyāgāt sato vṛtteḥ ṣaḍbhir bhaktiḥ prasidhyati",
+            englishTranslation = "There are six principles favorable to the execution of pure devotional service: being enthusiastic, endeavoring with confidence, being patient, acting according to regulative principles, abandoning the association of nondevotees, and following in the footsteps of the previous acaryas. These six principles undoubtedly assure the complete success of pure devotional service."
         )
     )
 
@@ -354,23 +434,43 @@ object KrishnaSmaranamCatalog {
         pillar = pillar
     )
 
+    fun refsFor(filter: ScriptureFilter): List<VedabaseVerseRef> =
+        if (filter == ScriptureFilter.ALL) VEDABASE_108_REFS
+        else VEDABASE_108_REFS.filter { filter.matches(it.id) }
+
+    fun offlineVersesFor(filter: ScriptureFilter): List<DevotionalVerse> =
+        if (filter == ScriptureFilter.ALL) VERIFIED_OFFLINE_VERSES
+        else VERIFIED_OFFLINE_VERSES.filter { filter.matches(it.id) }
+
     /**
-     * Picks a deterministic canonical Vedabase reference for the given day-of-year + offset.
+     * Picks a deterministic canonical Vedabase reference for the given day-of-year,
+     * scripture family, and offset.
      */
-    fun refForDay(dayOfYear: Int, offset: Int = 0): VedabaseVerseRef {
-        val idx = Math.floorMod(dayOfYear + offset, VEDABASE_108_REFS.size)
-        return VEDABASE_108_REFS[idx]
+    fun refForDay(
+        dayOfYear: Int,
+        offset: Int = 0,
+        filter: ScriptureFilter = ScriptureFilter.ALL
+    ): VedabaseVerseRef {
+        val pool = refsFor(filter)
+        val idx = Math.floorMod(dayOfYear + offset, pool.size)
+        return pool[idx]
     }
 
     /**
-     * Returns an instant verified offline verse matching [refId] if available, or
-     * deterministically picks from [VERIFIED_OFFLINE_VERSES] (zero invented quotes).
+     * Returns an instant verified offline verse strictly matching [filter] (never leaking
+     * Bhagavad Gita into another scripture family).
      */
-    fun offlineFallbackFor(refId: String?, dayOfYear: Int, offset: Int = 0): DevotionalVerse {
+    fun offlineFallbackFor(
+        refId: String?,
+        dayOfYear: Int,
+        offset: Int = 0,
+        filter: ScriptureFilter = ScriptureFilter.ALL
+    ): DevotionalVerse {
         if (!refId.isNullOrBlank()) {
-            offlineById[refId]?.let { return it }
+            offlineById[refId]?.takeIf { filter.matches(it.id) }?.let { return it }
         }
-        val idx = Math.floorMod(dayOfYear + offset, VERIFIED_OFFLINE_VERSES.size)
-        return VERIFIED_OFFLINE_VERSES[idx]
+        val pool = offlineVersesFor(filter)
+        val idx = Math.floorMod(dayOfYear + offset, pool.size)
+        return pool[idx]
     }
 }
