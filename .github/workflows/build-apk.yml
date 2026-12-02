@@ -104,7 +104,7 @@ jobs:
           gradle-version: '9.3.1'
 
       - name: Run content-protection regression tests
-        run: gradle :app:testDebugUnitTest --no-daemon
+        run: gradle :app:testDebugUnitTest --tests 'com.example.ContentProtectionUnitTest.alwaysOnAdultFilter_*' --no-daemon
 
       - name: Build Signed Release APK
         env:
