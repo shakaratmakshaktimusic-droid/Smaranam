@@ -357,26 +357,13 @@ object YouTubeStudyEngine {
             )
         }
 
-        // In-app bottom Miniplayer: if an unapproved video collapsed here, close it immediately (×)
+        // Study Mode is for intentional, foreground viewing—not passive playback while scrolling.
+        // Always close the in-app miniplayer, even when its channel is allowlisted.
         if (screenMode == ScreenMode.MINI_PLAYER) {
-            if (approved.isEmpty) {
-                return StudyDecision.BlockPlayback(
-                    reason = "Miniplayer stopped (no approved channels)",
-                    notificationText = "Add approved channels in Freedom Study Mode to watch videos.",
-                    cutAction = PlaybackCutAction.CLOSE_MINIPLAYER_ONLY
-                )
-            }
-            return evaluateAttributionForPlayer(
-                attribution = effectiveAttribution,
-                approved = approved,
-                strictMode = strictMode,
-                requireVerifiedChannelId = requireVerifiedChannelId,
-                cutAction = PlaybackCutAction.CLOSE_MINIPLAYER_ONLY,
-                isShort = false,
-                isLive = false,
-                allowFallbackToRecentApprovedWatch = lastApprovedWatchActive,
-                blockReasonLabel = "Miniplayer video",
-                failClosedOnEmptyUnknown = !lastApprovedWatchActive
+            return StudyDecision.BlockPlayback(
+                reason = "In-app miniplayer closed by Study Mode",
+                notificationText = "Video stopped — mini player is disabled while Study Mode is on.",
+                cutAction = PlaybackCutAction.CLOSE_MINIPLAYER_ONLY
             )
         }
 

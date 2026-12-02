@@ -109,7 +109,7 @@ jobs:
           STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
           APP_VERSION_CODE: ${{ github.run_number }}
-          APP_VERSION_NAME: 2.0
+          APP_VERSION_NAME: 2.1.2
         run: gradle :app:assembleRelease --no-daemon
 
       - name: Verify APK signature
@@ -136,31 +136,30 @@ jobs:
       - name: Upload Freedom Signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: smaranam-v2.0-release-apk
+          name: smaranam-v2.1.2-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish Smaranam 2.0 GitHub Release
+      - name: Publish Smaranam 2.1.2 GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK_PATH="app/build/outputs/apk/release/app-release.apk"
           NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
           cat > "$NOTES_FILE" <<'EOF'
-          ## Smaranam 2.0
+          ## Smaranam 2.1.2
 
-          Built from the latest original `main` branch source.
+          Includes the latest main-branch YouTube subscription sync and browser tracking changes, alongside the PiP and approved-channel background playback fixes.
 
-          - Daily Sadhana checklist with automatic daily reset
-          - Scripture selection filtering
-          - Accessibility service stability improvements
-          - Premium devotional interface refinements
+          - Integrates the latest Gemini-authored YouTube subscription sync and browser tracking updates
+          - Blocks in-app YouTube mini-player while preserving approved-channel background playback
+          - Safer Android PiP dismissal with explicit accessibility close-control fallback
           - Signed Android release APK
           EOF
 
-          if gh release view v2.0 >/dev/null 2>&1; then
-            gh release upload v2.0 "$APK_PATH" --clobber
+          if gh release view v2.1.2 >/dev/null 2>&1; then
+            gh release upload v2.1.2 "$APK_PATH" --clobber
           else
-            gh release create v2.0 "$APK_PATH" --target "$GITHUB_SHA" --title "Smaranam 2.0" --notes-file "$NOTES_FILE" --latest
+            gh release create v2.1.2 "$APK_PATH" --target "$GITHUB_SHA" --title "Smaranam 2.1.2" --notes-file "$NOTES_FILE" --latest
           fi
