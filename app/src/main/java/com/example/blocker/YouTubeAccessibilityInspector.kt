@@ -197,7 +197,7 @@ object YouTubeAccessibilityInspector {
         val cardMinHeight = (screenHeight * 0.05f).toInt()
         val cardMaxHeight = (screenHeight * 0.55f).toInt()
 
-        while (queue.isNotEmpty() && visited < 210) {
+        while (queue.isNotEmpty() && visited < if (collectSubscriptionRows) 560 else 210) {
             val (node, depth) = queue.removeFirst()
             visited++
 
@@ -302,15 +302,23 @@ object YouTubeAccessibilityInspector {
 
             // Harvest visible subscribed channel rows during Guided Scan (or on All Subscriptions screen)
             if ((collectSubscriptionRows || hasAllSubscriptionsHeader) &&
-                subscriptionCandidates.size < 24 &&
-                depth in 2..11 &&
+                subscriptionCandidates.size < 64 &&
+                depth in 2..14 &&
                 !hasWatchPlayer &&
                 !hasShortsContainer
             ) {
-                val isChannelAvatarOrRow = node.isClickable ||
-                    resId.contains("channel") ||
+                val hasCanonicalChannelIdentity = text.startsWith("@") ||
+                    desc.startsWith("@") ||
+                    text.contains("youtube.com/@", ignoreCase = true) ||
+                    desc.contains("youtube.com/@", ignoreCase = true) ||
+                    text.contains("/channel/UC", ignoreCase = true) ||
+                    desc.contains("/channel/UC", ignoreCase = true) ||
+                    YouTubeStudyEngine.isValidPermanentChannelId(text) ||
+                    YouTubeStudyEngine.isValidPermanentChannelId(desc)
+                val isChannelAvatarOrRow = resId.contains("channel") ||
                     resId.contains("subscription") ||
-                    lowerDesc.startsWith("go to channel")
+                    lowerDesc.startsWith("go to channel") ||
+                    (node.isClickable && hasCanonicalChannelIdentity)
                 if (isChannelAvatarOrRow) {
                     node.getBoundsInScreen(bounds)
                     val isListRowGeometry = bounds.top >= searchTopBarMaxY &&
@@ -318,7 +326,7 @@ object YouTubeAccessibilityInspector {
                         bounds.height() in (screenHeight * 0.035f).toInt()..(screenHeight * 0.16f).toInt() &&
                         bounds.width() >= (screenWidth * 0.15f).toInt()
                     if (isListRowGeometry) {
-                        val rowTokens = collectCompactRowTokens(node, limit = 6)
+                        val rowTokens = collectCompactRowTokens(node, limit = 10)
                         val rowCandidate = YouTubeSubscriptionSyncEngine.extractSubscribedChannelFromRowText(rowTokens)
                         if (rowCandidate != null && seenSubscriptionKeys.add(rowCandidate.lookupKey)) {
                             subscriptionCandidates.add(rowCandidate)
@@ -703,7 +711,7 @@ object YouTubeAccessibilityInspector {
         val stack = ArrayDeque<AccessibilityNodeInfo>()
         stack.add(node)
         var scanned = 0
-        while (stack.isNotEmpty() && out.size < limit && scanned < 14) {
+        while (stack.isNotEmpty() && out.size < limit && scanned < 32) {
             val curr = stack.removeFirst()
             scanned++
             val t = curr.text?.toString()?.trim().orEmpty()
@@ -711,7 +719,7 @@ object YouTubeAccessibilityInspector {
             if (out.size >= limit) break
             val d = curr.contentDescription?.toString()?.trim().orEmpty()
             if (d.length in 2..120 && !d.equals(t, ignoreCase = true)) out.add(d)
-            for (i in 0 until curr.childCount.coerceAtMost(5)) {
+            for (i in 0 until curr.childCount.coerceAtMost(8)) {
                 curr.getChild(i)?.let { stack.add(it) }
             }
         }
