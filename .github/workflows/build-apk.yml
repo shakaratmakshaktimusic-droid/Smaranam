@@ -150,7 +150,7 @@ jobs:
           cat > "$NOTES_FILE" <<'EOF'
           ## Smaranam 2.1.3
 
-          Includes the latest main-branch YouTube subscription sync and browser tracking changes, alongside the PiP and approved-channel background playback fixes.
+          Improves guided YouTube subscription scanning with deeper accessibility capture, stricter channel identity extraction, exact-only matching, and faster retry after transient lookup failures.
 
           - Integrates the latest Gemini-authored YouTube subscription sync and browser tracking updates
           - Blocks in-app YouTube mini-player while preserving approved-channel background playback
