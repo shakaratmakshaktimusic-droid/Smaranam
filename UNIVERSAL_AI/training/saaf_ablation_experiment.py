@@ -28,19 +28,20 @@ def run(steps: int = 300) -> dict[str, Any]:
         model = SmaranamAdaptiveAssociativeField(context_length=context, width=32, memory_slots=8,
             use_associative_memory=memory_enabled, use_novelty_gate=novelty_enabled)
         config = TrainingConfig(steps=steps, batch_size=32, context_length=context,
-            learning_rate=0.002, evaluation_batches=24, seed=109, device="cpu")
+            learning_rate=0.005, evaluation_batches=24, seed=109, device="cpu")
         with tempfile.TemporaryDirectory(prefix="smaranam-saaf-ablation-") as directory:
             start = time.perf_counter()
             metrics = train_model(model, splits, config, Path(directory) / "model.pt")
             elapsed = time.perf_counter() - start
         results.append({**metrics, "variant": name,
             "associative_memory_enabled": memory_enabled, "novelty_gate_enabled": novelty_enabled,
+            "learning_rate": config.learning_rate,
             "training_seconds": elapsed,
             "full_window_validation": _full_window_metrics(model, splits.validation, context)})
     return {"experiment": "saaf_associative_memory_and_novelty_gate_ablation",
         "status": "controlled_synthetic_ablation_not_general_intelligence_evidence",
         "protocol": {"steps_per_variant": steps, "batch_size": 32, "context_length": context,
-            "learning_rate": 0.002, "seed": 109, "same_data_split": True},
+            "learning_rate": 0.005, "seed": 109, "same_data_split": True},
         "corpus_sha256": splits.sha256, "train_combinations": train_combinations,
         "heldout_combinations": heldout_combinations, "results": results}
 

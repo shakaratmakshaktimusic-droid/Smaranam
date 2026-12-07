@@ -565,3 +565,14 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - Optimised hosted CPU timing at context 32: SAAF forward **1.596 ms**, repeated-window 32-byte generation **51.67 ms**, and stateful streaming 32-byte generation **2.298 ms**. MLP reference was **0.0271 ms** forward and **1.373 ms** generation. Streaming avoids the repeated-window penalty, but SAAF's forward path remains much slower. Linux host only, not Android.
 - The model's streaming state now caches normalised address keys once per stream; forward training skips intermediate output projections; the memory residual uses a squared statistic.
 - Decision remains: keep SAAF as the original research architecture, not the selected efficient production model. The next experiment directly tests random key/value recall to determine whether associative memory has a genuine algorithmic benefit.
+
+
+### 2026-12-08 — SAAF learning-rate sweep result
+- CI completed the four-configuration sweep at 400 updates per configuration on the same synthetic split:
+  - Width 16 / 4 slots / LR 0.002: held-out CE **2.8079**, accuracy **21.78%**.
+  - Width 16 / 4 slots / LR 0.005: CE **2.0800**, accuracy **41.75%**.
+  - Width 32 / 8 slots / LR 0.002: CE **2.2677**, accuracy **40.82%**.
+  - Width 32 / 8 slots / LR 0.005: CE **1.1395**, accuracy **63.99%**.
+- The best tested configuration is width 32, 8 slots, LR 0.005. This is a promising tuning improvement on the synthetic compositional task, not evidence of natural-language ability.
+- Updated the dedicated SAAF training and ablation experiments to use LR 0.005. Reference controls retain their own tested learning rates in matched comparisons; equal update counts, data, batch and context remain fixed.
+- The next direct test evaluates whether SAAF memory can retrieve random key/value associations rather than relying on byte-language loss alone.

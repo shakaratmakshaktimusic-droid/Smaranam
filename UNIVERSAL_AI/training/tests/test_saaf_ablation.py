@@ -12,6 +12,7 @@ class SAAFAblationTests(unittest.TestCase):
             self.assertEqual(item["steps"], 2)
             self.assertEqual(item["corpus_sha256"], result["corpus_sha256"])
             self.assertGreater(item["full_window_validation"]["evaluated_bytes"], 0)
+            self.assertEqual(item["learning_rate"], 0.005)
 
 if __name__ == "__main__":
     unittest.main()

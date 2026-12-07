@@ -23,7 +23,7 @@ def run(steps: int = 800, width: int = 32, memory_slots: int = 8) -> dict[str, A
     torch.manual_seed(20261214)
     model = SmaranamAdaptiveAssociativeField(context_length=context, width=width, memory_slots=memory_slots)
     config = TrainingConfig(steps=steps, batch_size=32, context_length=context,
-                            learning_rate=0.002, evaluation_batches=24, seed=107, device="cpu")
+                            learning_rate=0.005, evaluation_batches=24, seed=107, device="cpu")
     with tempfile.TemporaryDirectory(prefix="smaranam-saaf-") as directory:
         metrics = train_model(model, splits, config, Path(directory) / "saaf.pt")
     return {
@@ -31,6 +31,7 @@ def run(steps: int = 800, width: int = 32, memory_slots: int = 8) -> dict[str, A
         "architecture_status": "original_project_defined_experimental_architecture",
         "initialization": "random; no pretrained weights",
         "architecture": model.parameter_report(),
+        "learning_rate": config.learning_rate,
         "train_combinations": train_combinations, "heldout_combinations": heldout_combinations,
         "full_window_validation": _full_window_metrics(model, splits.validation, context),
         "limitations": "small synthetic compositional byte task; not natural-language or reasoning evidence",

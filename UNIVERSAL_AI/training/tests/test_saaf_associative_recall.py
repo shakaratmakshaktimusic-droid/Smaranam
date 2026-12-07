@@ -13,6 +13,10 @@ class SAAFAssociativeRecallTests(unittest.TestCase):
             self.assertEqual(item["validation"]["episodes"], 2048)
             self.assertGreaterEqual(item["validation"]["accuracy"], 0)
             self.assertLessEqual(item["validation"]["accuracy"], 1)
+            if item["candidate"].startswith("SAAF_"):
+                self.assertEqual(item["learning_rate"], 0.005)
+            else:
+                self.assertEqual(item["learning_rate"], 0.003)
 
 if __name__ == "__main__":
     unittest.main()

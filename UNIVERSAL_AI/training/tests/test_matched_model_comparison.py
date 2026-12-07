@@ -14,6 +14,8 @@ class MatchedModelComparisonTests(unittest.TestCase):
             self.assertEqual(item["corpus_sha256"], result["corpus_sha256"])
             self.assertGreater(item["parameter_count"], 0)
             self.assertGreater(item["full_window_validation"]["accuracy"], 0)
+            expected_lr = 0.005 if item["model"] == "SmaranamAdaptiveAssociativeField" else 0.002
+            self.assertEqual(item["learning_rate"], expected_lr)
 
 if __name__ == "__main__":
     unittest.main()

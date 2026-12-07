@@ -31,10 +31,10 @@ def evaluate(model: torch.nn.Module, pairs: int, episodes: int, seed: int) -> di
     return {"cross_entropy": total_loss / seen, "accuracy": correct / seen, "episodes": seen}
 
 def _train(factory: Callable[[], torch.nn.Module], steps: int, pairs: int,
-           seed: int, disable_memory: bool = False) -> dict[str, Any]:
+           seed: int, learning_rate: float) -> dict[str, Any]:
     torch.manual_seed(seed)
     model = factory()
-    optimizer = torch.optim.AdamW(model.parameters(), lr=0.003, weight_decay=0.0)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=0.0)
     generator = torch.Generator(device="cpu").manual_seed(seed + 1)
     model.train()
     start = time.perf_counter()
@@ -47,7 +47,7 @@ def _train(factory: Callable[[], torch.nn.Module], steps: int, pairs: int,
         optimizer.step()
     elapsed = time.perf_counter() - start
     metrics = evaluate(model, pairs, 2048, seed + 2)
-    return {"parameter_count": sum(p.numel() for p in model.parameters()),
+    return {"parameter_count": sum(p.numel() for p in model.parameters()), "learning_rate": learning_rate,
             "training_seconds": elapsed, "final_training_loss": float(loss.item()),
             "validation": metrics, "model": model.__class__.__name__}
 
@@ -57,15 +57,15 @@ def run(steps: int = 600, pairs: int = 4, seed: int = 211) -> dict[str, Any]:
     context = pairs * 2 + 1
     candidates = [
         ("SAAF_full_memory", lambda: SmaranamAdaptiveAssociativeField(
-            context_length=context, width=32, memory_slots=16, use_associative_memory=True)),
+            context_length=context, width=32, memory_slots=16, use_associative_memory=True), 0.005),
         ("SAAF_without_memory", lambda: SmaranamAdaptiveAssociativeField(
-            context_length=context, width=32, memory_slots=16, use_associative_memory=False)),
+            context_length=context, width=32, memory_slots=16, use_associative_memory=False), 0.005),
         ("MLP_reference_control", lambda: ByteContextMLP(
-            context_length=context, embedding_dim=8, hidden_dim=64)),
+            context_length=context, embedding_dim=8, hidden_dim=64), 0.003),
     ]
     results = []
-    for name, factory in candidates:
-        metrics = _train(factory, steps, pairs, seed)
+    for name, factory, learning_rate in candidates:
+        metrics = _train(factory, steps, pairs, seed, learning_rate)
         results.append({"candidate": name, **metrics})
     return {
         "experiment": "random_episode_key_value_associative_recall",
