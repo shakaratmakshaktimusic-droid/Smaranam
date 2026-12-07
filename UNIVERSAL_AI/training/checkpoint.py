@@ -1,0 +1,31 @@
+"""Atomic, resumable checkpoints for trusted local training runs."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any
+
+import torch
+
+
+def save_checkpoint(path: str | Path, *, model: torch.nn.Module, optimizer: torch.optim.Optimizer,
+                    step: int, config: dict[str, Any], metadata: dict[str, Any]) -> None:
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_suffix(destination.suffix + ".tmp")
+    payload = {"format_version": 1, "step": int(step), "model_state": model.state_dict(),
+               "optimizer_state": optimizer.state_dict(), "config": config, "metadata": metadata}
+    torch.save(payload, temporary)
+    os.replace(temporary, destination)
+
+
+def load_checkpoint(path: str | Path, *, model: torch.nn.Module,
+                    optimizer: torch.optim.Optimizer | None = None,
+                    map_location: str | torch.device = "cpu") -> dict[str, Any]:
+    payload = torch.load(path, map_location=map_location, weights_only=True)
+    if payload.get("format_version") != 1:
+        raise ValueError("Unsupported checkpoint format")
+    model.load_state_dict(payload["model_state"])
+    if optimizer is not None:
+        optimizer.load_state_dict(payload["optimizer_state"])
+    return {key: payload[key] for key in ("step", "config", "metadata")}
