@@ -274,3 +274,12 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Explicitly corrected older pretrained-checkpoint/teacher-distillation suggestions: no pretrained weights as project foundation and no teacher/distillation without explicit user approval. Prior architecture matrices are research history, not design constraints.
 - No final architecture selected, no model trained, and no physical Android benchmark performed.
 - Next: create a source-by-source evidence matrix and identify the first two highest-information, low-cost mechanism experiments before implementation.
+
+
+### 2026-12-07 — Modern AI limitations and efficient learning research added
+- Added Section 14 to the master plan: systematic failure analysis of modern AI, with limitations covering hallucination, reasoning/generalisation, memorisation, data efficiency, continual learning, context, retrieval, calibration, causality, multilingual/multimodal alignment, security, benchmark contamination and evaluation.
+- Added research-backed learning principles: task-aware data selection, adaptive curricula, verified synthetic tasks, compositional learning, learning-progress allocation, retention, sparse updates and early detection of memorisation.
+- Added experiments E9–E14 for data value, memorisation vs rule discovery, verified self-generated learning, continual learning under bounded memory, calibration/abstention and contamination-resistant evaluation.
+- Important qualification: proprietary ChatGPT/Gemini training details are not fully public; do not invent internal details. Study public evidence and independently reproduce observed failure modes.
+- Key research warning: intuitively "high-quality" dataset filtering can hurt; model-aware selection showed gains in its evaluated settings. Curriculum-learning results are task-specific. Grokking shows training loss can precede generalisation. Public benchmarks may be contaminated.
+- No learning method or architecture selected. All proposed methods remain hypotheses requiring equal-budget ablations.
