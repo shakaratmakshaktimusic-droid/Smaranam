@@ -612,3 +612,13 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - Added a separate read-gate ablation to both the memory-recall task and language-task ablation suite.
 - Bumped architecture version to SAAF-v0.3; the checkpoint version guard will prevent v0.2 state from loading as v0.3.
 - CI and direct recall results are pending. No improvement is assumed.
+
+
+### 2026-12-08 — SAAF v0.3 CI and read-gate results
+- Full workflow **47898438465** completed successfully with **64 training tests**, including checkpoint architecture-version guards, SAAF stream tests, model export parity, memory ablations and random associative recall.
+- v0.3 retained **100.00%** accuracy on 2,048 random key/value episodes (CE **0.00297**). Disabling the associative memory fell to **6.25%**; disabling only the read gate remained at **100.00%**; the MLP control remained **33.25%**. The key/value memory is the essential component for this task; the read gate is not required for this narrow task.
+- On the separate byte-language ablation (200 updates), full v0.3 CE was **1.8213 / 48.89%**; no associative memory **1.7725 / 49.91%**; no novelty gate **1.8822 / 46.40%**; no read gate **2.0269 / 45.00%**. The read gate reduced interference compared with removing it, but memory still slightly trails the no-memory language baseline.
+- Four-model matched comparison at 300 updates: SAAF v0.3 **1.4037 / 57.15%**, MLP **0.6674 / 80.00%**, GRU **1.1261 / 70.55%**, causal convolution **0.5319 / 81.60%**. SAAF is not yet the best general byte predictor.
+- Width/LR sweep best tested configuration remained width 32 / 8 slots / LR 0.005, CE **1.1687 / 63.52%** at 400 updates.
+- Hosted CPU context-32 timing: SAAF forward **4.049 ms**, streaming 32-byte generation **5.572 ms**. MLP forward **0.0281 ms**. SAAF remains too slow for low-end Android until its inference path is substantially optimised. These are host-only figures.
+- Decision: retain SAAF v0.3 as the original research architecture because it demonstrates algorithmic associative recall. Next focus is reducing memory-read/write compute and improving byte-language integration without sacrificing key/value recall. No Android APK integration or device performance claim.
