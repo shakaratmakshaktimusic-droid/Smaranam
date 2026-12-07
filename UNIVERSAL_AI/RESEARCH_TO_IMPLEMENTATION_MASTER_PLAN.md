@@ -827,3 +827,183 @@ The project should move quickly through small experiments, but slowly in its cla
 
 **The success criterion is not resemblance to existing AI. It is a demonstrably useful intelligence system with a substantially better capability-to-resource frontier, built from our own learning system and validated under real constraints.**
 
+
+
+---
+
+# 14. Learn from the limitations of modern AI — without inheriting its assumptions
+
+**User's additional research direction — 2026-12-07**
+
+A major advantage available to this project is the accumulated scientific record of modern AI: what current systems do well, where they fail, which engineering choices create expensive bottlenecks, and which proposed fixes do not work. We should use this record as a map of failure modes and unanswered questions—not as a blueprint to copy.
+
+Important qualification: the full internal architectures, datasets, training mixtures, training schedules, ablations and failure analyses of proprietary systems such as ChatGPT and Gemini are not publicly available in complete form. We must not invent private details or claim to know exactly how those systems were trained. We can study public technical reports, papers, benchmark results, documented behaviour and independent evaluations. Findings about one model family must not automatically be generalised to every current AI system.
+
+## 14.1 Failure-analysis method
+
+For each observed limitation:
+1. Define the behaviour precisely and construct tests that reproduce it.
+2. Determine whether it comes from the learning objective, representation, data, optimisation, inference, memory, tool interaction, safety policy or evaluation method.
+3. Separate an intrinsic limitation from a current engineering limitation or a missing-data problem.
+4. Read primary studies and independent replications; inspect counterexamples.
+5. Form multiple possible causal explanations.
+6. Design a small experiment that distinguishes those explanations.
+7. Propose a different computational mechanism only if it has a falsifiable prediction.
+8. Compare against a simple baseline under equal compute/data.
+9. Test whether the fix transfers to other tasks and does not introduce new failure modes.
+10. Record the failure even if no practical fix is found.
+
+Do not treat a weakness in a public benchmark as proof of a universal limitation. Do not treat a mitigation paper as proof that the problem is solved.
+
+## 14.2 Known limitation families to investigate
+
+| Limitation family | What is observed in modern systems | What we must investigate from first principles |
+|---|---|---|
+| Fluent falsehood / hallucination | A model can produce confident, plausible statements unsupported by evidence. | Can belief, evidence, provenance and language generation be represented separately? Can the system know when it lacks evidence and abstain? |
+| Pattern completion mistaken for reasoning | Strong performance on familiar forms can coexist with failures on altered, compositional or adversarial forms. | What internal mechanism supports reusable procedures, causal structure and systematic generalisation rather than surface-pattern matching? |
+| Memorisation versus generalisation | Models can memorise examples; benchmark familiarity can inflate scores. | How can learning identify compact rules and abstractions? How do we detect memorisation early and test generalisation on hidden generators? |
+| Data inefficiency | Large-scale pretraining consumes huge quantities of text and compute. | What is the value of each example? Can the learner select, generate, query or revisit examples according to measured learning progress? |
+| Knowledge staleness | Parameter-encoded facts can become outdated and difficult to edit precisely. | Which information belongs in learned procedures, durable memory or versioned external knowledge? How can updates preserve provenance and avoid destabilising unrelated skills? |
+| Catastrophic forgetting | Updating a model can degrade earlier capabilities. | Can fast temporary learning, sparse updates, consolidation, modular state or reversible memory prevent interference at lower total cost? |
+| Long-context degradation | Nominal context capacity does not guarantee reliable use of every part of the context. | Can the system maintain compact state, hierarchical memory and task-relevant retrieval without losing dependencies or exact details? |
+| Retrieval fragility | Retrieved evidence may be irrelevant, incomplete, mis-ranked or misinterpreted. | How should retrieval, reasoning and evidence sufficiency be coupled? Can the system verify that evidence actually supports a claim? |
+| Weak calibration / uncertainty | Confidence and fluency are not reliable measures of correctness. | Can uncertainty be grounded in evidence coverage, predictive calibration, disagreement, testability and explicit unknown states? |
+| Causal and counterfactual errors | Correlation and familiar language patterns do not guarantee causal reasoning. | What representations and interventions are needed to identify causal structure and predict consequences? |
+| Multilingual imbalance | Quality and coverage can vary substantially across languages and scripts. | Can shared concepts be learned without erasing language-specific structure, morphology, cultural context and low-resource distinctions? |
+| Multimodal misalignment | A system may process modalities separately yet fail to bind their meaning, timing or reference correctly. | What shared representation is sufficient, and when should modalities retain distinct specialised structure? |
+| Bias and data imbalance | Learned behaviour reflects sampling, labels, social and cultural skew in training data. | How can data provenance, distribution shift, counterfactual testing and uncertainty be built into learning and evaluation? |
+| Prompt injection / tool misuse | Text from an untrusted source can influence an agent's instructions or actions. | Can authority, provenance and permission be enforced structurally outside ordinary generated text? |
+| Benchmark contamination | Public test items may appear in training or be recoverable through search, inflating scores. | How do we create private generators, sealed tests, contamination audits and task families that measure capability rather than recall? |
+| Expensive post-training and alignment | Instruction tuning and preference optimisation add data, compute and failure modes; synthetic teacher data can inherit teacher errors. | Can desired behaviour emerge through direct task/environment feedback, verified procedures, explicit constraints or smaller targeted learning? |
+| Inference cost and latency | Model size is not the only cost; memory traffic, cache, routing and repeated computation matter. | Can the learner avoid unnecessary computation, reuse state, select exact tools and operate within hard resource budgets? |
+| Evaluation instability | Results vary with prompts, decoding, test construction, scoring and contamination. | Can we use preregistered tasks, multiple seeds, sealed tests, confidence intervals, reproducible traces and independent scoring? |
+
+Research references and evidence:
+- A 2025 data-driven survey of limitations found reasoning, generalisation and hallucination among the most studied limitations; its method is a literature-map, not proof of a single underlying cause: https://arxiv.org/abs/2505.19240
+- Laskar et al., EMNLP 2024, critically review evaluation inconsistencies and reproducibility challenges: https://aclanthology.org/2024.emnlp-main.764/
+- A 2025 systematic review of hallucination research reports that many proposed defenses are reactive and that integrated architecture-level approaches remain relatively uncommon in its reviewed corpus: https://doi.org/10.1109/ACCESS.2025.3601206
+- Shi et al., ACM Computing Surveys 2025, review continual learning and catastrophic forgetting in LLMs: https://doi.org/10.1145/3735633
+- Deng et al., NAACL 2024, investigate benchmark contamination and show that public benchmark familiarity can affect model responses: https://aclanthology.org/2024.naacl-long.482/
+- A 2026 ACL GEM review analyses contamination-detection methods and their limitations: https://aclanthology.org/2026.gem-main.50/
+- Maasch et al., ICML 2025, evaluate compositional causal reasoning and find errors increasing with causal-path complexity for several evaluated model families: https://www.microsoft.com/en-us/research/publication/compositional-causal-reasoning-evaluation-in-language-models/
+- Dasgupta & Gershman, 2021, examine memory as a computational resource and the reuse of previous inferences: https://doi.org/10.1016/j.tics.2020.12.008
+
+## 14.3 Training lessons: what not to repeat blindly
+
+### A. Do not assume more data is always better
+Data quantity, uniqueness, relevance, diversity, accuracy, rights and distribution matter. Deduplication and filtering can reduce waste, but generic "high quality" filtering can also hurt downstream performance. Engstrom et al. show that selecting examples by similarity to intuitively high-quality sources may fail or even reduce performance; their model-aware selection approach improved results on evaluated tasks. This is evidence for task-aware measurement, not a universal selection algorithm.
+
+Sources:
+- Albalak et al., *A Survey on Data Selection for Language Models* (TMLR 2024): https://openreview.net/forum?id=XfHWcNTSHp
+- Engstrom et al., *DsDm: Model-Aware Dataset Selection with Datamodels* (ICML 2024): https://proceedings.mlr.press/v235/engstrom24a.html
+- Hammoudeh & Lowd, *Training data influence analysis and estimation: a survey* (Machine Learning 2024): https://doi.org/10.1007/s10994-023-06495-7
+
+**Project requirement:** evaluate each data-selection method against random selection and a transparent baseline on held-out target tasks. Measure unique information, diversity, redundancy, learning progress and downstream transfer. Never equate a human-assigned quality score with actual learning value.
+
+### B. Do not assume a fixed curriculum is optimal
+Graves et al. demonstrated automated curriculum selection based on measured learning progress and reported faster attainment of target performance on their evaluated LSTM tasks, in some cases halving time. That result is task- and setup-specific, but it motivates testing adaptive curricula.
+
+Source:
+- Graves et al., *Automated Curriculum Learning for Neural Networks* (ICML 2017): https://proceedings.mlr.press/v70/graves17a.html
+
+**Project requirement:** compare random order, easy-to-hard, prerequisite-based and adaptive learning-progress curricula. Test transfer and robustness, not only speed to training accuracy.
+
+### C. Do not stop when training examples are memorised
+Grokking research illustrates that models can fit training data before discovering a generalising solution; in some toy tasks generalisation emerges much later. This is not a universal prescription to train longer. It is a warning that training loss alone is an insufficient stopping criterion.
+
+Source:
+- Power et al., *Grokking: Generalization Beyond Overfitting on Small Algorithmic Datasets* (2022): https://arxiv.org/abs/2201.02177
+- Google PAIR, *Do Machine Learning Models Memorize or Generalize?* (2023): https://pair.withgoogle.com/explorables/grokking
+
+**Project requirement:** monitor held-out generalisation, compositional transfer, memorisation, calibration and resource cost throughout training. Investigate when a model is learning rules versus storing examples. Stop based on useful capability and cost, not merely lower training loss or an assumed number of epochs.
+
+### D. Do not blindly follow one scaling law
+Kaplan et al. (2020) and Hoffmann et al. / Chinchilla (2022) produced influential compute/data allocation results under specific training regimes. Their findings show that allocation matters; they are not universal laws for every architecture, objective, dataset regime or continual learner.
+
+Sources:
+- Kaplan et al., *Scaling Laws for Neural Language Models* (2020): https://arxiv.org/abs/2001.08361
+- Hoffmann et al., *Training Compute-Optimal Large Language Models* (NeurIPS 2022): https://papers.neurips.cc/paper_files/paper/2022/hash/c1e2faff6f588870935f114ebe04a3e5-Abstract.html
+
+**Project requirement:** derive empirical learning curves for our own mechanism. Track unique examples, examples revisited, compute, updates, generalisation and retention separately. Do not assume a fixed tokens-per-parameter ratio applies.
+
+### E. Do not let a model generate its own unchecked curriculum
+Self-generated data can be useful when correctness can be verified, but unverified self-training can amplify errors, biases and blind spots. A learner cannot reliably create evidence for capabilities it does not yet possess.
+
+**Project requirement:** prioritise tasks with exact programmatic verifiers, controlled simulators, mathematical proofs, known causal generators, human-verified examples and independent evidence. Treat unverifiable self-generated answers as hypotheses, not ground truth.
+
+### F. Do not confuse benchmark success with capability
+Benchmark contamination can occur at pretraining, instruction tuning and retrieval time. Even contamination detectors have blind spots.
+
+**Project requirement:** build private synthetic task generators and hold out generator rules, seeds and compositions. Maintain a sealed evaluation set, audit data overlap, report public benchmark results separately from clean private tests, and include out-of-distribution tasks.
+
+## 14.4 How our system should learn faster — efficiently and reliably
+
+"Faster learning" means reaching a specified level of **generalising, retained, calibrated capability** with less total compute, energy, data, memory and elapsed time. It does not mean rushing through examples, increasing the learning rate blindly, reducing validation or accepting fragile shortcuts.
+
+Investigate the following as competing mechanisms:
+
+1. **High-information examples:** select examples that resolve a current uncertainty or teach a reusable rule, rather than simply adding more similar examples.
+2. **Adaptive curriculum:** order tasks according to prerequisites and measured learning progress; increase difficulty when competence is demonstrated, revisit prerequisites when transfer fails.
+3. **Active learning:** ask for or generate the next example that is expected to reduce uncertainty or improve capability most. Count selection overhead.
+4. **Verified synthetic environments:** generate unlimited controlled tasks with known answers, causal structure and exact verifiers. Keep generator code and evaluation seeds isolated from training.
+5. **Compositional learning:** teach reusable primitives and relations, then test unseen combinations. Do not train only on whole examples that can be memorised.
+6. **Interleaved retention:** revisit earlier skills and concepts using spaced, targeted replay or compact summaries. Measure the storage and replay costs.
+7. **Fast temporary learning, slow consolidation:** test whether new experience can first enter a bounded temporary state and only later be integrated into durable parameters or procedures.
+8. **Learning-progress allocation:** spend compute where the system is improving and where the expected downstream value is high; stop or redesign when progress stalls.
+9. **Multi-objective learning:** evaluate correctness, transfer, calibration, robustness, retention and resource cost together. A lower training loss is not enough.
+10. **Early detection of shortcut learning:** use counterfactual examples, nuisance-variable changes, adversarial variants and hidden task generators to expose pattern memorisation.
+11. **Reusable procedures:** when the system discovers an algorithm or a stable operation, test whether it can store and invoke the procedure rather than relearning the same behaviour from many examples.
+12. **Selective updates:** investigate sparse/local parameter or state updates, but compare total compute and retention against dense updates.
+13. **Explicit uncertainty and correction:** allow the learner to mark unknowns, request more evidence and revise beliefs without treating every new observation as unquestionable truth.
+14. **Curriculum across modalities:** teach shared concepts across language, images, audio and action only where alignment is measurable; preserve modality-specific distinctions.
+
+No item above is preselected. Each requires an ablation and a measured comparison with simpler baselines.
+
+## 14.5 New experiments to add to the programme
+
+### E9 — Data value and learning progress
+Compare random sampling, deduplication, diversity sampling, uncertainty sampling, learning-progress sampling, prerequisite-aware curricula and model-aware data selection on the same from-scratch learner.
+
+Measure:
+- steps and compute to reach a fixed held-out quality threshold;
+- unique examples and repeat count;
+- final generalisation and robustness;
+- retention on earlier tasks;
+- selection overhead and total energy proxy;
+- performance under distribution shift.
+
+### E10 — Memorisation versus rule discovery
+Create private synthetic task families with:
+- training examples that permit memorisation;
+- hidden test compositions that require a rule;
+- nuisance features correlated in training but changed at test;
+- varying amounts of data and regularisation.
+
+Track train/test trajectories, learned state, internal representation where inspectable, and compute until generalisation. Include cases where additional training makes generalisation worse.
+
+### E11 — Verified self-generated learning
+Let the system propose candidate tasks, solutions or explanations in a sandbox. Accept training targets only when an independent verifier or trusted source confirms them. Compare with unverified self-training and no self-generation. Measure error amplification, diversity, coverage, compute and transfer.
+
+### E12 — Continual learning under limited memory
+Stream tasks sequentially while limiting replay storage and persistent update bytes. Compare immediate parameter updates, temporary memory, selective replay, consolidation and external procedural memory. Measure adaptation, forgetting, storage and total lifetime compute.
+
+### E13 — Calibration and abstention
+Give the learner tasks with known evidence coverage, missing information, contradictory sources and out-of-distribution examples. Measure calibration, selective accuracy, false confidence, abstention quality and the cost of verification.
+
+### E14 — Clean evaluation and contamination resistance
+Keep task generators, test seeds and answer keys inaccessible to the learner during training. Compare performance on public benchmarks, private generated tasks, altered task formats and search-disabled environments. Audit exact, semantic and task-level overlap.
+
+## 14.6 New design principles to carry forward
+
+- Optimise **time-to-generalisation**, not merely time-to-training-loss.
+- Optimise **capability retained per byte and per update**, not only capability learned per token.
+- Preserve a distinction between evidence, belief, inference, procedure and generated language.
+- Treat uncertainty and abstention as capabilities, not failures.
+- Use verified environments to create data, but do not confuse generated volume with information value.
+- Measure the cost of choosing data and tasks; active learning is not free.
+- Prevent evaluation leakage by design.
+- Make learning progress observable and explainable enough to diagnose when the system is memorising, overfitting, forgetting or learning a reusable rule.
+- Design correction and rollback into learning from the beginning.
+- Do not assume the best learning mechanism is the same for all kinds of knowledge.
+
+**Current research conclusion:** modern AI's limitations give us a valuable failure map, but they do not prove that one alternative architecture will overcome them. The opportunity is to turn each limitation into a testable research question and build a learner that improves generalisation, retention, reliability and resource efficiency together.
