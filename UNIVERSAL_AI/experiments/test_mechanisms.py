@@ -3,7 +3,7 @@ from reuse_vs_recompute import make_workload, run_once
 from sparse_vs_dense_updates import Settings, run_one
 from bounded_cache_reuse import BoundedLRU, make_trace, run_trace
 from structured_sparse_updates import Settings as StructuredSettings, run_one as run_structured
-from sequence_mechanism_comparison import (Settings as SequenceSettings, RecurrentStateModel, GatedRecurrentStateModel, LocalWindowAttentionModel, make_batch, make_targets, parameter_count)
+from sequence_mechanism_comparison import (Settings as SequenceSettings, RecurrentStateModel, GatedRecurrentStateModel, LocalWindowAttentionModel, make_batch, make_targets, parameter_count, estimate_forward_macs)
 
 
 class MechanismExperimentTests(unittest.TestCase):
@@ -34,6 +34,16 @@ class MechanismExperimentTests(unittest.TestCase):
                 local = model.forward_local_window(bits)
             self.assertTrue(torch.allclose(dense, local, atol=1e-6, rtol=1e-6),
                 msg=f"dense/local mismatch at length {length}")
+
+    def test_inference_macs_reflect_local_window_scaling(self):
+        length, window = 64, 8
+        self.assertEqual(estimate_forward_macs("recurrent_state", length), 154 * length)
+        self.assertEqual(estimate_forward_macs("gated_recurrent_state", length), 160 * length)
+        pairs = sum(min(i + 1, window) for i in range(length))
+        self.assertEqual(estimate_forward_macs("local_window_attention", length, window),
+                         156 * length + 12 * pairs)
+        self.assertLess(estimate_forward_macs("local_window_attention", length, window),
+                        156 * length + 72 * length * length)
 
     def test_sequence_task_generators_are_deterministic_and_well_shaped(self):
         a = make_batch(4, 12, "running_parity", __import__("torch").Generator().manual_seed(91))
