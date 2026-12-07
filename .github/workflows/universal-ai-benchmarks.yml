@@ -47,11 +47,9 @@ jobs:
       - name: Train first recurrent byte language-model candidate
         working-directory: UNIVERSAL_AI
         run: python -m training.recurrent_lm_experiment --steps 800
-      - name: Benchmark single-example CPU inference
+      - name: Compare batch-one inference and autoregressive generation
         working-directory: UNIVERSAL_AI
-        run: |
-          python -m training.inference_benchmark --context-length 16 --warmup 100 --iterations 500
-          python -m training.inference_benchmark --context-length 32 --warmup 100 --iterations 500
+        run: python -m training.inference_benchmark --context-length 32 --warmup 100 --iterations 500 --generated-bytes 32
       - name: Run mechanism experiment tests
         working-directory: UNIVERSAL_AI/experiments
         run: python -m unittest discover -s . -p 'test_mechanisms.py' -v
@@ -60,8 +58,6 @@ jobs:
         run: |
           python structured_sparse_updates.py --output structured_sparse_results.json > /dev/null
           python -c "import json; d=json.load(open('structured_sparse_results.json')); [print(r['target_density'], r['update_fraction_requested'], r['method'], 'mse=', round(r['median_validation_mse'], 6), 'gradient_fraction=', round(r['median_gradient_compute_fraction'], 4), 'write_fraction=', round(r['median_observed_write_fraction'], 4), 'seconds=', round(r['median_elapsed_seconds'], 4)) for r in d['results']]"
-
-
       - name: Run matched-budget sequence mechanism benchmark
         working-directory: UNIVERSAL_AI/experiments
         run: |
