@@ -555,3 +555,13 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - Evaluates full SAAF, the same SAAF with associative memory disabled, and a small MLP reference control on 2,048 held-out random episodes.
 - This is a direct test of whether SAAF's associative-memory mechanism is useful, distinct from the templated byte-language task. It does not test natural-language understanding.
 - The new experiment and regression test are wired into CI; results are pending.
+
+
+### 2026-12-08 — Optimised SAAF v0.1 benchmark run passed
+- CI run **47895080479** completed successfully with **59 training tests** plus benchmark/mechanism suites.
+- The original SAAF trained, passed the matched four-model comparison, passed memory ablations, and passed its PyTorch export/parity test.
+- On the same 300-update synthetic comparison, SAAF held-out cross-entropy improved from **2.4631 to 2.2841** and accuracy was **39.82%**. It still trails MLP (**0.6674 / 80.00%**) and causal convolution (**0.5319 / 81.60%**) substantially.
+- SAAF memory ablation remained negative: full memory **2.8493 / 20.85%**, no associative memory **2.7452 / 28.06%**, no novelty gate **2.8554 / 20.62%**. Associative memory is not yet justified by this language-task result.
+- Optimised hosted CPU timing at context 32: SAAF forward **1.596 ms**, repeated-window 32-byte generation **51.67 ms**, and stateful streaming 32-byte generation **2.298 ms**. MLP reference was **0.0271 ms** forward and **1.373 ms** generation. Streaming avoids the repeated-window penalty, but SAAF's forward path remains much slower. Linux host only, not Android.
+- The model's streaming state now caches normalised address keys once per stream; forward training skips intermediate output projections; the memory residual uses a squared statistic.
+- Decision remains: keep SAAF as the original research architecture, not the selected efficient production model. The next experiment directly tests random key/value recall to determine whether associative memory has a genuine algorithmic benefit.
