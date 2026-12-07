@@ -57,7 +57,8 @@ class SmaranamAdaptiveAssociativeFieldTests(unittest.TestCase):
             resumed = model.initial_state(1)
             for i in range(4):
                 _, resumed = model.step(sample[:, i], resumed)
-            resumed = type(resumed)(predictive=resumed.predictive.clone(), memory=resumed.memory.clone(),\n                                    normalized_address_keys=resumed.normalized_address_keys.clone())
+            resumed = type(resumed)(predictive=resumed.predictive.clone(), memory=resumed.memory.clone(),
+                                    normalized_address_keys=resumed.normalized_address_keys.clone())
             for i in range(4, 8):
                 resumed_logits, resumed = model.step(sample[:, i], resumed)
         self.assertTrue(torch.allclose(uninterrupted_logits, resumed_logits, atol=1e-6, rtol=1e-6))

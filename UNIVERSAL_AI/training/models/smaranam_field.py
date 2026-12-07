@@ -58,7 +58,8 @@ class SmaranamAdaptiveAssociativeField(nn.Module):
         predictive = torch.zeros((batch_size, self.width), device=target_device, dtype=self.byte_codes.dtype)
         memory = torch.zeros((batch_size, self.memory_slots, self.width),
                              device=target_device, dtype=self.byte_codes.dtype)
-        return AssociativeFieldState(predictive=predictive, memory=memory,\n                                    normalized_address_keys=F.normalize(self.address_keys, dim=-1))
+        return AssociativeFieldState(predictive=predictive, memory=memory,
+                                    normalized_address_keys=F.normalize(self.address_keys, dim=-1))
 
     def step(self, byte_ids: torch.Tensor, carry: AssociativeFieldState) -> tuple[torch.Tensor, AssociativeFieldState]:
         if byte_ids.ndim != 1:
