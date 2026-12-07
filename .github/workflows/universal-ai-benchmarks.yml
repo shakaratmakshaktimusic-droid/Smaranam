@@ -64,6 +64,9 @@ jobs:
       - name: Run SAAF associative-memory ablations
         working-directory: UNIVERSAL_AI
         run: python -m training.saaf_ablation_experiment --steps 200
+      - name: Sweep SAAF width, memory capacity and learning rate
+        working-directory: UNIVERSAL_AI
+        run: python -m training.saaf_hyperparameter_sweep --steps 400
       - name: Compare batch-one inference and autoregressive generation
         working-directory: UNIVERSAL_AI
         run: python -m training.inference_benchmark --context-length 32 --warmup 100 --iterations 500 --generated-bytes 32
