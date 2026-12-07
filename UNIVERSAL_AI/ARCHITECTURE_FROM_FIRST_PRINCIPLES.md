@@ -95,3 +95,32 @@ A smaller model that loses essential reasoning is not a win. A faster model that
 **No winning architecture selected.** The evidence supports investigating native compact architectures, especially deep-and-thin/shared-embedding/GQA designs and memory-first sequence/context approaches. It does not yet justify inventing a wholly new neural architecture before reproducing baselines and defining training/evaluation resources.
 
 The first implementation-ready output is the benchmark schema and validator in benchmarks/. Physical Android evidence remains pending.
+
+## 8. Verified compact reasoning candidate: MobileLLM-R1 (research-only baseline)
+
+The official MobileLLM-R1 repository reports:
+- 140M, 360M and 950M variants, all text-in/text-out.
+- Shared token embeddings; 4K base and 32K post-trained context variants.
+- The 140M / 360M / 950M architectures use 15 / 15 / 22 layers respectively.
+- Its published benchmark table reports substantial gains for the 360M and 950M reasoning variants over several similarly sized compact baselines on MATH500 and GSM8K. These are the authors' reported results, not independently reproduced measurements by this project.
+- Its published training recipe is large: pretraining phases use 16 nodes × 8 GPUs and multi-trillion-token data; mid-training and SFT also use substantial GPU resources. This is not a realistic training recipe for our current resources.
+- **License blocker:** the official repository's LICENSE is the FAIR Noncommercial Research License. It expressly restricts use of the materials and outputs to noncommercial research uses. Therefore do not ship these weights, derivatives or their outputs in a distributed/commercial Smaranam product unless a suitable separate permission/license is obtained. Use only as a research reference/baseline after reviewing the terms.
+
+Sources:
+- Official repository and model architecture/training/results: https://github.com/facebookresearch/MobileLLM-R1
+- Official license: https://github.com/facebookresearch/MobileLLM-R1/blob/main/LICENSE
+
+### Decision
+MobileLLM-R1 is valuable evidence that carefully designed sub-billion models can have meaningful reasoning ability, and its 140M/360M variants deserve technical study. It is **not** preselected as our model and is **not** approved for product integration. Its training recipe also reinforces why we should not promise to pretrain a competitive foundation model from scratch with current resources.
+
+## 9. Candidate selection rule
+
+Do not select solely by benchmark leaderboard or parameter count. Every candidate must pass:
+1. License and redistribution review for weights, code, tokenizer, datasets and teacher-generated data.
+2. Checkpoint provenance and reproducible hash.
+3. Runtime conversion and operator coverage on Android.
+4. Same-device measurement of peak PSS, cold/warm start, TTFT, decode latency, energy and sustained thermal behavior.
+5. Held-out task quality, multilingual robustness, tool-use reliability and refusal/uncertainty behavior.
+6. Foreground app responsiveness under realistic multitasking.
+
+A model can be excellent research evidence yet unusable in the final product because of license, memory, runtime or quality constraints.
