@@ -136,7 +136,8 @@ class LocalWindowAttentionModel(nn.Module):
         self.register_buffer("allowed_mask", allowed, persistent=False)
         self.register_buffer("distance_index", distance.clamp(0, window - 1), persistent=False)
 
-    def forward(self, bits: torch.Tensor) -> torch.Tensor:
+    def forward_dense_reference(self, bits: torch.Tensor) -> torch.Tensor:
+        """Dense masked implementation retained as a numerical reference."""
         length = bits.shape[1]
         embedded = self.embedding(bits)
         q, k, v = self.query(embedded), self.key(embedded), self.value(embedded)
@@ -148,6 +149,30 @@ class LocalWindowAttentionModel(nn.Module):
         weights = torch.softmax(scores, dim=-1)
         hidden = torch.tanh(self.context(weights @ v))
         return self.output(hidden)
+
+    def forward_local_window(self, bits: torch.Tensor) -> torch.Tensor:
+        """Compute each query against only its permitted causal window."""
+        length = bits.shape[1]
+        embedded = self.embedding(bits)
+        q, k, v = self.query(embedded), self.key(embedded), self.value(embedded)
+        outputs = []
+        scale = q.shape[-1] ** 0.5
+        for position in range(length):
+            start = max(0, position - self.window + 1)
+            span = position - start + 1
+            query = q[:, position:position + 1, :]
+            local_keys = k[:, start:position + 1, :]
+            local_values = v[:, start:position + 1, :]
+            scores = (query @ local_keys.transpose(-2, -1)) / scale
+            bias = self.relative_bias[:span].flip(0)
+            weights = torch.softmax(scores + bias.view(1, 1, span), dim=-1)
+            context = weights @ local_values
+            hidden = torch.tanh(self.context(context))
+            outputs.append(self.output(hidden))
+        return torch.cat(outputs, dim=1)
+
+    def forward(self, bits: torch.Tensor) -> torch.Tensor:
+        return self.forward_local_window(bits)
 
 
 def parameter_count(model: nn.Module) -> int:
