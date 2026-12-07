@@ -8,21 +8,39 @@ from typing import Any
 import torch
 
 
-def save_checkpoint(path: str | Path, *, model: torch.nn.Module, optimizer: torch.optim.Optimizer,
-                    step: int, config: dict[str, Any], metadata: dict[str, Any],
-                    rng_state: dict[str, Any] | None = None) -> None:
+def save_checkpoint(
+    path: str | Path,
+    *,
+    model: torch.nn.Module,
+    optimizer: torch.optim.Optimizer,
+    step: int,
+    config: dict[str, Any],
+    metadata: dict[str, Any],
+    rng_state: dict[str, Any] | None = None,
+) -> None:
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(destination.suffix + ".tmp")
-    payload = {"format_version": 1, "step": int(step), "model_state": model.state_dict(),
-               "optimizer_state": optimizer.state_dict(), "config": config, "metadata": metadata,\n               "rng_state": rng_state or {}}
+    payload = {
+        "format_version": 1,
+        "step": int(step),
+        "model_state": model.state_dict(),
+        "optimizer_state": optimizer.state_dict(),
+        "config": config,
+        "metadata": metadata,
+        "rng_state": rng_state or {},
+    }
     torch.save(payload, temporary)
     os.replace(temporary, destination)
 
 
-def load_checkpoint(path: str | Path, *, model: torch.nn.Module,
-                    optimizer: torch.optim.Optimizer | None = None,
-                    map_location: str | torch.device = "cpu") -> dict[str, Any]:
+def load_checkpoint(
+    path: str | Path,
+    *,
+    model: torch.nn.Module,
+    optimizer: torch.optim.Optimizer | None = None,
+    map_location: str | torch.device = "cpu",
+) -> dict[str, Any]:
     payload = torch.load(path, map_location=map_location, weights_only=True)
     if payload.get("format_version") != 1:
         raise ValueError("Unsupported checkpoint format")
