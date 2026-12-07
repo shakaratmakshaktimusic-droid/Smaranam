@@ -278,7 +278,9 @@ A gated recurrent state mechanism with exactly 178 parameters was compared again
 
 The dense masked local-attention computation has been replaced by a vectorised indexed-window implementation; dense-reference equivalence tests passed in CI run **47869250475**. The analytical MAC estimate at length 64 falls from 304,896 to 16,128, but host training time was about 1.0–1.04 s versus about 0.42 s for dense attention in a separate earlier run. This is not a controlled timing comparison and does not establish an efficiency gain.
 
-Next: run dense and local forward/training timing side-by-side in one process, then stop spending disproportionate effort on toy kernels and implement the first small, randomly initialised byte-level next-token model using the existing training engine. Treat it as a baseline/control, not the chosen architecture. No architecture selection.
+The same-process forward comparison completed in CI run **47869868258**: dense masked attention median 0.674 ms / p95 0.726 ms; vectorised local window median 0.762 ms / p95 0.794 ms at batch 32, length 64. The local kernel is about 13% slower at the median despite ~18.9× fewer estimated MACs. Keep dense attention as the current PyTorch CPU control; the local kernel is not an efficiency win on this host.
+
+The first randomly initialised byte-level next-token baseline is now implemented in `training/models/byte_context_mlp.py`, with an end-to-end smoke experiment and CI tests. CI run **47870210897** has passed its training-engine tests and 300-step baseline smoke step; the full workflow is still running. Next: inspect the baseline metrics, then measure data efficiency, checkpoint size and CPU inference/memory. Treat it as a reference control, not the chosen architecture.
 
 
 ## 19. First from-scratch byte-model baseline — 2026-12-07
