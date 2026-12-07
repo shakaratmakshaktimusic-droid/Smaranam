@@ -179,6 +179,22 @@ def parameter_count(model: nn.Module) -> int:
     return sum(parameter.numel() for parameter in model.parameters())
 
 
+def estimate_forward_macs(mechanism: str, length: int, attention_window: int = 8) -> int:
+    """Analytical multiply-accumulate estimate for one inference sequence.
+
+    Counts matrix/vector multiply-accumulates only; excludes nonlinearities,
+    softmax, elementwise operations, indexing, memory traffic and runtime overhead.
+    """
+    if mechanism == "recurrent_state":
+        return 154 * length
+    if mechanism == "gated_recurrent_state":
+        return 160 * length
+    if mechanism == "local_window_attention":
+        attended_pairs = sum(min(position + 1, attention_window) for position in range(length))
+        return 156 * length + 12 * attended_pairs
+    raise ValueError(f"unknown mechanism: {mechanism}")
+
+
 def build_model(mechanism: str, settings: Settings) -> nn.Module:
     if mechanism == "recurrent_state":
         return RecurrentStateModel(hidden=11)
@@ -253,6 +269,10 @@ def benchmark(settings: Settings = Settings()) -> dict:
                     "median_loss": statistics.median(v["loss"] for v in vals),
                     "median_accuracy": statistics.median(v["accuracy"] for v in vals),
                     "median_active_accuracy": statistics.median(v["active_accuracy"] for v in vals),
+                    "estimated_forward_macs_per_sequence": estimate_forward_macs(
+                        mechanism, length, settings.attention_window
+                    ),
+                    "parameter_bytes_fp32": 178 * 4,
                 })
             rows.append({
                 "task": task, "mechanism": mechanism, "parameter_count": trials[0]["parameter_count"],
