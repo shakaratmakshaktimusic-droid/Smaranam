@@ -85,3 +85,42 @@ These hypotheses require experiments. They are not claims of novelty or proven i
 
 ## Next experiment/research action
 Build a candidate matrix with at least 3 alternatives per workstream, including quality evidence, parameter/model size, actual downloadable artifact size, runtime, physical device results, supported languages/modalities, license, and known limitations. No winner is chosen until the matrix and baseline tests exist.
+
+
+## 7. Unified multimodal prior art — key result for the user's shared-components hypothesis
+
+The user's hypothesis is that image recognition, video understanding, file understanding, speech, text reasoning/chat and image generation contain common intelligence functions that should be shared rather than implemented as fully separate systems.
+
+The targeted prior-art scan confirms that this is a legitimate and already active research direction:
+- **Perceiver (ICML 2021):** compresses high-dimensional inputs through a small latent bottleneck and was evaluated across image, audio, video and point-cloud tasks. The paper explicitly describes reducing high-dimensional inputs before deeper processing.
+- **ImageBind (CVPR 2023):** aligns six modalities into a joint embedding space and supports cross-modal retrieval/transfer.
+- **OneLLM (CVPR 2024):** aligns eight modalities to language through a unified multimodal encoder/projection framework.
+- **Emu3 (Nature, published 28 January 2026):** uses a shared discrete token space and one autoregressive next-token model for text, images and video, supporting both perception and generation.
+
+Sources:
+- Perceiver: https://proceedings.mlr.press/v139/jaegle21a/jaegle21a.pdf
+- ImageBind: https://ai.meta.com/research/publications/imagebind-one-embedding-space-to-bind-them-all/
+- OneLLM: https://mlanthology.org/cvpr/2024/han2024cvpr-onellm/
+- Emu3: https://www.nature.com/articles/s41586-025-10041-x
+- Unified multimodal understanding/generation survey: https://arxiv.org/abs/2505.02567
+
+**Interpretation:** The general concept of unification is proven in research; it is not correct to dismiss it as impossible. However, those papers do not prove that a unified system will automatically be faster, smaller or better on a legacy 4 GB Android device. The resource-constrained deployment question remains open and must be measured.
+
+### Refined technical hypothesis
+
+The likely best starting point is not one monolithic model. It is:
+1. Shared common substrate: task protocol, context, memory, reasoning/planning, safety, privacy, scheduler, caching and resource management.
+2. Shared semantic workspace: compact typed representations connecting entities, events, relations, timestamps, spatial references, text and provenance.
+3. Conditional modality specialists: image/audio/video encoders and speech/image generation decoders loaded only when needed.
+4. Deterministic file parsers before neural models for structured formats such as PDF, DOCX, XLSX and code; OCR/vision only for scanned or image-heavy files.
+5. A single compact reasoning core to interpret and combine specialist results.
+
+Image generation should reuse shared language/semantic conditioning but may retain a specialized latent decoder. Perception and generation are not computationally identical.
+
+### Critical experiment
+
+Compare independent pipelines (A), shared-core modular system (B), and a native unified multimodal model (C) on identical multi-task workloads. Measure total installed bytes, peak PSS/RSS, cold/warm latency, per-task quality, cross-modal consistency, energy/thermal behaviour, concurrency, failure recovery and offline operation. Count shared runtime/model/cache costs fairly.
+
+### Research artifact
+
+Added `UNIFIED_ARCHITECTURE_BLUEPRINT.md` with the proposed layer map, shared-versus-specialized matrix, low-end execution strategy, falsifiable hypotheses, ablation design, staged plan and stop/go criteria. No model has been selected, implemented or benchmarked as a result of this research.
