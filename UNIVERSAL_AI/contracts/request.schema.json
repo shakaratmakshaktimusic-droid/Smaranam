@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/universal-ai/request.schema.json",
+  "title": "Universal AI Task Request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol_version", "request_id", "task_type", "input", "deadline", "privacy_scope", "permission_scope"],
+  "properties": {
+    "protocol_version": {"const": "1.0"},
+    "request_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "task_type": {"enum": ["chat", "reasoning", "summarize", "translate", "classify", "tool_plan", "image_understanding", "audio_understanding", "video_understanding", "speech_generation", "image_generation", "document_understanding", "android_action"]},
+    "input": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["text", "typed_payload", "file_reference", "stream_reference", "structured_data"]}, "text": {"type": ["string", "null"]}, "payload_ref": {"type": ["string", "null"]}, "mime_type": {"type": ["string", "null"]}, "metadata": {"type": "object"}}, "additionalProperties": false},
+    "deadline": {"type": "object", "required": ["max_latency_ms", "allow_deep_path"], "properties": {"max_latency_ms": {"type": ["integer", "null"], "minimum": 1}, "allow_deep_path": {"type": "boolean"}}, "additionalProperties": false},
+    "privacy_scope": {"enum": ["offline_only", "local_only", "explicit_network_allowlist"]},
+    "permission_scope": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "provenance_required": {"type": "boolean", "default": true},
+    "streaming": {"type": "boolean", "default": true},
+    "cancellation_handle": {"type": ["string", "null"]},
+    "context_ref": {"type": ["string", "null"]},
+    "memory_scope": {"type": ["string", "null"]}
+  }
+}
