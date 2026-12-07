@@ -392,3 +392,13 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Added an end-to-end experiment using the same 409/103 compositional split as the MLP baseline, with checkpoint save/reload equality and a generation smoke check.
 - Added model shape, generation and training tests. CI run **47888893690** is installing the CPU PyTorch dependency; model tests and the 800-step training experiment have not run yet.
 - Commit **00baf94df9c5e7973b1366d0392ec6cc63d7933a**. This is the first actual recurrent language-model candidate, not a selected final architecture. Next compare it against the MLP baseline on the same held-out task, parameter/compute budget, generation quality, CPU latency and memory.
+
+
+### 2026-12-07 — First recurrent model verified; matched efficiency benchmark added
+- CI run **47888893690** completed successfully. All model/training tests passed, including GRU forward shape, autoregressive generation, invalid-temperature handling, end-to-end training and exact checkpoint reload.
+- The randomly initialised 36,480-parameter ByteGRULanguageModel completed 800 updates on the 409/103 synthetic compositional split. Validation loss fell from **5.57516** to **0.37492**; full-window held-out cross-entropy was **0.34663**, with next-byte accuracy **89.77%**.
+- The matched MLP experiment reached validation loss **0.39910** with 35,392 parameters. The GRU's modest numerical advantage is not enough to establish a meaningful capability win; task is synthetic and the training configurations are not yet fully matched. Neither model is selected.
+- Replaced the MLP-only microbenchmark with a same-process, one-thread, batch-one comparison of MLP and GRU at context 32. It measures forward median/p95 and 32-byte autoregressive generation median/p95 and throughput proxy. Model parameter storage is reported separately from runtime RAM.
+- Updated CI to run this comparison. New workflow result will be inspected before accepting any efficiency claim.
+- Host measurements are not Android measurements. No Android runtime, low-end device latency, PSS, energy or thermal result has been established.
+- Next: verify the matched benchmark, then move beyond synthetic templated text to a licensed, document-separated corpus and evaluate held-out language modelling. Build an Android inference prototype only after selecting a portable runtime based on measured model compatibility and device-tier constraints.
