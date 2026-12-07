@@ -354,3 +354,11 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - At length 64, estimated MACs fall from 304,896 (dense masked) to 16,128 (local window). This is a mathematical estimate, not measured energy or latency.
 - Host training time for local attention was about 1.0–1.04 s per task/seed, versus about 0.42 s for dense attention in a prior run. Because these are separate CI runs, this is only a warning signal, not a controlled A/B. The local kernel is not yet accepted as faster.
 - Next: perform same-process dense-versus-local forward/training timing, then move focus to the first real from-scratch byte-level language-model baseline. No architecture selection.
+
+
+### 2026-12-07 — First own-model training baseline implemented
+- Added `training.models.ByteContextMLP`: a 27,072-parameter fixed-context byte predictor with random initialisation and no pretrained weights.
+- Added `training.smoke_experiment` to train on a tiny original synthetic corpus, verify held-out loss reduction, save/reload the checkpoint, and check exact CPU inference-output equality.
+- Added model and end-to-end smoke tests, plus a CI step that runs a 300-update training proof. This is a reference baseline only, not the chosen architecture or a capable general-purpose language model.
+- Commit **428f65c51f58ee8aa6e905ed2a4884ff66e7b2ab**; CI run **47870210897** is in progress.
+- The same-process dense-versus-local attention forward-latency comparison was also added; CI run **47869868258** is still running. Use measured results before deciding whether the local kernel is worthwhile.
