@@ -197,8 +197,9 @@ def benchmark(settings: Settings = Settings()) -> dict:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--steps", type=int, default=600)
     args = parser.parse_args()
-    result = benchmark()
+    result = benchmark(Settings(steps=args.steps))
     rendered = json.dumps(result, indent=2)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
