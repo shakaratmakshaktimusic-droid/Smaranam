@@ -189,8 +189,9 @@ def estimate_forward_macs(mechanism: str, length: int, attention_window: int = 8
     if mechanism == "gated_recurrent_state":
         return 160 * length
     if mechanism == "local_window_attention":
-        attended_pairs = sum(min(position + 1, attention_window) for position in range(length))
-        return 156 * length + 12 * attended_pairs
+        # The vectorised kernel computes a fixed-width gathered window at each position;
+        # masked prefix slots are still included in the arithmetic estimate.
+        return 156 * length + 12 * length * attention_window
     raise ValueError(f"unknown mechanism: {mechanism}")
 
 
