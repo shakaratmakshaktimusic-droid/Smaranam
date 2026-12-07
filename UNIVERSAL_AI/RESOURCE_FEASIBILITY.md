@@ -108,3 +108,10 @@ If a capability fails on T0, quantify the failure and test a reduced mode or str
 **NO-GO** for frontier-scale pretraining, promises of full flagship-quality capability on every 4 GB phone, or claims of complete performance before physical measurements.
 
 This is a staged engineering project with a credible path to useful capability—not a guarantee that every ambitious feature will fit every device.
+
+
+## Controlling correction — 2026-12-07
+
+This document's earlier recommendation to reuse pretrained open models and use teacher distillation is **superseded**. The controlling project requirement is to develop the project's own model architecture and weights from random initialisation. No pretrained checkpoint may become the foundation and no teacher/distillation route is allowed unless the user explicitly approves a change.
+
+The resource inventory and compute constraints in this document remain relevant: current resources support research, software work, CI and small CPU experiments, but do not establish the ability to train a frontier-scale model. Read RESEARCH_TO_IMPLEMENTATION_MASTER_PLAN.md for the current research programme and permitted implementation path. Existing models may be studied as prior art, but are not the default implementation blueprint or training teachers.
