@@ -37,6 +37,14 @@ def make_targets(bits: torch.Tensor, task: str) -> torch.Tensor:
         return torch.bitwise_xor(bits, previous)
     if task == "running_parity":
         return torch.remainder(torch.cumsum(bits, dim=1), 2)
+    if task.startswith("delayed_copy_"):
+        delay = int(task.rsplit("_", 1)[1])
+        if delay < 1:
+            raise ValueError("delay must be positive")
+        targets = torch.zeros_like(bits)
+        if delay < bits.shape[1]:
+            targets[:, delay:] = bits[:, :-delay]
+        return targets
     raise ValueError(f"unknown task: {task}")
 
 
@@ -158,7 +166,7 @@ def run_one(mechanism: str, task: str, seed: int, settings: Settings) -> dict:
 
 def benchmark(settings: Settings = Settings()) -> dict:
     rows = []
-    for task in ("local_xor", "running_parity"):
+    for task in ("local_xor", "running_parity", "delayed_copy_4", "delayed_copy_12"):
         for mechanism in ("recurrent_state", "local_window_attention"):
             trials = [run_one(mechanism, task, seed, settings) for seed in settings.seeds]
             eval_summary = []
