@@ -370,3 +370,11 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Audit found that before/after validation losses were sampled from different random validation windows. The training engine now restores the evaluation sampler state before the second measurement, so both losses use exactly the same held-out windows. A regression test checks this invariant.
 - Added a disjoint compositional split: 409 training and 103 held-out subject–verb–object combinations; all individual components occur in both partitions. This tests recombination beyond repeated sentence memorisation, while remaining a synthetic diagnostic.
 - Latest CI run **47873239816** is validating the compositional experiment and fixed-window evaluation. Physical Android performance remains unmeasured. No architecture is selected.
+
+
+### Compositional generalisation result — CI run 47873239816
+- Full benchmark workflow passed, including the held-out composition run, all unit tests, structured sparse-gradient benchmark and sequence comparison.
+- On 409 training and 103 unseen subject–verb–object combinations (all component words represented in both partitions), ByteContextMLP validation cross-entropy fell from **5.59812** to **0.39910** over 500 updates.
+- This is evidence of non-trivial recombination in a controlled templated corpus, but not natural-language understanding, robust reasoning or broad generalisation. The model has a 32-byte fixed context and 35,392 parameters.
+- The training engine's before/after validation measurement now reuses identical sampled validation windows; a regression test verifies the sampler state is identical.
+- Added training/inference_benchmark.py to measure batch-1 CPU latency, p95, throughput proxy, parameter bytes and process RSS deltas at context lengths 16 and 32. CI run **47874085103** is pending.
