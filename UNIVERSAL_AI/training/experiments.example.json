@@ -1,0 +1,24 @@
+{
+  "experiment_id": "tiny-byte-smoke",
+  "hypothesis": "A tiny randomly initialised predictor can reduce held-out next-byte loss on a deterministic toy corpus.",
+  "entrypoint": "training.smoke_experiment.run",
+  "dataset_card": "DATASET_CARD_SYNTHETIC_TOY.md",
+  "seed": 17,
+  "budgets": {
+    "max_runtime_seconds": 120,
+    "max_steps": 200,
+    "max_ram_mb": 1024,
+    "max_disk_mb": 128
+  },
+  "metrics": [
+    "train_loss",
+    "validation_loss",
+    "parameter_count",
+    "wall_time_seconds"
+  ],
+  "acceptance": [
+    "Held-out loss decreases on the fixed synthetic validation split."
+  ],
+  "network_access": false,
+  "requires_human_approval": true
+}
