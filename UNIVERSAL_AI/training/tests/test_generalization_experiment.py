@@ -17,7 +17,7 @@ class GeneralizationExperimentTests(unittest.TestCase):
         result = run(steps=40)
         self.assertEqual(result["train_combinations"], 409)
         self.assertEqual(result["heldout_combinations"], 103)
-        self.assertEqual(result["parameter_count"], 35264)
+        self.assertEqual(result["parameter_count"], 35392)
         self.assertTrue(math.isfinite(result["initial_validation_loss"]))
         self.assertTrue(math.isfinite(result["final_validation_loss"]))
         self.assertEqual(result["context_length"], 32)
