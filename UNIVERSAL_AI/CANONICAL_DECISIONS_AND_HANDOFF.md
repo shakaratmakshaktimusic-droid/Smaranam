@@ -202,3 +202,14 @@ A tiny proof is only evidence that the training pipeline works. It is not the in
 - Efficiency is total lifetime cost: acquisition/training, updates, inference, memory, data movement, coordination, recovery, latency, energy, heat and background overhead.
 - Do not equate fewer parameters, brain inspiration, sparse activity, compression or a paper-reported result with proven practical efficiency.
 - Current action: construct primary-source research matrix and falsifiable mechanism-level experiments before any architecture decision. Existing code and benchmark infrastructure may be retained as tools, but must not constrain the new research direction.
+
+
+## 2026-12-07 — Research-to-implementation master plan (controlling)
+- Read [RESEARCH_TO_IMPLEMENTATION_MASTER_PLAN.md](RESEARCH_TO_IMPLEMENTATION_MASTER_PLAN.md) first for the current research method and implementation sequence.
+- The user's instruction is to redefine the underlying computational method through sustained, critical, cross-disciplinary research and repeated practical experiments—not to choose a conventional architecture or shrink an existing model.
+- No architecture family is selected. Existing neural, symbolic, dynamical, probabilistic, algorithmic, evolutionary, neuromorphic and hybrid paradigms are research material only.
+- Project model architecture and weights must be developed from random initialisation. Pretrained checkpoints are not the foundation; no teacher-model distillation or training on third-party model outputs unless the user explicitly approves.
+- Earlier RESOURCE_FEASIBILITY.md, OWN_MODEL_DEVELOPMENT.md and ARCHITECTURE_FROM_FIRST_PRINCIPLES.md contained suggestions to reuse pretrained checkpoints or optionally distil from teachers. Those suggestions are superseded by the new master plan; the resource/compute assessment remains relevant, but not its pretrained-model route.
+- Research has surfaced important negative findings. Forward-Forward's original preliminary paper reports slower learning and worse performance on several toy problems; predictive coding has theoretical and flexibility benefits but no demonstrated universal efficiency advantage; SNN sparsity is not equivalent to measured hardware energy savings; universal induction has computability limits.
+- Immediate next step: build a primary-source evidence matrix, then choose the two highest-information mechanism-isolating CPU experiments. No model architecture or system blueprint is to be chosen first.
+- User requests short chat updates; substantial research and progress should be committed to files rather than long conversational explanations.
