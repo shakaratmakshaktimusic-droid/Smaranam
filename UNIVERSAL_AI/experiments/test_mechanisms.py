@@ -3,15 +3,24 @@ from reuse_vs_recompute import make_workload, run_once
 from sparse_vs_dense_updates import Settings, run_one
 from bounded_cache_reuse import BoundedLRU, make_trace, run_trace
 from structured_sparse_updates import Settings as StructuredSettings, run_one as run_structured
-from sequence_mechanism_comparison import (Settings as SequenceSettings, RecurrentStateModel, LocalWindowAttentionModel, make_batch, make_targets, parameter_count)
+from sequence_mechanism_comparison import (Settings as SequenceSettings, RecurrentStateModel, GatedRecurrentStateModel, LocalWindowAttentionModel, make_batch, make_targets, parameter_count)
 
 
 class MechanismExperimentTests(unittest.TestCase):
     def test_sequence_mechanisms_have_exactly_matched_parameter_counts(self):
         recurrent = RecurrentStateModel()
+        gated = GatedRecurrentStateModel(hidden=8)
         attention = LocalWindowAttentionModel(width=6, window=8)
         self.assertEqual(parameter_count(recurrent), 178)
+        self.assertEqual(parameter_count(gated), 178)
         self.assertEqual(parameter_count(attention), 178)
+
+    def test_gated_recurrent_model_preserves_sequence_shape(self):
+        torch = __import__("torch")
+        model = GatedRecurrentStateModel(hidden=8)
+        output = model(torch.randint(0, 2, (3, 17)))
+        self.assertEqual(tuple(output.shape), (3, 17, 2))
+        self.assertTrue(torch.isfinite(output).all())
 
     def test_sequence_task_generators_are_deterministic_and_well_shaped(self):
         a = make_batch(4, 12, "running_parity", __import__("torch").Generator().manual_seed(91))
