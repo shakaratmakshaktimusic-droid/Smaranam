@@ -329,3 +329,11 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Initial 180-step CI run **47860981571** passed. Recurrent state reached 100% local-XOR accuracy; local attention reached about 76%. Neither learned running parity (about 52% at length 64).
 - The result is inconclusive for long-range state learning. Increased the matched training budget to 600 updates; rerun **47861279339** is pending.
 - Do not interpret the toy results as a model architecture selection or evidence of language/reasoning capability.
+
+
+### Sequence mechanism CI result — 2026-12-07
+- CI run **47861279339** passed the complete workflow, including the 600-step sequence comparison.
+- At 178 parameters per model, the recurrent state mechanism reached 100% held-out accuracy on both local XOR and running parity at lengths 24 and 64.
+- Local-window attention reached 97.36% / 98.96% on local XOR but 53.87% / 51.39% on running parity. Its eight-token window cannot access the full prefix needed for parity.
+- Median training time was about 1.0 s recurrent versus 0.51 s local attention on GitHub CPU. This is an implementation-specific host timing, not Android efficiency evidence.
+- Keep both as research controls: recurrence preserved long-range state; local attention was faster and strong on local structure. Extend task families, noise, delayed dependencies and seeds before any architecture decision.
