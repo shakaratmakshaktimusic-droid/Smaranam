@@ -187,3 +187,53 @@ A "unified intelligence" milestone requires at minimum:
 - Emu3 (Nature, 28 Jan 2026): https://www.nature.com/articles/s41586-025-10041-x
 - Unified multimodal understanding and generation survey (2025): https://arxiv.org/abs/2505.02567
 - Efficient multimodal LLM survey (2025): https://doi.org/10.1007/s44267-025-00099-6
+
+
+## 8. Stable contracts for continuous lightweight upgrades
+
+The system must be evolvable without becoming a collection of tightly coupled experiments. Keep the following boundaries stable and versioned:
+
+| Contract | Stable responsibility | Replaceable implementation examples |
+|---|---|---|
+| Request/task protocol | Typed request, cancellation, deadlines, provenance and result status | Fast classifier, deterministic parser, learned router |
+| Model execution contract | Token/embedding input, streaming output, cache handles, resource estimates and cancellation | Dense decoder, recurrent core, conditional model |
+| Tokenizer contract | Versioned token IDs, encode/decode and special-token metadata | Different tokenizer only through explicit migration |
+| Modality contract | Typed semantic observations with source/time/confidence and bounded payload references | Vision/audio/video encoders and OCR/ASR |
+| Generation contract | Typed generation request, constraints, progress and output metadata | Speech/image/video decoders |
+| Memory contract | Scoped read/write/search, provenance, expiry, deletion and consent | Local key-value, vector, graph, file-backed stores |
+| Runtime contract | Load, warm, execute, measure, unload and report supported operators | LiteRT, ExecuTorch, llama.cpp, native kernels |
+| Tool/action contract | Declared Android action, permissions, preconditions, confirmation, result and rollback | Intents, AccessibilityService and platform APIs |
+| Policy/provenance contract | Versioned policy decisions, evidence classes and audit trail | Scriptural corpus packs, classifiers, policy evaluators |
+
+### 8.1 Compatibility and manifest rules
+
+Every independently replaceable module must publish a small manifest containing:
+- module identifier and semantic version;
+- required contract/API version and supported optional features;
+- artifact hashes, model/tokenizer compatibility and licence identifier;
+- supported device/ABI/backend/operator requirements;
+- declared installed-size, peak-RAM, idle-RAM, latency and energy envelope;
+- offline/network behaviour and data-access permissions;
+- migration requirements and rollback target.
+
+No module may silently change shared data formats, token IDs, safety policy, memory meaning or Android permission scope.
+
+### 8.2 Non-disruptive upgrade process
+
+1. Keep the current known-good module as the active implementation.
+2. Install the candidate side-by-side in an isolated test slot.
+3. Run contract tests, golden task tests, privacy tests, failure injection and resource benchmarks.
+4. Compare against the current module on the same workload and device tier.
+5. Promote only if required quality floors hold and resource ceilings are not exceeded.
+6. Migrate persisted state only through a versioned, tested adapter.
+7. Preserve a one-step rollback to the previous module and model hash.
+
+### 8.3 Fixed lightweight budgets, not hardware-driven bloat
+
+T0/T1/T2 may differ in scheduling opportunities and permitted latency/quality targets, but all tiers inherit the same principle: no larger default model and no automatic increase in background residency. Extra compute headroom can be spent on lower latency, safer verification, higher-precision arithmetic where it materially helps, or bounded parallelism—not on uncontrolled model growth.
+
+### 8.4 Design test
+
+A future optimisation is architecturally acceptable only if this statement remains true:
+
+**We can replace the attention implementation, quantization format, memory manager, modality encoder or inference backend without rewriting the task protocol, user memory, safety rules, Android tool contracts or existing app integration.**
