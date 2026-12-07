@@ -87,3 +87,19 @@ Thresholds must be set per task after baseline runs. Do not invent arbitrary sco
 - **Accepted:** all milestone gates pass.
 
 Never use these labels interchangeably.
+
+
+## 7. Responsiveness and low-overhead requirements
+
+Speed and negligible practical resource impact are first-class acceptance dimensions. For each device/workload, add:
+- Time to first useful output/token and time to first audio/image preview where applicable.
+- Inter-token latency, tokens/second and end-to-end completion time.
+- Incremental idle RAM, background CPU activity and battery drain.
+- UI frame stability/jank while inference runs.
+- Model cold-load, warm-load, unload/reclaim and cache behaviour.
+- Sustained throughput, temperature rise, throttle onset and energy per task.
+- Quality at the same task difficulty; no speed result counts if quality falls below the declared floor.
+
+Run short-chat and repeated-session workloads in addition to isolated model calls. Report median/p90, cold/warm and sustained results. A fast first request followed by thermal slowdown is not acceptable.
+
+Numeric targets are set after measuring each physical device's baseline and available headroom. "Negligible" is an aspiration; nonzero compute, memory, energy and heat are unavoidable. The goal is low enough incremental cost that normal phone use remains responsive and unaffected.
