@@ -36,3 +36,19 @@ python -m unittest discover -s . -p 'test_mechanisms.py' -v
 
 ## Decision rule
 Do not choose a model family from this comparison. Look for repeatable quality/resource trade-offs across multiple sequence generators and task families. A mechanism that wins one task and loses another may be useful only as part of a later measured heterogeneous system; integration overhead must then be tested against simpler single-mechanism controls.
+
+
+## Initial equal-budget pilot — 180 updates, 3 seeds
+
+The first CI run used 178 parameters per mechanism, 180 updates, 32 examples per batch and 24 input symbols per training sequence (138,240 input symbols per seed). It completed successfully.
+
+| Task | Mechanism | Median training seconds | Accuracy at length 24 | Accuracy at length 64 |
+|---|---|---:|---:|---:|
+| Local XOR | Recurrent state | 0.597 | 1.0000 | 1.0000 |
+| Local XOR | Local-window attention | 0.246 | 0.7679 | 0.7555 |
+| Running parity | Recurrent state | 0.592 | 0.5628 | 0.5186 |
+| Running parity | Local-window attention | 0.246 | 0.5397 | 0.5169 |
+
+**Interpretation:** the recurrent model learned the local XOR task in this budget; the tiny attention model did not reach the same quality. Neither model learned running parity reliably—the longer-sequence accuracy was near chance. This is not evidence that recurrent models cannot learn parity; it shows that this particular cell, optimiser and training budget did not solve it. The parity task remains unresolved.
+
+To avoid prematurely concluding from an undertrained pilot, the next CI run increases the training budget to 600 updates while preserving equal parameters, data exposure per update, optimiser and seeds across mechanisms. Compare the extra training cost with quality gains, not just the final score.
