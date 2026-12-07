@@ -51,7 +51,7 @@ class BenchmarkValidatorTests(unittest.TestCase):
     def test_physical_evidence_requires_device_identity(self):
         item = copy.deepcopy(BASE)
         item["evidence_level"] = "physical_android_measured"
-        self.assertTrue(any("physical device model" in e for e in validate(item)))
+        self.assertTrue(any("physical device total RAM" in e for e in validate(item)))
 
 if __name__ == "__main__":
     unittest.main()
