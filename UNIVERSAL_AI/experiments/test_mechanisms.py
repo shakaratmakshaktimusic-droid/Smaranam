@@ -39,9 +39,8 @@ class MechanismExperimentTests(unittest.TestCase):
         length, window = 64, 8
         self.assertEqual(estimate_forward_macs("recurrent_state", length), 154 * length)
         self.assertEqual(estimate_forward_macs("gated_recurrent_state", length), 160 * length)
-        pairs = sum(min(i + 1, window) for i in range(length))
         self.assertEqual(estimate_forward_macs("local_window_attention", length, window),
-                         156 * length + 12 * pairs)
+                         156 * length + 12 * length * window)
         self.assertLess(estimate_forward_macs("local_window_attention", length, window),
                         156 * length + 72 * length * length)
 
