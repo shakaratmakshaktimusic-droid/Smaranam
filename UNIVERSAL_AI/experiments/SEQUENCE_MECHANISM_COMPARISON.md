@@ -1,6 +1,6 @@
 # Matched-Parameter Sequence Mechanism Comparison
 
-**Status:** three-mechanism, four-task CI benchmark passed (run 47868290125). Synthetic CPU mechanism study only. No architecture decision.
+**Status:** three-mechanism, four-task CI benchmark passed (run 47868290125). A true sliding-window attention implementation and numerical-equivalence tests have been added; the updated CI run is pending. Synthetic CPU mechanism study only. No architecture decision.
 
 ## Question
 Under the same trainable parameter count, data exposure, optimiser and number of updates, how do compact recurrent state updates and a fixed-window content-attention mechanism compare on tasks with different temporal dependency structure?
@@ -144,3 +144,17 @@ The gated recurrent model also had exactly 178 trainable parameters. It was eval
 The gated update did not improve any task over the plain recurrence at this budget. It matched parity and short-delay recall, but was substantially slower in this Python/PyTorch CPU implementation and worse on 12-step recall. **Do not carry this gated cell forward as a preferred mechanism.** Retain it as a negative control.
 
 The attention implementation currently forms dense sequence-wide score matrices and masks positions outside its local window. Its nominally local information flow therefore does not yet translate into a genuinely local compute kernel. The next engineering experiment should implement a true sliding-window attention kernel and verify numerical equivalence against the dense reference, then measure the latency trade-off. This tests whether local attention's observed host-speed advantage can be improved without changing its mathematical result.
+
+
+## Sliding-window kernel and inference operation accounting — validation pending
+
+The previous local-attention forward pass constructed a full sequence-by-sequence score matrix and masked out distant positions. This preserved local information flow but still performed dense attention matrix work. It has now been replaced in the training/inference path by a query loop that computes scores only against the permitted recent window. The original dense masked path remains as `forward_dense_reference`.
+
+Tests compare local and dense outputs at sequence lengths 1, 7, 8, 9, 17 and 64 with a numerical tolerance of 1e-6. The next CI run must pass this equivalence test before any speed claim is accepted.
+
+The benchmark now reports an analytical multiply-accumulate (MAC) estimate per inference sequence:
+- Plain recurrent (11 units): 154 × sequence length.
+- Gated recurrent (8 units): 160 × sequence length.
+- Local attention (width 6): 156 × sequence length + 12 × the number of attended query-key pairs, where each query sees at most eight keys.
+
+These estimates count matrix/vector MACs only. They exclude nonlinearities, softmax, elementwise work, memory movement, Python overhead and backend kernel costs. They are not measured FLOPs, latency or energy. At length 64, the local-window formula estimates 15,792 MACs versus 304,896 for the former dense masked attention computation. Actual wall time must still be measured; the Python loop may offset some theoretical savings.
