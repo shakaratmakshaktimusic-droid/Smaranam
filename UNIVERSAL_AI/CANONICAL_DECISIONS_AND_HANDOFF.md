@@ -132,3 +132,36 @@ The branch is intentionally isolated so development can proceed without disrupti
 - No useful assistant model has yet been trained from scratch.
 - No physical low-end Android benchmark has yet been completed.
 - Resource ceilings for each target tier must be established by measurements, not guessed from total RAM.
+
+
+## 11. Explicit assistant operating instruction — never drift to model selection
+
+This is a controlling instruction for every future session and every technical decision:
+
+- The task is to **invent, implement, train and improve our own AI model/architecture**, not to choose an existing model.
+- Never recommend selecting, downloading, integrating, or adopting a third-party pretrained checkpoint as the project's foundation or default route.
+- Never quietly turn the project into "pick a small model, quantize it, and wrap it in Smaranam."
+- Existing models/papers are permitted only as sources of ideas, algorithms, mathematical insight, evaluation methodology and failure analysis. Do not treat their weights as our model.
+- No teacher model or distillation unless the user separately and explicitly approves that research direction.
+- Every core model begins with our own random initialisation and is trained through our own documented training pipeline.
+- Keep the distinctions clear: architecture design, training-engine implementation, dataset preparation, actual model training, evaluation, optimisation and Android deployment are separate activities.
+- Do not say that a training engine is itself an intelligent model. Do not claim a model has learned until a real training run and held-out evaluation demonstrate it.
+- Before proposing training scale, establish actual available compute, storage, lawful data and budget. Do not assume a GPU or cloud budget exists.
+- Start with a tiny from-scratch proof to validate the learning pipeline, then use measured experiments to develop our original architecture and progressively more capable weights.
+- If the assistant begins discussing model shortlists or checkpoint integration as the main path, stop and correct course using this document.
+
+## 12. Training strategy agreed in discussion
+
+Training and Android inference are separate phases. The model can be trained on an available suitable computer/accelerator and the project's own resulting checkpoint can later be exported and optimised for Android. GitHub is for code, configuration, records and suitable small artifacts; it is not the training compute environment and should not be treated as the storage location for large model checkpoints.
+
+Training sequence:
+1. Inventory actual hardware, available accelerator memory, storage, operating constraints and budget. Do not invent access to GPU compute.
+2. Implement a reproducible training engine and dataset pipeline.
+3. Start with a tiny byte-level next-token model using random initialisation and a small legally usable corpus.
+4. Verify loss reduction, held-out performance, checkpoint save/reload, deterministic evaluation and CPU inference.
+5. Compare original architecture hypotheses under matched parameter and training-compute budgets.
+6. Expand training data/model capability only when compute and data justify it.
+7. Add instruction tuning, reasoning, multilingual tasks, memory and multimodal training in separately evaluated stages.
+8. Export only our own trained weights to Android after the model and runtime pass quality, privacy and resource tests.
+
+A tiny proof is only evidence that the training pipeline works. It is not the intended assistant or proof of general intelligence.
