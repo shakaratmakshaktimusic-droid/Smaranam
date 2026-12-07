@@ -40,6 +40,22 @@ class TrainingEngineTests(unittest.TestCase):
             self.assertEqual(info["step"], config.steps)
             self.assertEqual(metrics["parameter_count"], sum(p.numel() for p in restored.parameters()))
 
+    def test_resume_continues_from_saved_step(self):
+        torch.manual_seed(9)
+        corpus = (b"xyzxyzxyzxyzxyzxyzxyzxyzxyzxyz" * 80)
+        splits = split_byte_corpus(corpus, validation_fraction=0.2, context_length=8)
+        model = PipelineFixtureModel()
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint = Path(directory) / "resume.pt"
+            first = TrainingConfig(steps=20, batch_size=16, context_length=8,
+                                   learning_rate=0.02, evaluation_batches=4, seed=23)
+            train_model(model, splits, first, checkpoint)
+            second = TrainingConfig(steps=35, batch_size=16, context_length=8,
+                                    learning_rate=0.02, evaluation_batches=4, seed=23)
+            metrics = train_model(model, splits, second, checkpoint, resume_from=checkpoint)
+            self.assertEqual(metrics["resumed_from_step"], 20)
+            self.assertEqual(metrics["steps"], 35)
+
     def test_data_split_is_deterministic_and_records_fingerprint(self):
         raw = b"original synthetic bytes " * 20
         first = split_byte_corpus(raw, context_length=4)
