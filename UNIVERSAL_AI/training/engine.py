@@ -71,6 +71,10 @@ def train_model(model: torch.nn.Module, splits: CorpusSplits, config: TrainingCo
             raise ValueError("Checkpoint does not contain resumable sampler state")
         train_generator.set_state(rng_state["train_generator"])
         eval_generator.set_state(rng_state["eval_generator"])
+    # Reuse exactly the same held-out windows before and after training. Without
+    # restoring this sampler state, the reported loss delta mixes learning with
+    # validation-sample variation.
+    evaluation_state = eval_generator.get_state()
     before = _loss(model, splits.validation, config, eval_generator, device)
     model.train()
     for _ in range(start_step, config.steps):
@@ -83,6 +87,7 @@ def train_model(model: torch.nn.Module, splits: CorpusSplits, config: TrainingCo
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), config.gradient_clip_norm)
         optimizer.step()
+    eval_generator.set_state(evaluation_state)
     after = _loss(model, splits.validation, config, eval_generator, device)
     metadata = {"corpus_sha256": splits.sha256, "corpus_bytes": splits.byte_count,
                 "tokenization": "raw UTF-8 bytes; token IDs 0..255",
