@@ -124,3 +124,26 @@ Compare independent pipelines (A), shared-core modular system (B), and a native 
 ### Research artifact
 
 Added `UNIFIED_ARCHITECTURE_BLUEPRINT.md` with the proposed layer map, shared-versus-specialized matrix, low-end execution strategy, falsifiable hypotheses, ablation design, staged plan and stop/go criteria. No model has been selected, implemented or benchmarked as a result of this research.
+
+
+## 8. Research: making the system genuinely fast and resource-light
+
+### New system-level evidence
+- The 2026 on-device LLM survey (published 22 May 2026) connects quantization/pruning/distillation with compilers, kernel fusion and KV-cache management. It explicitly frames evaluation as Accuracy, Latency, Energy and Memory (ALEM). Source: https://doi.org/10.1007/s10462-026-11538-1
+- mzCache (MobiCom 2026, DOI 10.1145/3795866.3844495) addresses Android multitasking memory pressure and reports 2.1–5.5x lower TTFT than storage-backed partial offload in its evaluated scenarios. Source: https://arxiv.org/abs/2609.01338
+- TierKV (2026 preprint) predicts future KV demand and allocates exact, low-rank and offloaded tiers; reports 12.5–34% less RAM-resident KV and up to 17.6x prefill throughput in its tested workloads. These numbers are workload-specific; offload can create I/O/energy overhead. Source: https://arxiv.org/abs/2609.21172
+- LiteRT CompiledModel is the current recommended API in Google documentation, with CPU/GPU/NPU selection, asynchronous execution and zero-copy buffer interoperability. Its documentation states up to 2x latency reduction in applicable scenarios; not guaranteed on every device/model. Source: https://developers.google.com/edge/litert/inference
+- SnapGen (CVPR 2025) and SnapGen++ (2026) show mobile-specific compact/few-step image-generation designs, but the published speed evidence is on modern premium devices. Sources: https://research.snap.com/publications/snapgen-taming-high-resolution-text-to-image-models-for-mobile-devices-with-efficient-architectures-and-training.html and https://snap-research.github.io/snapgenplusplus/
+
+### Engineering conclusions
+1. A small on-device model can still be slow if it is memory-bandwidth bound, reloads weights, has unsupported kernels, or triggers thermal throttling.
+2. The always-ready control plane should be tiny and deterministic. Large specialists should load only when needed.
+3. Use a fast path for common/simple tasks and a deeper path for difficult tasks, with quality-aware escalation rather than silently returning weak answers.
+4. Memory residency and restoration are as important as model compression. Avoid both permanent residency of all models and naïve full reload from flash on every task.
+5. Keep context short and retrieve relevant information; manage KV cache as a first-class subsystem.
+6. Use LiteRT CompiledModel as an early runtime candidate, not a predetermined winner; compare against another runtime and verify actual operator/accelerator support on each target.
+7. For image generation, use mobile-native few-step distilled models and adaptive capacity; do not try to fit a desktop model through quantization alone.
+8. A fast user experience can stream partial useful output early, but interface feedback must not be misrepresented as model-generated content.
+
+### Research artifact and next action
+Added `LOW_RESOURCE_HIGH_SPEED_RESEARCH.md` with evidence, architecture, priority techniques, experiments, feasibility boundaries and implementation sequence. Next create a minimal benchmark schema and harness, then compare compact text model/runtime candidates on identical workloads.
