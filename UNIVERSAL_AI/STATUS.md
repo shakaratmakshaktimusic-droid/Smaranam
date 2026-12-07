@@ -422,3 +422,11 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - CI now checks the two corpus CLI interfaces in addition to discovering and running all training tests.
 - This package is committed to the isolated research branch. Tests on the new package are pending the new CI run; no Android-device performance is claimed.
 - Rights labels are an explicit human attestation, not automated legal verification. Only add source material after checking the exact edition/translation and applicable rights.
+
+
+### 2026-12-07 — Follow-up efficiency and runtime-memory hardening
+- Removed per-forward tensor range reductions from the GRU hot path. They forced scalar synchronisation on accelerator devices; the embedding performs its native bounds check instead. Explicit prompt validation remains at generation boundaries.
+- Kept dtype validation in the forward contract and added tests for non-integer inputs, out-of-range indices, invalid prompts and non-finite sampling temperatures.
+- Extended the matched model benchmark with process RSS before construction, after construction and after inference, plus peak RSS. These are explicitly labelled host-process/runtime measurements, not model-only RAM or Android PSS.
+- Added an efficiency regression guard: do not add repeated host/device synchronisation or tensor scans to the inference hot path without measured justification.
+- This is a separate follow-up package; its CI result is pending.

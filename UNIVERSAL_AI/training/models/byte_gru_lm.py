@@ -26,7 +26,10 @@ class ByteGRULanguageModel(nn.Module):
     def forward(self, token_ids: torch.Tensor) -> torch.Tensor:
         if token_ids.ndim != 2 or token_ids.shape[1] != self.context_length:
             raise ValueError(f"expected [batch, {self.context_length}] byte IDs; got {tuple(token_ids.shape)}")
-        self._validate_byte_ids(token_ids)
+        if token_ids.dtype != torch.long:
+            raise TypeError("byte token IDs must use torch.long dtype")
+        # Embedding performs the index bounds check on the active device. Avoid
+        # tensor reductions and scalar synchronisation on every inference call.
         embedded = self.embedding(token_ids)
         _, hidden = self.recurrent(embedded)
         return self.output(hidden[-1])
@@ -34,11 +37,10 @@ class ByteGRULanguageModel(nn.Module):
     @torch.inference_mode()
     def generate(self, prompt: torch.Tensor, max_new_bytes: int = 64,
                  temperature: float = 0.0) -> torch.Tensor:
-        """Greedy (temperature=0) or sampled autoregressive byte generation.
+        """Greedy or sampled generation; short prompts are left-padded with byte 0.
 
-        Short prompts are left-padded with byte 0. This is an experimental
-        convention, not a dedicated BOS token; byte zero is also valid UTF-8
-        input data and the convention must be revisited before production.
+        Padding is provisional: byte zero is also valid input data. A dedicated
+        BOS token is required before this convention is production-ready.
         """
         if prompt.ndim != 2 or prompt.shape[0] != 1 or prompt.shape[1] < 1:
             raise ValueError("generation expects a non-empty prompt with shape [1, length]")

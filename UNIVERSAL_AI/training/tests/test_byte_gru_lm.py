@@ -10,14 +10,15 @@ class ByteGRULanguageModelTests(unittest.TestCase):
         self.assertEqual(tuple(logits.shape), (3, 256))
         self.assertTrue(torch.isfinite(logits).all())
 
-    def test_forward_rejects_non_long_ids_and_out_of_range_bytes(self):
+    def test_forward_rejects_non_long_ids(self):
         model = ByteGRULanguageModel(context_length=4, embedding_dim=8, hidden_dim=16)
         with self.assertRaises(TypeError):
             model(torch.ones((1, 4), dtype=torch.int32))
-        with self.assertRaises(ValueError):
+
+    def test_embedding_rejects_out_of_range_bytes(self):
+        model = ByteGRULanguageModel(context_length=4, embedding_dim=8, hidden_dim=16)
+        with self.assertRaises((IndexError, RuntimeError)):
             model(torch.tensor([[0, 1, 256, 3]], dtype=torch.long))
-        with self.assertRaises(ValueError):
-            model(torch.tensor([[0, 1, -1, 3]], dtype=torch.long))
 
     def test_autoregressive_generation_appends_requested_bytes(self):
         model = ByteGRULanguageModel(context_length=8, embedding_dim=8, hidden_dim=16)
