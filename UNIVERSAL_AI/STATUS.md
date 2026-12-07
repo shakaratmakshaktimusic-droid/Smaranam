@@ -30,6 +30,7 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - [x] Recorded initial on-device LLM, efficient multimodal, continual-learning, LiteRT and Android platform findings.
 - [x] Documented Android AccessibilityService, MediaProjection, foreground-service and background-execution boundaries.
 - [x] Added first candidate matrix for language models, multimodal pathways, runtimes and architecture hypotheses.
+- [x] Implemented and host-tested first controlled mechanism pilots: exact-result reuse versus recomputation, and sparse/top-k versus dense parameter updates. Results, limitations and CI tests are recorded.
 
 ## In progress — P0
 - [ ] Verify rights and authoritative editions for scripture text, every purport, Prabhupada archives and recorded material before ingestion.
@@ -68,7 +69,7 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Fix security, privacy, data-loss and build blockers immediately; group ordinary bug fixing into structured stabilization without abandoning continuous testing.
 
 ## Latest session handoff
-**Next task:** Deepen the candidate matrix with verified model cards, artifact sizes, licenses, language coverage and benchmark datasets. Then build the smallest reproducible baseline experiment (text model + runtime + host-side metrics) and CI harness. Physical-device metrics remain explicitly pending until a device test path is available.
+**Next task:** Strengthen the two mechanism pilots with bounded-cache/eviction tests and structured sparse-update comparisons at matched quality. Then compare at least two tiny, randomly initialised sequence-learning mechanisms on identical held-out synthetic tasks. No architecture is selected. Physical-device metrics remain pending.
 
 ## Session log
 ### 2026-12-07 — Foundation and first research scan
@@ -283,3 +284,11 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Important qualification: proprietary ChatGPT/Gemini training details are not fully public; do not invent internal details. Study public evidence and independently reproduce observed failure modes.
 - Key research warning: intuitively "high-quality" dataset filtering can hurt; model-aware selection showed gains in its evaluated settings. Curriculum-learning results are task-specific. Grokking shows training loss can precede generalisation. Public benchmarks may be contaminated.
 - No learning method or architecture selected. All proposed methods remain hypotheses requiring equal-budget ablations.
+
+
+### 2026-12-07 — First mechanism experiment pilots
+- Added reproducible CPU probes for exact-result memoization versus recomputation and top-k sparse versus dense parameter updates.
+- Reuse probe: observed 2.20× and 10.12× median speedups at 50% and 90% cache-hit rates in a deterministic synthetic workload; no benefit at zero hits. Cache object-size estimates were recorded.
+- Sparse-update probe: on a 10%-sparse synthetic linear target, 10% updates retained similar validation MSE while reducing counted update writes by about 90%; quality degraded as target density increased. No consistent elapsed-time gain appeared because gradients remained dense and top-k selection added overhead.
+- Added unit tests and raw machine-readable summary. These are host-only synthetic mechanism results, not AI capability or Android performance evidence.
+- Next: test bounded cache eviction and more realistic structured sparse updates; then compare tiny from-scratch sequence mechanisms under identical task and resource budgets.
