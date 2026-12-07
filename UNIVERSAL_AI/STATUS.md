@@ -345,3 +345,12 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Active delayed-copy accuracy at length 64: plain recurrent state 1.0000 for delay 4 and 0.6445 for delay 12; local attention 0.9953 for delay 4 and 0.4989 for delay 12. The long-delay recurrent result is not robust enough to claim reliable recall.
 - Added a gated recurrent state model with 8 hidden units and exactly 178 parameters, matching the 11-unit plain recurrent model and local attention. Added shape/finite-output and parameter-count tests.
 - Three-mechanism, four-task, three-seed CI run **47868290125** passed. The gated cell did not improve long-delay recall and trained substantially slower than plain recurrence; it is retained as a negative control, not a preferred mechanism. Next: implement and test a true sliding-window attention kernel against the dense masked reference. No architecture decision is made.
+
+
+### 2026-12-07 — Sliding-window attention implementation
+- Added a vectorised indexed-window attention kernel and retained the dense masked implementation as a reference.
+- Added output-equivalence tests at lengths 1, 7, 8, 9, 17 and 64. Added an analytical MAC estimate for the actual fixed-width gather implementation.
+- CI run **47869250475** passed all benchmark validator, training-engine, mechanism, structured sparse-gradient and sequence benchmark steps.
+- At length 64, estimated MACs fall from 304,896 (dense masked) to 16,128 (local window). This is a mathematical estimate, not measured energy or latency.
+- Host training time for local attention was about 1.0–1.04 s per task/seed, versus about 0.42 s for dense attention in a prior run. Because these are separate CI runs, this is only a warning signal, not a controlled A/B. The local kernel is not yet accepted as faster.
+- Next: perform same-process dense-versus-local forward/training timing, then move focus to the first real from-scratch byte-level language-model baseline. No architecture selection.
