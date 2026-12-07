@@ -590,3 +590,17 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - Added architecture-version metadata to model checkpoints.
 - Resume now rejects a mismatched architecture version before loading model weights or optimizer state. This prevents old SAAF v0.1 checkpoints from being silently resumed under the v0.2 memory equations.
 - Added tests for version metadata round-trip and mismatch rejection; generic unversioned model checkpoints retain compatibility.
+
+
+### 2026-12-08 — SAAF v0.2 passes random associative recall
+- Full workflow **47896845014** completed successfully: **62 training tests** plus baseline training, four-model comparison, SAAF ablations, width/LR sweep, key/value recall, inference benchmark and mechanism benchmarks.
+- The new random-episode task used four key/value pairs per episode, a fresh random mapping each episode, and 2,048 held-out episodes:
+  - **SAAF v0.2 with memory: 100.00% accuracy**, cross-entropy **0.00297**.
+  - Same SAAF with associative memory disabled: **6.25%**, cross-entropy **2.7861** (chance).
+  - MLP reference control: **33.25%**, cross-entropy **1.8033**.
+- This is direct evidence that the dynamic key/value memory solves this specific associative recall task. It is not natural-language reasoning evidence.
+- On the separate synthetic compositional byte-language comparison (300 updates, same corpus and context), SAAF v0.2 reached held-out CE **1.3241 / 60.29% accuracy**. MLP was **0.6674 / 80.00%** and causal convolution **0.5319 / 81.60%**. SAAF remains behind on that task.
+- Language-task ablation still favours disabling memory (full SAAF CE **2.0269 / 45.00%**; no memory **1.7725 / 49.91%**; no novelty gate **1.8697 / 46.85%**). The memory is useful for explicit key/value recall but currently interferes with byte-language prediction; this needs a routing/gating solution.
+- Best width/LR sweep: width 32, 8 slots, LR 0.005 achieved CE **1.1623 / 64.04%** after 400 updates. Width 16, 4 slots, LR 0.005 reached **1.6793 / 52.77%**. Default remains width 32 / 8 slots.
+- Hosted CPU cost at context 32: SAAF forward **6.31 ms** and stateful 32-byte generation **8.45 ms**; MLP forward **0.0518 ms** and generation **2.62 ms**. SAAF is still too slow for the low-end target without major runtime optimisation. Linux host only, not Android.
+- SAAF is now versioned **v0.2** with explicit dynamic key/value memory. Checkpoints record architecture version; resume rejects incompatible model versions. Version-safety tests are running in the next CI job.
