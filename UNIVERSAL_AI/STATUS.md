@@ -1,7 +1,7 @@
 # Universal On-Device Intelligence — Project Dashboard
 
 **Current phase:** P0 — Research foundation and technical specification  
-**Current status:** In progress  
+**Current status:** In progress — efficiency-first mechanism validation  
 **Last updated:** 2026-12-07  
 **Development branch:** `research/universal-on-device-intelligence`
 
@@ -292,3 +292,15 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Sparse-update probe: on a 10%-sparse synthetic linear target, 10% updates retained similar validation MSE while reducing counted update writes by about 90%; quality degraded as target density increased. No consistent elapsed-time gain appeared because gradients remained dense and top-k selection added overhead.
 - Added unit tests and raw machine-readable summary. These are host-only synthetic mechanism results, not AI capability or Android performance evidence.
 - Next: test bounded cache eviction and more realistic structured sparse updates; then compare tiny from-scratch sequence mechanisms under identical task and resource budgets.
+
+
+### 2026-12-07 — Efficiency-first bounded reuse experiment
+- Added `experiments/bounded_cache_reuse.py`: capacity-limited LRU cache with explicit source-version invalidation, stable/hot-set, over-capacity and changing-version traces.
+- Added correctness tests for zero-capacity recomputation, capacity bounds, LRU eviction, stale-version invalidation and cached/uncached output equivalence.
+- Added `experiments/BOUNDED_CACHE_EXPERIMENT.md` with reproduction steps and evidence limits.
+- The experiment reports hit rate, evictions, invalidations, payload-byte estimates and elapsed time. It does not claim model speedup, physical RAM savings, energy savings or Android performance.
+- GitHub Actions run triggered by the branch push; the dedicated benchmark workflow result has not yet been verified.
+- Efficiency is now the first gate for every architecture/mechanism candidate: capability quality must be evaluated jointly with latency, memory, storage, energy, thermal impact and foreground responsiveness. No feature or model gets a pass from capability alone.
+
+## Updated handoff
+**Next task:** verify the new CI run; then design a structured sparse-update experiment that avoids computing a full dense gradient, compare it with dense and element-wise top-k updates at matched quality and total compute. After that, compare at least two tiny randomly initialised sequence-learning mechanisms on identical held-out tasks and fixed resource budgets. No architecture is selected; no physical-device performance is claimed.
