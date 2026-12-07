@@ -3,7 +3,7 @@ from reuse_vs_recompute import make_workload, run_once
 from sparse_vs_dense_updates import Settings, run_one
 from bounded_cache_reuse import BoundedLRU, make_trace, run_trace
 from structured_sparse_updates import Settings as StructuredSettings, run_one as run_structured
-from sequence_mechanism_comparison import (Settings as SequenceSettings, RecurrentStateModel, LocalWindowAttentionModel, make_batch, parameter_count)
+from sequence_mechanism_comparison import (Settings as SequenceSettings, RecurrentStateModel, LocalWindowAttentionModel, make_batch, make_targets, parameter_count)
 
 
 class MechanismExperimentTests(unittest.TestCase):
@@ -19,6 +19,15 @@ class MechanismExperimentTests(unittest.TestCase):
         self.assertTrue(__import__("torch").equal(a[0], b[0]))
         self.assertTrue(__import__("torch").equal(a[1], b[1]))
         self.assertEqual(tuple(a[0].shape), (4, 12))
+
+    def test_delayed_copy_tasks_preserve_exact_offset(self):
+        torch = __import__("torch")
+        bits = torch.tensor([[1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0]])
+        short = make_targets(bits, "delayed_copy_4")
+        long = make_targets(bits, "delayed_copy_12")
+        self.assertTrue(torch.equal(short[:, 4:], bits[:, :-4]))
+        self.assertTrue(torch.equal(long[:, 12:], bits[:, :-12]))
+        self.assertEqual(int(long[:, :12].sum()), 0)
 
     def test_reuse_workload_is_seeded_and_outputs_match(self):
         first = make_workload(100, 0.2, 7)
