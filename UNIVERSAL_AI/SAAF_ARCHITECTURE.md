@@ -90,3 +90,11 @@ key/value episode benchmark is now the acceptance test for this design.
 6. Validate export, LiteRT conversion and physical Android execution.
 7. Design user consent, encryption, export and deletion before persistent
    memory is ever populated with personal data.
+
+
+## Checkpoint compatibility
+
+SAAF checkpoints record an explicit architecture version. Resume rejects a
+checkpoint whose recorded version differs from the current model, preventing
+v0.1 weights/state from being silently resumed as v0.2. Generic models without
+an architecture version retain the previous checkpoint behavior.

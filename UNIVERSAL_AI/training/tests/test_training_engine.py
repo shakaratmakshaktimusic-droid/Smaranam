@@ -22,6 +22,12 @@ class PipelineFixtureModel(nn.Module):
         return self.output(self.embedding(token_ids[:, -1]))
 
 
+class VersionedFixtureModel(PipelineFixtureModel):
+    def __init__(self, architecture_version):
+        super().__init__()
+        self.architecture_version = architecture_version
+
+
 class TrainingEngineTests(unittest.TestCase):
     def test_training_reduces_held_out_loss_and_saves_reloadable_checkpoint(self):
         torch.manual_seed(5)
@@ -77,6 +83,29 @@ class TrainingEngineTests(unittest.TestCase):
             metrics = train_model(model, splits, second, checkpoint, resume_from=checkpoint)
             self.assertEqual(metrics["resumed_from_step"], 20)
             self.assertEqual(metrics["steps"], 35)
+
+    def test_checkpoint_records_architecture_version(self):
+        splits = split_byte_corpus((b"versioned model corpus " * 80), validation_fraction=0.2, context_length=8)
+        config = TrainingConfig(steps=2, batch_size=8, context_length=8,
+                                learning_rate=0.01, evaluation_batches=2, seed=31)
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint = Path(directory) / "versioned.pt"
+            model = VersionedFixtureModel("SAAF-v0.2")
+            train_model(model, splits, config, checkpoint)
+            restored = VersionedFixtureModel("SAAF-v0.2")
+            info = load_checkpoint(checkpoint, model=restored)
+            self.assertEqual(info["metadata"]["architecture_version"], "SAAF-v0.2")
+
+    def test_resume_rejects_architecture_version_mismatch_before_loading_weights(self):
+        splits = split_byte_corpus((b"versioned model corpus " * 80), validation_fraction=0.2, context_length=8)
+        config = TrainingConfig(steps=2, batch_size=8, context_length=8,
+                                learning_rate=0.01, evaluation_batches=2, seed=37)
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint = Path(directory) / "versioned.pt"
+            train_model(VersionedFixtureModel("SAAF-v0.1"), splits, config, checkpoint)
+            with self.assertRaisesRegex(ValueError, "architecture version mismatch"):
+                train_model(VersionedFixtureModel("SAAF-v0.2"), splits, config,
+                            checkpoint, resume_from=checkpoint)
 
     def test_data_split_is_deterministic_and_records_fingerprint(self):
         raw = b"original synthetic bytes " * 20

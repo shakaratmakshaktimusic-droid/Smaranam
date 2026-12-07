@@ -584,3 +584,9 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - This invalidates the claim that v0.1's associative-memory mechanism is useful. The architecture is being redesigned rather than treating the earlier synthetic language metrics as proof of memory capability.
 - SAAF v0.2 replaces the previous single value bank with explicit dynamic key slots, value slots and occupancy. Each event stores a previous-event -> current-event association; retrieval uses content similarity against stored keys. Reads happen before writes so a query can recall earlier associations.
 - Added tests that verify the model writes a key/value association, retrieves it on a later matching event, preserves stream state across save/resume, and exports with numerical parity. New CI is pending.
+
+
+### 2026-12-08 — Architecture-versioned checkpoint safety
+- Added architecture-version metadata to model checkpoints.
+- Resume now rejects a mismatched architecture version before loading model weights or optimizer state. This prevents old SAAF v0.1 checkpoints from being silently resumed under the v0.2 memory equations.
+- Added tests for version metadata round-trip and mismatch rejection; generic unversioned model checkpoints retain compatibility.
