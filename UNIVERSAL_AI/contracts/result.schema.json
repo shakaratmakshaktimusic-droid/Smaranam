@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/universal-ai/result.schema.json",
+  "title": "Universal AI Task Result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol_version", "request_id", "status", "output", "provenance", "resource_usage"],
+  "properties": {
+    "protocol_version": {"const": "1.0"},
+    "request_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "status": {"enum": ["streaming", "completed", "uncertain", "unsupported", "cancelled", "failed"]},
+    "output": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["text", "structured_data", "file_artifact", "audio_artifact", "image_artifact", "video_artifact", "action_proposal"]}, "text": {"type": ["string", "null"]}, "artifact_ref": {"type": ["string", "null"]}, "structured_value": {}, "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1}}, "additionalProperties": false},
+    "provenance": {"type": "array", "items": {"type": "object", "required": ["source_type", "source_id"], "properties": {"source_type": {"enum": ["user_input", "local_file", "local_memory", "model_knowledge", "retrieved_source", "tool_result", "scriptural_source"]}, "source_id": {"type": "string"}, "location": {"type": ["string", "null"]}, "quoted": {"type": "boolean"}}, "additionalProperties": false}},
+    "resource_usage": {"type": "object", "required": ["model_id", "runtime_id"], "properties": {"model_id": {"type": ["string", "null"]}, "runtime_id": {"type": ["string", "null"]}, "elapsed_ms": {"type": ["number", "null"], "minimum": 0}, "peak_ram_bytes": {"type": ["integer", "null"], "minimum": 0}, "energy_millijoules": {"type": ["number", "null"], "minimum": 0}, "network_used": {"type": "boolean"}}, "additionalProperties": false},
+    "error_code": {"type": ["string", "null"]},
+    "error_message": {"type": ["string", "null"]},
+    "is_final": {"type": "boolean"}
+  }
+}
