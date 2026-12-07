@@ -156,3 +156,10 @@ A gate cannot be skipped because a demo looks convincing. No milestone is called
 ## 11. Training resource honesty
 
 The user's existing compute and the actual training budget must be inventoried before promising model scale. A tiny model can be trained and validated with modest compute; a broadly capable multilingual reasoning foundation model from scratch requires large, high-quality lawful datasets and substantial accelerator time. If those resources are unavailable, progress must be reported as an engineering proof or limited research model, never dressed up as the final universal assistant.
+
+
+## Controlling correction — 2026-12-07
+
+This earlier roadmap's suggestions to use pretrained checkpoints as baselines and optional teacher-model distillation are superseded. The user's current requirement is an original project-owned learning system with model weights trained from random initialisation. Do not distil from or train against third-party pretrained model outputs unless the user explicitly approves a change.
+
+Existing model papers and architectures may be examined as scientific prior art, including their failures and limitations. They are not the prescribed blueprint. The architecture and learning mechanism must first emerge from the research and falsifiable mechanism experiments in RESEARCH_TO_IMPLEMENTATION_MASTER_PLAN.md.
