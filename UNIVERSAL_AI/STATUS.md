@@ -1,7 +1,7 @@
 # Universal On-Device Intelligence — Project Dashboard
 
 **Current phase:** P0 — Research foundation and technical specification  
-**Current status:** In progress — efficiency-first mechanism validation  
+**Current status:** In progress — mechanism experiments and CI verification  
 **Last updated:** 2026-12-07  
 **Development branch:** `research/universal-on-device-intelligence`
 
@@ -30,7 +30,7 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - [x] Recorded initial on-device LLM, efficient multimodal, continual-learning, LiteRT and Android platform findings.
 - [x] Documented Android AccessibilityService, MediaProjection, foreground-service and background-execution boundaries.
 - [x] Added first candidate matrix for language models, multimodal pathways, runtimes and architecture hypotheses.
-- [x] Implemented and host-tested first controlled mechanism pilots: exact-result reuse versus recomputation, and sparse/top-k versus dense parameter updates. Results, limitations and CI tests are recorded.
+- [x] Implemented controlled mechanism pilots: exact-result reuse versus recomputation; sparse/top-k versus dense updates; bounded LRU reuse with version invalidation; structured sparse-gradient tile computation. Synthetic results and limitations are recorded.
 
 ## In progress — P0
 - [ ] Verify rights and authoritative editions for scripture text, every purport, Prabhupada archives and recorded material before ingestion.
@@ -44,7 +44,7 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - [ ] Establish device-tier resource budgets using measured baselines.
 - [ ] Define datasets, licensing and held-out evaluation suites.
 - [ ] Produce architecture hypotheses and decision record with explicit evidence/trade-offs.
-- [x] Create reproducible benchmark harness plan, validator, unit tests and CI workflow (latest run for the new experiment tests not yet observed).
+- [x] Create reproducible benchmark harness plan, validator, unit tests and CI workflow. Bounded-cache CI run 47859060577 passed; structured sparse-gradient workflow runs are being verified.
 
 ## Decisions
 - Existing Smaranam application code is protected; universal-AI work lives in a dedicated branch and `UNIVERSAL_AI/` directory.
@@ -69,7 +69,7 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Fix security, privacy, data-loss and build blockers immediately; group ordinary bug fixing into structured stabilization without abandoning continuous testing.
 
 ## Latest session handoff
-**Next task:** Strengthen the two mechanism pilots with bounded-cache/eviction tests and structured sparse-update comparisons at matched quality. Then compare at least two tiny, randomly initialised sequence-learning mechanisms on identical held-out synthetic tasks. No architecture is selected. Physical-device metrics remain pending.
+**Next task:** Verify the structured sparse-gradient CI benchmark and interpret quality versus actual gradient-compute reduction. Then design two tiny, randomly initialised sequence-learning mechanism pilots on identical held-out tasks and matched parameter/training budgets. No architecture is selected. Physical-device metrics remain pending.
 
 ## Session log
 ### 2026-12-07 — Foundation and first research scan
@@ -304,3 +304,13 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 
 ## Updated handoff
 **Next task:** verify the new CI run; then design a structured sparse-update experiment that avoids computing a full dense gradient, compare it with dense and element-wise top-k updates at matched quality and total compute. After that, compare at least two tiny randomly initialised sequence-learning mechanisms on identical held-out tasks and fixed resource budgets. No architecture is selected; no physical-device performance is claimed.
+
+
+### 2026-12-07 — Bounded reuse verification and structured sparse-gradient study
+- Bounded-cache implementation and correctness tests were added: fixed entry capacity, LRU eviction, source-version invalidation, recomputation-only mode and cached/uncached checksum equivalence.
+- The first CI attempt exposed a test assertion referencing a field not returned by the trace runner. The assertion was corrected to compare checksums directly. CI run **47859060577** then completed successfully.
+- Added `experiments/structured_sparse_updates.py` to compare dense SGD, element-wise top-k updates, and sampled structured-block updates. Unlike element top-k, the block method computes only selected gradient tiles, so it directly tests whether gradient work can be reduced.
+- All methods still use dense forward prediction/residual calculation. Structured tile selection is random and fixed-block; it is not a learned or generally intelligent selection policy.
+- Added correctness tests for reduced gradient element counts and deterministic seeded behaviour, plus a CI benchmark step that prints validation MSE, gradient-compute fraction, write fraction and host time for each condition.
+- The structured sparse-gradient benchmark is synthetic CPU evidence only. It cannot establish end-to-end speed, energy savings, Android efficiency or general learning ability.
+- No architecture is selected. Next compare original sequence-learning mechanisms under identical tasks, random initialisation, matched parameter/compute budgets and held-out evaluation.
