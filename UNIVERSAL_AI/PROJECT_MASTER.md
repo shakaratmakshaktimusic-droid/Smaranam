@@ -238,3 +238,8 @@ The goal is to move the Pareto frontier: improve capability and responsiveness w
 - Resource tiers are not model-size tiers. A stronger device should run the same lightweight design more smoothly; it must not silently graduate to a resource-hungry design.
 
 **Upgrade rule:** improve internally, preserve externally. New lightweight methods should be plug-compatible wherever technically possible, and every migration must be reversible.
+
+
+## Own-model development is the project goal
+
+The long-term target is our own model family and intelligence system, not adoption of an existing checkpoint as the final brain. Third-party models and papers are research references or isolated optional teachers only. See `OWN_MODEL_DEVELOPMENT.md` for the staged path from a tiny from-scratch proof to a useful compact model family. Every component must be labelled ours, adapted, third-party or research-only. Do not imply a tiny proof model is already a capable assistant.
