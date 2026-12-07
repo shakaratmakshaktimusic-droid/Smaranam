@@ -1,31 +1,19 @@
-"""Reproducible CPU inference and memory probe for tiny byte models.
+"""Matched CPU inference and autoregressive-generation comparison.
 
-Measures single-example next-byte forward latency on CPU. This is not an
-autoregressive generation benchmark or a physical Android-device measurement.
+Hosted Linux CPU measurements are diagnostic only; Android performance must be
+measured on target devices. Both models use context 32 and similar parameter
+budgets, random initialisation, batch size one, and identical timing protocol.
 """
 from __future__ import annotations
 
 import json
 import statistics
 import time
-from typing import Any
+from typing import Any, Callable
 
 import torch
 
-from .models import ByteContextMLP
-
-
-def _proc_memory_kib() -> dict[str, int]:
-    values: dict[str, int] = {}
-    try:
-        with open("/proc/self/status", encoding="utf-8") as handle:
-            for line in handle:
-                if line.startswith(("VmRSS:", "VmHWM:")):
-                    key, value, *_ = line.split()
-                    values[key.rstrip(":")] = int(value)
-    except OSError:
-        pass
-    return values
+from .models import ByteContextMLP, ByteGRULanguageModel
 
 
 def _percentile(values: list[float], fraction: float) -> float:
@@ -34,64 +22,101 @@ def _percentile(values: list[float], fraction: float) -> float:
     return ordered[index]
 
 
-def benchmark(context_length: int = 16, warmup: int = 100, iterations: int = 500) -> dict[str, Any]:
-    if context_length < 1 or warmup < 1 or iterations < 10:
-        raise ValueError("context_length and warmup must be positive; iterations must be at least 10")
-    torch.set_num_threads(1)
+def _generate(model: torch.nn.Module, prompt: torch.Tensor, context: int,
+              new_bytes: int) -> torch.Tensor:
+    generated = prompt.clone()
+    with torch.inference_mode():
+        for _ in range(new_bytes):
+            window = generated[:, -context:]
+            if window.shape[1] < context:
+                padding = torch.zeros((1, context - window.shape[1]), dtype=window.dtype)
+                window = torch.cat((padding, window), dim=1)
+            next_byte = model(window).argmax(dim=-1, keepdim=True)
+            generated = torch.cat((generated, next_byte), dim=1)
+    return generated
+
+
+def _measure_model(name: str, factory: Callable[[], torch.nn.Module],
+                   context: int, warmup: int, iterations: int,
+                   generated_bytes: int) -> dict[str, Any]:
     torch.manual_seed(20261208)
-    before_model = _proc_memory_kib()
-    model = ByteContextMLP(context_length=context_length, embedding_dim=8, hidden_dim=64).cpu().eval()
-    after_model = _proc_memory_kib()
-    probe = torch.randint(0, 256, (1, context_length), dtype=torch.long)
+    model = factory().cpu().eval()
+    params = sum(p.numel() for p in model.parameters())
+    probe = torch.randint(0, 256, (1, context), dtype=torch.long)
     with torch.inference_mode():
         for _ in range(warmup):
-            output = model(probe)
-        samples = []
+            model(probe)
+        forward_samples = []
         for _ in range(iterations):
             start = time.perf_counter_ns()
             output = model(probe)
-            samples.append((time.perf_counter_ns() - start) / 1_000_000)
-    after_inference = _proc_memory_kib()
-    median_ms = statistics.median(samples)
-    p95_ms = _percentile(samples, 0.95)
-    params = sum(parameter.numel() for parameter in model.parameters())
+            forward_samples.append((time.perf_counter_ns() - start) / 1_000_000)
+
+    short_prompt = probe[:, :min(8, context)]
+    for _ in range(max(3, warmup // 10)):
+        _generate(model, short_prompt, context, generated_bytes)
+    generation_samples = []
+    for _ in range(max(10, iterations // 10)):
+        start = time.perf_counter_ns()
+        generated = _generate(model, short_prompt, context, generated_bytes)
+        generation_samples.append((time.perf_counter_ns() - start) / 1_000_000)
+
+    median_forward = statistics.median(forward_samples)
+    median_generation = statistics.median(generation_samples)
     return {
-        "model": "ByteContextMLP",
-        "status": "reference_microbenchmark_not_android_measurement",
-        "context_length": context_length,
+        "model": name,
+        "context_length": context,
         "batch_size": 1,
-        "iterations": iterations,
-        "warmup_iterations": warmup,
         "parameter_count": params,
         "parameter_bytes_fp32": params * 4,
+        "forward_latency_ms_median": median_forward,
+        "forward_latency_ms_p95": _percentile(forward_samples, 0.95),
+        "generation_bytes": generated_bytes,
+        "generation_latency_ms_median": median_generation,
+        "generation_latency_ms_p95": _percentile(generation_samples, 0.95),
+        "generation_bytes_per_second": generated_bytes / (median_generation / 1000.0),
         "output_shape": list(output.shape),
-        "latency_ms_median": median_ms,
-        "latency_ms_p95": p95_ms,
-        "estimated_single_byte_steps_per_second": 1000.0 / median_ms,
-        "process_rss_kib_before_model": before_model.get("VmRSS"),
-        "process_rss_kib_after_model": after_model.get("VmRSS"),
-        "process_rss_kib_after_inference": after_inference.get("VmRSS"),
-        "process_peak_rss_kib": after_inference.get("VmHWM"),
-        "rss_delta_after_model_kib": (
-            after_model["VmRSS"] - before_model["VmRSS"]
-            if "VmRSS" in after_model and "VmRSS" in before_model else None
+        "generated_shape": list(generated.shape),
+    }
+
+
+def benchmark(context_length: int = 32, warmup: int = 100,
+              iterations: int = 500, generated_bytes: int = 32) -> dict[str, Any]:
+    if context_length < 8 or warmup < 1 or iterations < 10 or generated_bytes < 1:
+        raise ValueError("context_length must be >=8; warmup, iterations and generated_bytes must be positive")
+    torch.set_num_threads(1)
+    results = [
+        _measure_model(
+            "ByteContextMLP",
+            lambda: ByteContextMLP(context_length=context_length, embedding_dim=8, hidden_dim=64),
+            context_length, warmup, iterations, generated_bytes,
         ),
-        "rss_delta_after_inference_kib": (
-            after_inference["VmRSS"] - before_model["VmRSS"]
-            if "VmRSS" in after_inference and "VmRSS" in before_model else None
+        _measure_model(
+            "ByteGRULanguageModel",
+            lambda: ByteGRULanguageModel(context_length=context_length, embedding_dim=16, hidden_dim=64),
+            context_length, warmup, iterations, generated_bytes,
         ),
-        "memory_note": "Linux process RSS includes runtime and allocator overhead; deltas are noisy host-process measurements, not model-only RAM or Android PSS.",
+    ]
+    return {
+        "status": "host_cpu_comparison_not_android_measurement",
+        "protocol": "same process, one CPU thread, batch one, same context and timing protocol; each model randomly initialised",
+        "warmup_iterations": warmup,
+        "forward_iterations": iterations,
+        "generation_repeats": max(10, iterations // 10),
+        "results": results,
+        "memory_note": "Parameter bytes are model-only FP32 weights. Runtime RAM, allocator overhead, Android PSS, energy and thermal behaviour are not measured here.",
     }
 
 
 def main() -> None:
     import argparse
     parser = argparse.ArgumentParser()
-    parser.add_argument("--context-length", type=int, default=16)
+    parser.add_argument("--context-length", type=int, default=32)
     parser.add_argument("--warmup", type=int, default=100)
     parser.add_argument("--iterations", type=int, default=500)
+    parser.add_argument("--generated-bytes", type=int, default=32)
     args = parser.parse_args()
-    print(json.dumps(benchmark(args.context_length, args.warmup, args.iterations), indent=2))
+    print(json.dumps(benchmark(args.context_length, args.warmup, args.iterations, args.generated_bytes), indent=2))
 
 
 if __name__ == "__main__":
