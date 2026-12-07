@@ -1,7 +1,7 @@
 # Universal On-Device Intelligence — Project Dashboard
 
-**Current phase:** P0 — Research foundation and technical specification  
-**Current status:** In progress — mechanism experiments and CI verification  
+**Current phase:** P0 — Research foundation, from-scratch baseline and generalisation evaluation  
+**Current status:** In progress — first byte model baseline passed; compositional generalisation and deterministic evaluation under CI  
 **Last updated:** 2026-12-07  
 **Development branch:** `research/universal-on-device-intelligence`
 
@@ -362,3 +362,11 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Added model and end-to-end smoke tests, plus a CI step that runs a 300-update training proof. This is a reference baseline only, not the chosen architecture or a capable general-purpose language model.
 - Commit **428f65c51f58ee8aa6e905ed2a4884ff66e7b2ab**; CI run **47870210897** is in progress.
 - Same-process dense-versus-local attention timing completed in CI run **47869868258**: at batch 32 / length 64, dense median was 0.674 ms and local median 0.762 ms. The local kernel was about 13% slower despite ~18.9× fewer estimated MACs, so it is not accepted as an efficiency win. The byte-model baseline CI run **47870210897** has passed its training tests and 300-step smoke step; the full workflow is still running.
+
+
+### 2026-12-07 — Baseline validation and generalisation work
+- CI run **47870210897** completed successfully: all 5 benchmark-validator tests, 12 training/experiment-spec tests, 15 mechanism tests, the sparse-gradient benchmark and the matched-budget sequence benchmark passed.
+- The 300-step ByteContextMLP smoke run reduced validation cross-entropy from **5.56870** to **0.019677** on the original repeated-sentence synthetic corpus. It used 27,072 parameters (108,288 FP32 parameter bytes); checkpoint size was 344,021 bytes; exact checkpoint reload and CPU output-shape checks passed. This is pipeline proof only.
+- Audit found that before/after validation losses were sampled from different random validation windows. The training engine now restores the evaluation sampler state before the second measurement, so both losses use exactly the same held-out windows. A regression test checks this invariant.
+- Added a disjoint compositional split: 409 training and 103 held-out subject–verb–object combinations; all individual components occur in both partitions. This tests recombination beyond repeated sentence memorisation, while remaining a synthetic diagnostic.
+- Latest CI run **47873239816** is validating the compositional experiment and fixed-window evaluation. Physical Android performance remains unmeasured. No architecture is selected.
