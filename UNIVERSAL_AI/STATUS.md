@@ -439,3 +439,11 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Official LiteRT Torch documentation describes PyTorch conversion as Beta and its separate GenAI authoring API as Alpha. The converter package is not installed in this environment; no GRU .tflite file or Android performance claim is made.
 - Added ANDROID_LITERT_DEPLOYMENT.md with conversion, parity, compatibility, device benchmark and APK-size acceptance gates. Added a CI test for torch.export graph capture and output parity.
 - Decision: do not add a second inference runtime, upgrade LiteRT, or bundle a language model until converter and physical-device tests establish a net quality/resource benefit.
+
+
+### 2026-12-07 — First model comparison and third candidate started
+- The complete benchmark workflow for commit **4c18694a9053a4e98da34ea00f4d68e997de8871** passed, including all 30 then-current training tests, corpus CLI checks, both training experiments, the MLP/GRU benchmark, all mechanism tests and sequence benchmarks.
+- Same-process hosted Linux CPU comparison at context 32 (batch one) showed MLP median forward **0.0319 ms** and 32-byte generation **1.44 ms**; GRU median forward **0.393 ms** and generation **13.06 ms**. GRU was roughly 12.3× slower for forward and 9.1× slower for this generation probe despite a similar parameter count. These are one-run host diagnostics, not Android results; repeated measurements and the hot-path validation removal are being rechecked.
+- This is an important negative result: the GRU is not accepted as the efficient default merely because its synthetic validation loss was slightly lower.
+- Added a third randomly initialised candidate, ByteConvLanguageModel, using two causal temporal convolution layers. Added shape, causality, generation and training tests; the shared benchmark now compares MLP, GRU and causal convolution under one protocol.
+- CI now trains the convolution candidate and benchmarks all three models. No architecture selected.

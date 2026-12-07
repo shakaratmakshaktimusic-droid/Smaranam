@@ -5,7 +5,7 @@ import statistics
 import time
 from typing import Any, Callable
 import torch
-from .models import ByteContextMLP, ByteGRULanguageModel
+from .models import ByteContextMLP, ByteGRULanguageModel, ByteConvLanguageModel
 
 def _percentile(values: list[float], fraction: float) -> float:
     ordered = sorted(values)
@@ -93,6 +93,9 @@ def benchmark(context_length: int = 32, warmup: int = 100,
             context_length, warmup, iterations, generated_bytes),
         _measure_model("ByteGRULanguageModel",
             lambda: ByteGRULanguageModel(context_length=context_length, embedding_dim=16, hidden_dim=64),
+            context_length, warmup, iterations, generated_bytes),
+        _measure_model("ByteConvLanguageModel",
+            lambda: ByteConvLanguageModel(context_length=context_length, embedding_dim=16, channels=32),
             context_length, warmup, iterations, generated_bytes),
     ]
     return {

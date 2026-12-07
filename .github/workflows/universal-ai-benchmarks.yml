@@ -52,6 +52,9 @@ jobs:
       - name: Train first recurrent byte language-model candidate
         working-directory: UNIVERSAL_AI
         run: python -m training.recurrent_lm_experiment --steps 800
+      - name: Train causal-convolution byte-model candidate
+        working-directory: UNIVERSAL_AI
+        run: python -m training.convolutional_lm_experiment --steps 800
       - name: Compare batch-one inference and autoregressive generation
         working-directory: UNIVERSAL_AI
         run: python -m training.inference_benchmark --context-length 32 --warmup 100 --iterations 500 --generated-bytes 32
