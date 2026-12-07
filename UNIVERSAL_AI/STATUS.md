@@ -208,3 +208,10 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - The engine remains architecture-agnostic; its test fixture is not an architecture choice. The current next-byte interface is a small pipeline proof and may be extended after controlled architecture research.
 
 - Verified the repository's actual package layout with the same CI working directory. Corrected the workflow to run tests from `UNIVERSAL_AI/`, where the `training` package resolves correctly; a fresh CI run will validate this correction.
+
+
+### 2026-12-07 — Compute plan corrected to user's actual resources
+- User reminded us that no laptop, desktop or separate GPU is available. Available resources are ChatGPT/tools/plugins, GitHub and the Vivo T4x phone (previously described as 8 GB RAM / 128 GB storage). This is now recorded; do not ask again as if unknown.
+- Added COMPUTE_STRATEGY.md: use ChatGPT for research/code, GitHub for source/history, GitHub-hosted CPU Actions runners for bounded tiny from-scratch training/experiments, and Vivo T4x as eventual inference/thermal target. No paid compute, GPU access or private data upload is assumed.
+- GitHub's current documentation states standard public-repository Linux runners have 4 CPU / 16 GB RAM / 14 GB SSD and are free/unlimited for public repos; private repo usage is quota/charge based. Exact repository visibility and remaining Actions allowance must be checked before scaling. This is CPU compute, not a GPU cluster.
+- The latest Actions training test run is being monitored. It exposed an API mismatch in RNG checkpoint persistence; corrected the checkpoint save/load interface. A new run must confirm the fix before claiming CI success.
