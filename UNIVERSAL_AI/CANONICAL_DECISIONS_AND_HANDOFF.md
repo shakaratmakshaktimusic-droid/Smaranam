@@ -168,6 +168,19 @@ A tiny proof is only evidence that the training pipeline works. It is not the in
 
 ## 13. Spiritual foundation is a first-priority knowledge layer
 
+## 14. Efficiency is a foundational constraint for spiritual knowledge
+
+- User emphasised that efficiency is the biggest concern. This is now a mandatory design constraint for the first spiritual knowledge milestone, not a later optimisation.
+- Updated `SPIRITUAL_FOUNDATION_AND_KNOWLEDGE_CORPUS.md` with an efficiency-first architecture: compact canonical records, cold archive vs active index, verse/purport hierarchy, staged retrieval (filters → lexical → concept graph → optional semantic search → evidence rerank → minimal context), selective loading, incremental packs and bounded caching.
+- **Purports must be preserved in full and linked to their exact verse/edition.** Paragraph-level indexing is permitted for precise retrieval, but the full purport and surrounding context must remain fetchable; never truncate away meaning.
+- Start with efficient lexical retrieval and curated concept links. Test semantic retrieval only if it provides enough additional accuracy to justify index size, RAM, CPU and battery. No pretrained embedding checkpoint is adopted; develop and measure our own compact representation if needed.
+- Keep large media out of the active runtime index. Store permitted metadata/transcripts/timestamps; use user-controlled optional media packs. No continuous background indexing.
+- Added a measurable efficiency evaluation: corpus/index bytes, update cost, p50/p95 latency, RAM, CPU/energy, candidate count, evidence-context size, recall/precision, attribution and faithfulness. Numeric budgets must be measured on target hardware, not guessed.
+- Created `UNIVERSAL_AI/spiritual/SOURCE_REGISTER.md` with initial primary/archive/institutional/video source leads and per-source rights/provenance status. **No bulk copying, download or training is authorised by this register**; source-specific rights must be verified.
+- Initial research references: MobileRAG (on-device partial index loading/selective content reduction), EdgeVDB (compact embedded retrieval), MiniRFANN (disk-resident compressed retrieval), and Google AI Edge on-device RAG. These are inspiration only, not selected dependencies or our performance claims.
+- Current status: architecture specification and source discovery are recorded; corpus acquisition, rights clearance, indexing implementation and device benchmarks remain incomplete.
+
+
 - User clarified that the first foundational teaching priority is Gaudiya Vaishnava siddhanta and principles, especially the complete authenticated teachings of Srila Prabhupada, with relevant scriptures, ISKCON materials, other Vaishnava acharyas, and recorded teachings/videos.
 - Added `SPIRITUAL_FOUNDATION_AND_KNOWLEDGE_CORPUS.md` as the detailed controlling plan for this work.
 - Build a verified, searchable, versioned spiritual knowledge corpus and source-aware reasoning layer before attempting to make the assistant issue spiritual judgements. This is not permission to indiscriminately scrape the internet or pour unverified material into model weights.
