@@ -83,3 +83,10 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 
 ## Updated handoff
 **Next task:** Build the architecture-neutral benchmark result schema and minimal automated harness, then define identical multi-task traces and quality floors for A/B/C. Continue model/runtime/license verification in parallel. Do not choose a final architecture until the ablation evidence exists.
+
+
+### 2026-12-07 — Resource feasibility assessment
+- Added [RESOURCE_FEASIBILITY.md](RESOURCE_FEASIBILITY.md) assessing current research, GitHub/CI, open-model and Android-device resources.
+- Decision: GO for shared architecture/software development and staged open-model experiments; NO-GO for frontier-scale pretraining or guarantees of full capability on every 4 GB legacy device.
+- Explicitly separated CI/host evidence from physical Android evidence.
+- Next: implement architecture-neutral benchmark schema and validation harness, then establish a compact text baseline. No model/device performance has been claimed.
