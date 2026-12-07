@@ -252,3 +252,12 @@ The permanent target is a small baseline footprint even on powerful devices. Ext
 **Research order:** (1) establish resource-aware measurements and target-device baselines; (2) test foundational mechanisms such as reuse, bounded memory, data movement, conditional computation and learning cost; (3) compare original randomly initialised model mechanisms under matched quality and resource budgets; (4) only then make architecture decisions. Keep negative results. Do not adopt a mechanism from a synthetic microbenchmark without representative end-to-end evidence.
 
 Current bounded-cache experiment is a host-only synthetic probe. It tests capacity, LRU eviction, version invalidation and output equivalence; CI and Android performance remain unverified. It is not a product cache decision.
+
+
+## 16. 2026-12-07 — Bounded reuse and structured sparse-gradient execution
+- Bounded LRU cache experiment is implemented with capacity limits, LRU eviction, source-version invalidation and output-equivalence checks. CI run **47859060577** passed after correcting a test that referenced a nonexistent result field.
+- Added a structured sparse-gradient experiment comparing dense SGD, element-wise top-k and fixed-block gradient computation. The structured method calculates only selected gradient tiles; element top-k remains a dense-gradient control.
+- Dense forward/residual work remains in every method. Block selection is seeded random, not learned. Host timings on small tensors are distorted by Python overhead; operation counts are proxies, not energy or physical memory measurements.
+- New tests check structured gradient-compute reduction and deterministic output under a fixed seed. A CI benchmark step reports validation error, computed-gradient fraction, update-write fraction and elapsed time across target densities, update fractions and seeds.
+- The first structured experiment CI workflow has been triggered; its final result must be verified before treating the tests/benchmark as passed.
+- **Next task:** inspect CI metrics, then compare at least two tiny from-scratch sequence-learning mechanisms on the same synthetic sequence tasks with matched parameter counts, training steps/data exposure and held-out splits. Record learning curves, generalisation, compute, peak memory and inference cost. Do not select an architecture based on one toy task.
