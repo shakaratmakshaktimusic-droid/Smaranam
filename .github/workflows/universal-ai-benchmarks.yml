@@ -50,4 +50,4 @@ jobs:
         working-directory: UNIVERSAL_AI/experiments
         run: |
           python sequence_mechanism_comparison.py --output sequence_mechanism_results.json > /dev/null
-          python -c "import json; d=json.load(open('sequence_mechanism_results.json')); [print(r['task'], r['mechanism'], 'params=', r['parameter_count'], 'train_s=', round(r['median_training_seconds'], 3), 'eval=', [(e['length'], round(e['median_accuracy'], 4)) for e in r['evaluation']]) for r in d['results']]"
+          python -c "import json; d=json.load(open('sequence_mechanism_results.json')); [print(r['task'], r['mechanism'], 'params=', r['parameter_count'], 'train_s=', round(r['median_training_seconds'], 3), 'eval=', [(e['length'], round(e['median_accuracy'], 4), round(e['median_active_accuracy'], 4)) for e in r['evaluation']]) for r in d['results']]"
