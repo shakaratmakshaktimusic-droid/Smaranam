@@ -160,3 +160,11 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Subsequent work added explicit request/result schemas and expanded tests; the module-manifest schema was checked and a missing object closure corrected. A fresh CI run for the latest commit is pending.
 - JSON syntax checks are not full semantic JSON Schema validation; that is still required before relying on manifests for installation/security decisions.
 - Current work remains architecture and engineering preparation. No model has been trained, selected for production, or physically benchmarked.
+
+
+### 2026-12-07 — Clarified own-model direction
+- User correctly clarified that existing models are inspiration/research references, not the intended final model selection.
+- Added `OWN_MODEL_DEVELOPMENT.md`: staged path for designing and training our own model family, beginning with a tiny from-scratch proof and progressing through data, training, evaluation, mobile optimisation and multimodal components.
+- Updated the master vision and candidate matrix to explicitly prohibit treating a third-party checkpoint as the final Smaranam brain.
+- Compute reality is stated honestly: a tiny model can validate our pipeline now, but competitive general-purpose foundation training is beyond currently established compute/data resources. No false claim that the final model already exists.
+- MobileLLM-Flash is useful as a research-method example: it jointly searches architecture/attention under measured mobile latency and uses inherited pretrained weights, so it is not itself a from-scratch training recipe. Its published speedups are paper results, not our device results. Source: https://aclanthology.org/2026.acl-industry.51.pdf
