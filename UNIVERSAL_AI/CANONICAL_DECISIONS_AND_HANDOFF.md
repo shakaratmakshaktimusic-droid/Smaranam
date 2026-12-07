@@ -279,3 +279,11 @@ A gated recurrent state mechanism with exactly 178 parameters was compared again
 The dense masked local-attention computation has been replaced by a vectorised indexed-window implementation; dense-reference equivalence tests passed in CI run **47869250475**. The analytical MAC estimate at length 64 falls from 304,896 to 16,128, but host training time was about 1.0–1.04 s versus about 0.42 s for dense attention in a separate earlier run. This is not a controlled timing comparison and does not establish an efficiency gain.
 
 Next: run dense and local forward/training timing side-by-side in one process, then stop spending disproportionate effort on toy kernels and implement the first small, randomly initialised byte-level next-token model using the existing training engine. Treat it as a baseline/control, not the chosen architecture. No architecture selection.
+
+
+## 19. First from-scratch byte-model baseline — 2026-12-07
+- Added `training/models/ByteContextMLP`, a 27,072-parameter fixed-context byte predictor initialised from random weights.
+- Added an end-to-end smoke experiment using only an original synthetic repeated-sentence corpus. It must demonstrate held-out loss reduction, checkpoint save/reload and exact CPU inference-output equality.
+- Added unit tests and a CI training step at 300 updates. CI run **47870210897** is pending at handoff time.
+- This is a reference baseline to prove the first actual model can be trained through our pipeline. It is not a selected architecture, a capable language model or evidence of broad intelligence. Do not inflate claims from the synthetic corpus.
+- Next after CI: inspect the baseline metrics. If loss reduction and checkpoint round-trip pass, establish a reproducible small-corpus benchmark with held-out generated sentence combinations and report data efficiency, model size, inference latency and memory. Then compare alternative original mechanisms under the same task and resource budget. Continue to protect production main.
