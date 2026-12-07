@@ -97,3 +97,11 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Verified prior-art evidence that mobile-native text-to-image is possible on premium phones: MobileDiffusion (520M parameters, reported ~0.5 s for 512px on premium devices) and SnapGen (372M parameters, reported ~1.4 s for 1024px on a mobile device). These are published results, not our own reproductions and not proof of 4 GB legacy-phone feasibility.
 - Added quantization/distillation, latent generation, conditional loading, thermal scheduling and energy-per-accepted-image measurement strategy.
 - No generator integrated, model selected or phone benchmark claimed.
+
+
+### 2026-12-07 — Speed and negligible-overhead objective
+- User clarified the central goal: very high capability with extremely low resource use and fast, ChatGPT-like perceived responsiveness; ordinary phone use should not be impaired.
+- Added [PERFORMANCE_EFFICIENCY_CHARTER.md](PERFORMANCE_EFFICIENCY_CHARTER.md) and elevated responsiveness/resource efficiency into the master vision and benchmark protocol.
+- Research references include MELT mobile benchmarking, EdgeLLM speculative decoding, CoordGen hardware scheduling, MNN-AECS adaptive core selection, SnapGen and NanoFLUX mobile image generation.
+- Important engineering clarification: literal zero resource use is impossible; target is practically imperceptible idle overhead and low incremental cost while meeting quality, latency and thermal gates.
+- Next: implement benchmark result schema with TTFT, inter-token latency, end-to-end latency, idle/peak memory, energy, thermal, UI jank and task-quality fields before model selection.
