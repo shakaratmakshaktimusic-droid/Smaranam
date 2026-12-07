@@ -385,3 +385,10 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Single-example ByteContextMLP CPU forward: context 16, 27,072 parameters, median **0.02675 ms**, p95 **0.04932 ms**; context 32, 35,392 parameters, median **0.02741 ms**, p95 **0.02995 ms**. These are hosted Linux CI measurements, not Android estimates.
 - Linux process RSS increased about **8.2 MiB** immediately after model construction, but about **30.5 MiB** after inference; this includes PyTorch/runtime/allocator effects and must not be attributed to model weights alone. Parameter storage itself is 108,288 bytes (context 16) and 141,568 bytes (context 32) in FP32.
 - Added held-out next-byte accuracy reporting to the compositional experiment. The updated run **47874396726** is queued; use it to report this additional quality metric.
+
+
+### 2026-12-07 — First recurrent language-model candidate started
+- Implemented `training/models/byte_gru_lm.py`: a compact, randomly initialised byte-level GRU language model. It consumes a byte context, maintains recurrent hidden state across that context, predicts the next byte and supports autoregressive generation.
+- Added an end-to-end experiment using the same 409/103 compositional split as the MLP baseline, with checkpoint save/reload equality and a generation smoke check.
+- Added model shape, generation and training tests. CI run **47888893690** is installing the CPU PyTorch dependency; model tests and the 800-step training experiment have not run yet.
+- Commit **00baf94df9c5e7973b1366d0392ec6cc63d7933a**. This is the first actual recurrent language-model candidate, not a selected final architecture. Next compare it against the MLP baseline on the same held-out task, parameter/compute budget, generation quality, CPU latency and memory.
