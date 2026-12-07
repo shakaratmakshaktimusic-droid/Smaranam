@@ -213,3 +213,12 @@ A tiny proof is only evidence that the training pipeline works. It is not the in
 - Research has surfaced important negative findings. Forward-Forward's original preliminary paper reports slower learning and worse performance on several toy problems; predictive coding has theoretical and flexibility benefits but no demonstrated universal efficiency advantage; SNN sparsity is not equivalent to measured hardware energy savings; universal induction has computability limits.
 - Immediate next step: build a primary-source evidence matrix, then choose the two highest-information mechanism-isolating CPU experiments. No model architecture or system blueprint is to be chosen first.
 - User requests short chat updates; substantial research and progress should be committed to files rather than long conversational explanations.
+
+
+## 2026-12-07 — Modern AI failure analysis and efficient learning
+- The master plan now includes Section 14, which treats current AI limitations as a research map, not a blueprint.
+- Study public evidence for hallucination, reasoning/generalisation, memorisation, data inefficiency, catastrophic forgetting, context/retrieval failures, calibration, causality, multilingual/multimodal alignment, prompt injection, benchmark contamination and evaluation instability.
+- Proprietary ChatGPT/Gemini internals are not fully public. Never invent exact architecture/training details or assume a failure observed in one model is universal.
+- Faster learning means less total cost to reach generalising, retained, calibrated capability—not rushed or under-validated training.
+- Added E9–E14: data-value/curriculum, memorisation-vs-rule discovery, verified self-generated learning, bounded-memory continual learning, calibration/abstention and contamination-resistant evaluation.
+- All candidate methods remain hypotheses. Compare against random/simple baselines with equal compute, hidden tests, multiple seeds and full resource accounting.
