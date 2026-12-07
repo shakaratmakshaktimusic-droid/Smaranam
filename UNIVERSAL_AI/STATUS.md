@@ -206,3 +206,5 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Added checkpointed train/evaluation sampler RNG states and resume support. Resume now checks that the corpus fingerprint and key training settings match before continuing; it refuses unsafe mismatches.
 - Added a resume test that continues a saved 20-step run to step 35. Local test suite now passes 4/4 tests with PyTorch 2.10.0+cpu.
 - The engine remains architecture-agnostic; its test fixture is not an architecture choice. The current next-byte interface is a small pipeline proof and may be extended after controlled architecture research.
+
+- Verified the repository's actual package layout with the same CI working directory. Corrected the workflow to run tests from `UNIVERSAL_AI/`, where the `training` package resolves correctly; a fresh CI run will validate this correction.
