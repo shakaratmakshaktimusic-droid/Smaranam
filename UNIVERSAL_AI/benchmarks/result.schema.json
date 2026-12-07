@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/universal-ai/benchmark-result.schema.json",
+  "title": "Universal AI Benchmark Result",
+  "description": "One reproducible run or aggregated measurement. Unknown measurements must be null with an explanation; never invent device results.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "run_id", "timestamp_utc", "evidence_level", "task", "model", "runtime", "device", "workload", "measurements", "quality", "privacy", "notes"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "run_id": {"type": "string", "minLength": 1},
+    "timestamp_utc": {"type": "string", "format": "date-time"},
+    "evidence_level": {"enum": ["synthetic_example", "host_measured", "android_emulator", "physical_android_measured", "published_external"]},
+    "task": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "category", "dataset", "split"],
+      "properties": {
+        "id": {"type": "string"}, "category": {"enum": ["chat", "reasoning", "multilingual", "tool_use", "image", "audio", "video", "speech_generation", "image_generation", "document", "agentic_android", "other"]},
+        "dataset": {"type": "string"}, "split": {"type": "string"}, "sample_count": {"type": ["integer", "null"], "minimum": 0}, "prompt_tokens": {"type": ["integer", "null"], "minimum": 0}, "output_tokens": {"type": ["integer", "null"], "minimum": 0}
+      }
+    },
+    "model": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "revision", "artifact_sha256", "parameter_count", "weight_format", "quantization"],
+      "properties": {
+        "name": {"type": "string"}, "revision": {"type": "string"}, "artifact_sha256": {"type": ["string", "null"], "pattern": "^[a-fA-F0-9]{64}$"},
+        "parameter_count": {"type": ["integer", "null"], "minimum": 0}, "weight_format": {"type": "string"}, "quantization": {"type": "string"},
+        "architecture_family": {"type": ["string", "null"]}, "license": {"type": ["string", "null"]}, "artifact_size_bytes": {"type": ["integer", "null"], "minimum": 0}
+      }
+    },
+    "runtime": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "version", "backend"],
+      "properties": {"name": {"type": "string"}, "version": {"type": "string"}, "backend": {"enum": ["cpu", "gpu", "npu", "dsp", "hybrid", "unknown"]}, "delegate": {"type": ["string", "null"]}, "thread_count": {"type": ["integer", "null"], "minimum": 1}}
+    },
+    "device": {
+      "type": "object", "additionalProperties": false,
+      "required": ["class", "manufacturer", "model", "soc", "ram_total_mb", "android_version"],
+      "properties": {
+        "class": {"enum": ["T0_legacy_4gb", "T1_midrange", "T2_flagship", "host", "emulator", "unknown"]},
+        "manufacturer": {"type": "string"}, "model": {"type": "string"}, "soc": {"type": "string"},
+        "ram_total_mb": {"type": ["integer", "null"], "minimum": 0}, "ram_available_before_mb": {"type": ["integer", "null"], "minimum": 0},
+        "android_version": {"type": ["string", "null"]}, "abi": {"type": ["string", "null"]}, "thermal_state_before": {"type": ["string", "null"]},
+        "foreground_load": {"type": ["string", "null"]}
+      }
+    },
+    "workload": {
+      "type": "object", "additionalProperties": false,
+      "required": ["warmup_runs", "measured_runs", "concurrency"],
+      "properties": {"warmup_runs": {"type": "integer", "minimum": 0}, "measured_runs": {"type": "integer", "minimum": 1}, "concurrency": {"type": "integer", "minimum": 1}, "context_length_policy": {"type": ["string", "null"]}, "cold_or_warm": {"enum": ["cold", "warm", "mixed"]}}
+    },
+    "measurements": {
+      "type": "object", "additionalProperties": false,
+      "required": ["cold_start_ms", "warm_start_ms", "time_to_first_token_ms", "time_to_first_useful_output_ms", "end_to_end_ms", "tokens_per_second", "inter_token_latency_ms", "idle_incremental_ram_mb", "peak_pss_mb", "peak_rss_mb", "artifact_size_mb", "cache_size_mb", "energy_joules", "temperature_delta_c", "ui_jank_frames", "foreground_stall_ms"],
+      "properties": {
+        "cold_start_ms": {"type": ["number", "null"], "minimum": 0}, "warm_start_ms": {"type": ["number", "null"], "minimum": 0},
+        "time_to_first_token_ms": {"type": ["number", "null"], "minimum": 0}, "time_to_first_useful_output_ms": {"type": ["number", "null"], "minimum": 0},
+        "end_to_end_ms": {"type": ["number", "null"], "minimum": 0}, "tokens_per_second": {"type": ["number", "null"], "minimum": 0},
+        "inter_token_latency_ms": {"type": ["number", "null"], "minimum": 0}, "idle_incremental_ram_mb": {"type": ["number", "null"], "minimum": 0},
+        "peak_pss_mb": {"type": ["number", "null"], "minimum": 0}, "peak_rss_mb": {"type": ["number", "null"], "minimum": 0},
+        "artifact_size_mb": {"type": ["number", "null"], "minimum": 0}, "cache_size_mb": {"type": ["number", "null"], "minimum": 0},
+        "energy_joules": {"type": ["number", "null"], "minimum": 0}, "temperature_delta_c": {"type": ["number", "null"]},
+        "ui_jank_frames": {"type": ["integer", "null"], "minimum": 0}, "foreground_stall_ms": {"type": ["number", "null"], "minimum": 0},
+        "cpu_utilization_percent": {"type": ["number", "null"], "minimum": 0, "maximum": 100}, "gpu_utilization_percent": {"type": ["number", "null"], "minimum": 0, "maximum": 100}, "npu_utilization_percent": {"type": ["number", "null"], "minimum": 0, "maximum": 100}
+      }
+    },
+    "quality": {
+      "type": "object", "additionalProperties": false,
+      "required": ["metric_name", "score", "scale", "human_reviewed"],
+      "properties": {"metric_name": {"type": "string"}, "score": {"type": ["number", "null"]}, "scale": {"type": ["string", "null"]}, "human_reviewed": {"type": "boolean"}, "failure_count": {"type": ["integer", "null"], "minimum": 0}, "notes": {"type": "string"}}
+    },
+    "privacy": {
+      "type": "object", "additionalProperties": false,
+      "required": ["offline", "user_content_uploaded", "telemetry_enabled"],
+      "properties": {"offline": {"type": "boolean"}, "user_content_uploaded": {"type": "boolean"}, "telemetry_enabled": {"type": "boolean"}, "network_requests": {"type": "array", "items": {"type": "string"}}}
+    },
+    "repetition_summary": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "properties": {"median": {"type": ["number", "null"]}, "p90": {"type": ["number", "null"]}, "standard_deviation": {"type": ["number", "null"]}, "confidence_interval": {"type": ["string", "null"]}}
+    },
+    "measurement_notes": {"type": "string"},
+    "notes": {"type": "string"}
+  }
+}
