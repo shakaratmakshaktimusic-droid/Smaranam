@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "UNIVERSAL_AI/benchmarks/**"
+      - "UNIVERSAL_AI/contracts/**"
       - ".github/workflows/universal-ai-benchmarks.yml"
   pull_request:
     paths:
