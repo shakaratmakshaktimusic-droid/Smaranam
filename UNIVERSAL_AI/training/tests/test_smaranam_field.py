@@ -22,9 +22,7 @@ class SmaranamAdaptiveAssociativeFieldTests(unittest.TestCase):
         model = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=3).eval()
         sample = torch.randint(0, 256, (1, 8), dtype=torch.long)
         with torch.inference_mode():
-            first = model(sample)
-            second = model(sample)
-        self.assertTrue(torch.equal(first, second))
+            self.assertTrue(torch.equal(model(sample), model(sample)))
 
     def test_independent_batch_examples_do_not_share_memory(self):
         torch.manual_seed(9)
@@ -32,14 +30,47 @@ class SmaranamAdaptiveAssociativeFieldTests(unittest.TestCase):
         first = torch.randint(0, 256, (1, 8), dtype=torch.long)
         second = torch.randint(0, 256, (1, 8), dtype=torch.long)
         with torch.inference_mode():
-            separate_a = model(first)
-            separate_b = model(second)
+            separate_a, separate_b = model(first), model(second)
             together = model(torch.cat([first, second], dim=0))
         self.assertTrue(torch.allclose(separate_a, together[:1], atol=1e-6))
         self.assertTrue(torch.allclose(separate_b, together[1:], atol=1e-6))
 
+    def test_streaming_step_matches_window_forward(self):
+        torch.manual_seed(10)
+        model = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=3).eval()
+        sample = torch.randint(0, 256, (2, 8), dtype=torch.long)
+        with torch.inference_mode():
+            expected = model(sample)
+            carry = model.initial_state(2)
+            for index in range(sample.shape[1]):
+                actual, carry = model.step(sample[:, index], carry)
+        self.assertTrue(torch.allclose(expected, actual, atol=1e-6, rtol=1e-6))
+
+    def test_streaming_generation_appends_requested_bytes(self):
+        model = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=3)
+        prompt = torch.tensor([[65, 66, 67]], dtype=torch.long)
+        generated = model.generate(prompt, max_new_bytes=5)
+        self.assertEqual(tuple(generated.shape), (1, 8))
+        self.assertTrue(torch.equal(generated[:, :3], prompt))
+
+    def test_ablation_flags_are_operational(self):
+        torch.manual_seed(11)
+        full = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=3).eval()
+        no_memory = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=3,
+                                                       use_associative_memory=False).eval()
+        no_memory.load_state_dict(full.state_dict())
+        sample = torch.randint(0, 256, (1, 8), dtype=torch.long)
+        with torch.inference_mode():
+            self.assertFalse(torch.allclose(full(sample), no_memory(sample)))
+
+    def test_all_architecture_parameters_receive_gradients(self):
+        model = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=3)
+        sample = torch.randint(0, 256, (2, 8), dtype=torch.long)
+        model(sample).square().mean().backward()
+        self.assertTrue(all(parameter.grad is not None for parameter in model.parameters()))
+
     def test_parameter_budget_is_explicit_and_compact(self):
-        model = SmaranamAdaptiveAssociativeField(context_length=32, width=48, memory_slots=8)
+        model = SmaranamAdaptiveAssociativeField(context_length=32, width=32, memory_slots=8)
         report = model.parameter_report()
         self.assertEqual(report["parameter_bytes_fp32"], report["parameter_count"] * 4)
         self.assertLess(report["parameter_count"], 20000)

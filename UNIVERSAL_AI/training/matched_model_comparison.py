@@ -27,7 +27,7 @@ def run(steps: int = 800) -> dict[str, Any]:
         ("ByteContextMLP", lambda: ByteContextMLP(context_length=context, embedding_dim=8, hidden_dim=64)),
         ("ByteGRULanguageModel", lambda: ByteGRULanguageModel(context_length=context, embedding_dim=16, hidden_dim=64)),
         ("ByteConvLanguageModel", lambda: ByteConvLanguageModel(context_length=context, embedding_dim=16, channels=32)),
-        ("SmaranamAdaptiveAssociativeField", lambda: SmaranamAdaptiveAssociativeField(context_length=context, width=48, memory_slots=8)),
+        ("SmaranamAdaptiveAssociativeField", lambda: SmaranamAdaptiveAssociativeField(context_length=context, width=32, memory_slots=8)),
     ]
     results = []
     for name, factory in specifications:

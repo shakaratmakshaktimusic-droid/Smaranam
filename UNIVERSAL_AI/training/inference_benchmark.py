@@ -43,7 +43,7 @@ def _factory(name: str, context: int) -> Callable[[], torch.nn.Module]:
         "ByteContextMLP": lambda: ByteContextMLP(context_length=context, embedding_dim=8, hidden_dim=64),
         "ByteGRULanguageModel": lambda: ByteGRULanguageModel(context_length=context, embedding_dim=16, hidden_dim=64),
         "ByteConvLanguageModel": lambda: ByteConvLanguageModel(context_length=context, embedding_dim=16, channels=32),
-        "SmaranamAdaptiveAssociativeField": lambda: SmaranamAdaptiveAssociativeField(context_length=context, width=48, memory_slots=8),
+        "SmaranamAdaptiveAssociativeField": lambda: SmaranamAdaptiveAssociativeField(context_length=context, width=32, memory_slots=8),
     }
     if name not in factories:
         raise ValueError(f"unknown model {name}")

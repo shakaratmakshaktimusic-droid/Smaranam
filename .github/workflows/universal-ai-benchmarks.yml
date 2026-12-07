@@ -61,6 +61,9 @@ jobs:
       - name: Run matched-budget four-model quality comparison
         working-directory: UNIVERSAL_AI
         run: python -m training.matched_model_comparison --steps 300
+      - name: Run SAAF associative-memory ablations
+        working-directory: UNIVERSAL_AI
+        run: python -m training.saaf_ablation_experiment --steps 200
       - name: Compare batch-one inference and autoregressive generation
         working-directory: UNIVERSAL_AI
         run: python -m training.inference_benchmark --context-length 32 --warmup 100 --iterations 500 --generated-bytes 32

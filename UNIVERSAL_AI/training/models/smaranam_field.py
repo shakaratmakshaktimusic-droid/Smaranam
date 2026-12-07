@@ -1,32 +1,34 @@
 """Smaranam Adaptive Associative Field (SAAF), an original project architecture.
 
-This implementation uses only tensor operations and project-defined state and
-memory equations. It is not a wrapper around an RNN, Transformer, CNN or MLP.
-It is an experimental architecture proposal, not a claim of globally unique
-scientific novelty or general intelligence.
+Tensor equations are project-defined; no GRU, Transformer, CNN or MLP block is
+used. This is an experimental architecture proposal, not a claim of globally
+unique scientific novelty or general intelligence.
 """
 from __future__ import annotations
+from dataclasses import dataclass
 import math
 import torch
 from torch import nn
 import torch.nn.functional as F
 
-class SmaranamAdaptiveAssociativeField(nn.Module):
-    """A predictive state field with per-sequence sparse associative memory.
+@dataclass
+class AssociativeFieldState:
+    predictive: torch.Tensor
+    memory: torch.Tensor
 
-    Each byte event changes a continuous state and a small bank of addressable
-    memory cells. A learned address field chooses where to read/write; a
-    novelty gate controls write strength. Memory is local to each input window
-    and resets at each forward call.
-    """
-    def __init__(self, context_length: int = 32, width: int = 48,
-                 memory_slots: int = 8):
+class SmaranamAdaptiveAssociativeField(nn.Module):
+    """Predictive state field with a bank of addressable associative cells."""
+    def __init__(self, context_length: int = 32, width: int = 32,
+                 memory_slots: int = 8, use_associative_memory: bool = True,
+                 use_novelty_gate: bool = True):
         super().__init__()
         if min(context_length, width, memory_slots) < 1:
             raise ValueError("context_length, width and memory_slots must be positive")
         self.context_length = context_length
         self.width = width
         self.memory_slots = memory_slots
+        self.use_associative_memory = use_associative_memory
+        self.use_novelty_gate = use_novelty_gate
         self.byte_codes = nn.Parameter(torch.empty(256, width))
         self.address_keys = nn.Parameter(torch.empty(memory_slots, width))
         self.state_field = nn.Parameter(torch.empty(width, width))
@@ -48,45 +50,85 @@ class SmaranamAdaptiveAssociativeField(nn.Module):
                 parameter.mul_(0.5)
         nn.init.xavier_uniform_(self.output_field)
 
-    def _validate(self, token_ids: torch.Tensor) -> None:
+    def initial_state(self, batch_size: int, device: torch.device | None = None) -> AssociativeFieldState:
+        if batch_size < 1:
+            raise ValueError("batch_size must be positive")
+        target_device = device if device is not None else self.byte_codes.device
+        predictive = torch.zeros((batch_size, self.width), device=target_device, dtype=self.byte_codes.dtype)
+        memory = torch.zeros((batch_size, self.memory_slots, self.width),
+                             device=target_device, dtype=self.byte_codes.dtype)
+        return AssociativeFieldState(predictive=predictive, memory=memory)
+
+    def step(self, byte_ids: torch.Tensor, carry: AssociativeFieldState) -> tuple[torch.Tensor, AssociativeFieldState]:
+        if byte_ids.ndim != 1:
+            raise ValueError("step expects byte_ids with shape [batch]")
+        if byte_ids.dtype != torch.long:
+            raise TypeError("byte IDs must use torch.long dtype")
+        if carry.predictive.shape != (byte_ids.shape[0], self.width):
+            raise ValueError("predictive state shape does not match batch and model width")
+        if carry.memory.shape != (byte_ids.shape[0], self.memory_slots, self.width):
+            raise ValueError("associative memory shape does not match batch and model dimensions")
+        event = F.embedding(byte_ids, self.byte_codes)
+        previous, memory = carry.predictive, carry.memory
+        if self.use_associative_memory:
+            keys = F.normalize(self.address_keys, dim=-1)
+            address_query = previous + event
+            address_scores = torch.matmul(address_query, keys.transpose(0, 1)) / math.sqrt(self.width)
+            address_weights = torch.softmax(address_scores, dim=-1)
+            recalled = torch.sum(memory * address_weights.unsqueeze(-1), dim=1)
+            novelty = torch.linalg.vector_norm(event - recalled, dim=-1, keepdim=True)
+            write_gate = (torch.sigmoid(self.novelty_gain * novelty + self.novelty_bias)
+                          if self.use_novelty_gate else torch.ones_like(novelty))
+            candidate = torch.tanh(event + torch.matmul(previous, self.state_field)
+                                   + torch.matmul(recalled, self.read_field))
+            write_weights = address_weights.unsqueeze(-1) * write_gate.unsqueeze(-1)
+            write_rate = torch.sigmoid(self.write_rate_logit)
+            memory = memory * (1.0 - write_rate * write_weights) + (
+                write_rate * write_weights * candidate.unsqueeze(1))
+        else:
+            recalled = torch.zeros_like(previous)
+            candidate = torch.tanh(event + torch.matmul(previous, self.state_field))
+        retention = torch.sigmoid(self.retention_logit)
+        predictive = torch.tanh(
+            retention * previous + event + torch.matmul(recalled, self.read_field)
+            + torch.matmul(candidate, self.write_field)
+        )
+        logits = torch.matmul(predictive, self.output_field)
+        return logits, AssociativeFieldState(predictive=predictive, memory=memory)
+
+    def forward(self, token_ids: torch.Tensor) -> torch.Tensor:
         if token_ids.ndim != 2 or token_ids.shape[1] != self.context_length:
             raise ValueError(f"expected [batch, {self.context_length}] byte IDs")
         if token_ids.dtype != torch.long:
             raise TypeError("byte IDs must use torch.long dtype")
-
-    def forward(self, token_ids: torch.Tensor) -> torch.Tensor:
-        self._validate(token_ids)
-        batch = token_ids.shape[0]
-        device, dtype = token_ids.device, self.byte_codes.dtype
-        state = torch.zeros((batch, self.width), device=device, dtype=dtype)
-        memory = torch.zeros((batch, self.memory_slots, self.width), device=device, dtype=dtype)
-        keys = F.normalize(self.address_keys, dim=-1)
-        retention = torch.sigmoid(self.retention_logit)
-        write_rate = torch.sigmoid(self.write_rate_logit)
-        scale = math.sqrt(self.width)
+        carry = self.initial_state(token_ids.shape[0], token_ids.device)
+        logits = None
         for position in range(self.context_length):
-            event = F.embedding(token_ids[:, position], self.byte_codes)
-            address_query = state + event
-            address_scores = torch.matmul(address_query, keys.transpose(0, 1)) / scale
-            address_weights = torch.softmax(address_scores, dim=-1)
-            recalled = torch.sum(memory * address_weights.unsqueeze(-1), dim=1)
-            prediction_residual = event - recalled
-            novelty = torch.linalg.vector_norm(prediction_residual, dim=-1, keepdim=True)
-            write_gate = torch.sigmoid(self.novelty_gain * novelty + self.novelty_bias)
-            candidate = torch.tanh(
-                event
-                + torch.matmul(state, self.state_field)
-                + torch.matmul(recalled, self.read_field)
-            )
-            write_weights = address_weights.unsqueeze(-1) * write_gate.unsqueeze(-1)
-            memory = memory * (1.0 - write_rate * write_weights) + write_rate * write_weights * candidate.unsqueeze(1)
-            state = torch.tanh(
-                retention * state
-                + event
-                + torch.matmul(recalled, self.read_field)
-                + torch.matmul(candidate, self.write_field)
-            )
-        return torch.matmul(state, self.output_field)
+            logits, carry = self.step(token_ids[:, position], carry)
+        assert logits is not None
+        return logits
+
+    @torch.inference_mode()
+    def generate(self, prompt: torch.Tensor, max_new_bytes: int = 32) -> torch.Tensor:
+        if prompt.ndim != 2 or prompt.shape[0] != 1 or prompt.shape[1] < 1:
+            raise ValueError("generation expects a non-empty prompt with shape [1, length]")
+        if prompt.dtype != torch.long:
+            raise TypeError("prompt must use torch.long byte IDs")
+        if not isinstance(max_new_bytes, int) or max_new_bytes < 0:
+            raise ValueError("max_new_bytes must be a non-negative integer")
+        self.eval()
+        prompt = prompt.to(self.byte_codes.device)
+        carry = self.initial_state(1, self.byte_codes.device)
+        logits = None
+        for position in range(prompt.shape[1]):
+            logits, carry = self.step(prompt[:, position], carry)
+        assert logits is not None
+        generated = prompt
+        for _ in range(max_new_bytes):
+            next_byte = logits.argmax(dim=-1)
+            generated = torch.cat((generated, next_byte[:, None]), dim=1)
+            logits, carry = self.step(next_byte, carry)
+        return generated
 
     def parameter_report(self) -> dict[str, int]:
         count = sum(parameter.numel() for parameter in self.parameters())
