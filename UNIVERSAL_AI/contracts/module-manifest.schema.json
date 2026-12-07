@@ -17,7 +17,7 @@
       "required": ["sha256", "installed_bytes", "format"],
       "properties": {"sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"}, "installed_bytes": {"type": "integer", "minimum": 0}, "format": {"type": "string"}, "tokenizer_sha256": {"type": ["string", "null"], "pattern": "^[a-fA-F0-9]{64}$"}, "source_revision": {"type": ["string", "null"]}}
     },
-    "licence": {"type": "object", "additionalProperties": false, "required": ["identifier", "redistribution_allowed"], "properties": {"identifier": {"type": "string"}, "redistribution_allowed": {"type": "boolean"}, "additional_terms_url": {"type": ["string", "null"], "format": "uri"}},
+    "licence": {"type": "object", "additionalProperties": false, "required": ["identifier", "redistribution_allowed"], "properties": {"identifier": {"type": "string"}, "redistribution_allowed": {"type": "boolean"}, "additional_terms_url": {"type": ["string", "null"], "format": "uri"}}},
     "compatibility": {
       "type": "object", "additionalProperties": false,
       "required": ["minimum_android_api", "abis", "backends", "required_operators"],
