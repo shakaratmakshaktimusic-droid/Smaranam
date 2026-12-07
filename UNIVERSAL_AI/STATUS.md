@@ -29,6 +29,7 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - [x] Established master vision, research plan, benchmark protocol, and this dashboard.
 - [x] Recorded initial on-device LLM, efficient multimodal, continual-learning, LiteRT and Android platform findings.
 - [x] Documented Android AccessibilityService, MediaProjection, foreground-service and background-execution boundaries.
+- [x] Added first candidate matrix for language models, multimodal pathways, runtimes and architecture hypotheses.
 
 ## In progress — P0
 - [ ] Expand prior-art survey across efficient language, multimodal, audio/video, generation, agentic Android and continual learning.
@@ -61,7 +62,7 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Fix security, privacy, data-loss and build blockers immediately; group ordinary bug fixing into structured stabilization without abandoning continuous testing.
 
 ## Latest session handoff
-**Next task:** Build the candidate comparison matrix across language/reasoning, vision, audio, video, image generation, agent execution, memory/learning and Android runtimes. Include model artifact size, license, language coverage, physical-device evidence, quality, memory, latency, energy, and known limitations. Then choose the smallest useful benchmark baseline experiment—without selecting the final architecture prematurely.
+**Next task:** Deepen the candidate matrix with verified model cards, artifact sizes, licenses, language coverage and benchmark datasets. Then build the smallest reproducible baseline experiment (text model + runtime + host-side metrics) and CI harness. Physical-device metrics remain explicitly pending until a device test path is available.
 
 ## Session log
 ### 2026-12-07 — Foundation and first research scan
@@ -69,4 +70,5 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Repository history showed the latest main commit was an Android CI workflow commit on 2026-12-06; repository is not empty. Main branch left untouched.
 - Added [RESEARCH_LOG_2026-12-07.md](RESEARCH_LOG_2026-12-07.md) with cited literature and preliminary hypotheses.
 - Added [ANDROID_PLATFORM_CONSTRAINTS.md](ANDROID_PLATFORM_CONSTRAINTS.md) with official Android permission and lifecycle constraints.
+- Added [CANDIDATE_MATRIX.md](CANDIDATE_MATRIX.md) to compare model/runtime/architecture options without prematurely selecting a winner.
 - No model architecture or runtime selected; no capability claimed implemented.
