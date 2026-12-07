@@ -1,6 +1,6 @@
 # Matched-Parameter Sequence Mechanism Comparison
 
-**Status:** implementation added; CI benchmark pending. Synthetic CPU mechanism study only. No architecture decision.
+**Status:** expanded four-task CI benchmark passed (run 47862061340). Active-region metric correction is implemented; the next run must expose its values in the CI log. Synthetic CPU mechanism study only. No architecture decision.
 
 ## Question
 Under the same trainable parameter count, data exposure, optimiser and number of updates, how do a compact recurrent state update and a fixed-window content-attention mechanism compare on tasks with different temporal dependency structure?
@@ -81,8 +81,17 @@ Each seed received 600 updates × 32 sequences × 24 symbols = 460,800 training 
 Retain both as distinct computational mechanisms for further testing; select neither as the core architecture. Next test more sequence generators, longer lengths, noise, delayed dependencies and compositional rules; add more seeds and learning curves. Profile memory/operations and implement efficient kernels before interpreting host time as a practical resource advantage. Test a combined system only after each component's independent value is established and then account for coordination cost.
 
 
-## Expanded task suite — pending CI
+## Expanded four-task suite — CI run 47862061340 passed
 
-The generator now also includes delayed-copy tasks at offsets 4 and 12. The short delay is accessible to the local-attention window; the long delay is not. Both mechanisms will receive the same additional training budget and evaluation at lengths 24 and 64. This tests whether the recurrent state retains specific past information, not merely an aggregate such as parity.
+The expanded benchmark completed successfully for all four tasks, both mechanisms, three seeds and 600 updates per seed. The CI log reported full-sequence accuracy:
 
-The task-generator unit tests verify exact delay alignment. Results from the expanded suite will be recorded only after the full CI benchmark completes.
+| Task | Mechanism | Length 24 | Length 64 |
+|---|---|---:|---:|
+| Delayed copy (4) | Recurrent state | 1.0000 | 1.0000 |
+| Delayed copy (4) | Local-window attention | 0.9950 | 0.9956 |
+| Delayed copy (12) | Recurrent state | 0.9130 | 0.7112 |
+| Delayed copy (12) | Local-window attention | 0.7541 | 0.5928 |
+
+**Metric correction:** full-sequence accuracy overstates delayed-copy performance because the first 4 or 12 positions have constant-zero targets. The evaluator now also calculates active-region loss and accuracy, excluding those undefined-prefix positions. The benchmark workflow's output has been updated to print both full and active-region accuracy. The run above predates that output correction, so active-region values must not be inferred from the table; record them only after the next CI run.
+
+The result is a useful signal that the recurrent mechanism retains delayed information better in this tiny setup, but it does not establish robust long-term memory or a general architecture advantage. More seeds, variable delays, noise and held-out task rules remain necessary.
