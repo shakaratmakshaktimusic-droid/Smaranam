@@ -481,3 +481,28 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Process RSS deltas after model construction were ~8.4 MiB for all three; after inference they were ~28.5–35.6 MiB. These include the Python/PyTorch runtime and allocator; they are not model-only RAM or Android PSS.
 - Results are hosted Linux diagnostics only. No Android speed, RAM, battery, thermal or NPU result is claimed.
 - A matched-budget experiment now trains all three on the same corpus split, context, batch, optimiser, learning rate, random seed and update count. Its CI result is pending before quality ranking.
+
+
+## 2026-12-08 — Original Smaranam architecture started
+
+The previous MLP, GRU and causal-convolution candidates are now explicitly treated as reference controls only. The project has started its first original architecture: **Smaranam Adaptive Associative Field (SAAF) v0.1**.
+
+### Ten-plus implementation tasks completed in this batch
+1. Defined the SAAF computational state: predictive state vector plus a per-window bank of associative memory cells.
+2. Defined learned event codes for raw byte inputs, without importing pretrained embeddings or weights.
+3. Defined trainable associative address keys for memory-cell selection.
+4. Implemented content-addressed memory reads using the model's own address field.
+5. Implemented a novelty signal from event-versus-recall residual magnitude.
+6. Implemented novelty-gated memory writes with learned write strength.
+7. Implemented a predictive state update with learned retention and state/read/write fields.
+8. Implemented next-byte prediction directly from the resulting field state.
+9. Added a from-random-initialisation training experiment using the existing project training engine.
+10. Added tests for output shape, finite values, input contracts and context-local memory reset.
+11. Added tests proving separate batch examples do not share transient memory state.
+12. Added explicit parameter-count and FP32 storage reporting.
+13. Added a formal architecture document with equations, scope and next research gates.
+14. Integrated SAAF into the candidate inference benchmark.
+15. Integrated SAAF into the equal-budget multi-model quality comparison.
+16. Added a CI training step for the original architecture and extended the CI tests.
+
+**Important:** SAAF is an original project-defined architecture and code implementation, not a claim of globally unprecedented mathematics. Its current memory resets per context window; it is not yet persistent long-term memory or continual learning. No natural-language intelligence, reasoning, Android speed or low-end-device suitability is claimed before measured tests.

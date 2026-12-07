@@ -1,4 +1,4 @@
-"""Matched-budget MLP/GRU/causal-convolution comparison on identical held-out bytes."""
+"""Equal-budget comparison of baseline controls and the original SAAF architecture."""
 from __future__ import annotations
 import hashlib
 import json
@@ -10,7 +10,7 @@ import torch
 from .data import CorpusSplits
 from .engine import TrainingConfig, train_model
 from .generalization_experiment import _partition, _full_window_metrics
-from .models import ByteContextMLP, ByteGRULanguageModel, ByteConvLanguageModel
+from .models import ByteContextMLP, ByteGRULanguageModel, ByteConvLanguageModel, SmaranamAdaptiveAssociativeField
 
 def run(steps: int = 800) -> dict[str, Any]:
     if steps < 1:
@@ -27,40 +27,35 @@ def run(steps: int = 800) -> dict[str, Any]:
         ("ByteContextMLP", lambda: ByteContextMLP(context_length=context, embedding_dim=8, hidden_dim=64)),
         ("ByteGRULanguageModel", lambda: ByteGRULanguageModel(context_length=context, embedding_dim=16, hidden_dim=64)),
         ("ByteConvLanguageModel", lambda: ByteConvLanguageModel(context_length=context, embedding_dim=16, channels=32)),
+        ("SmaranamAdaptiveAssociativeField", lambda: SmaranamAdaptiveAssociativeField(context_length=context, width=48, memory_slots=8)),
     ]
     results = []
     for name, factory in specifications:
         torch.manual_seed(20261213)
         model = factory()
-        config = TrainingConfig(
-            steps=steps, batch_size=32, context_length=context,
-            learning_rate=0.002, evaluation_batches=24, seed=103, device="cpu",
-        )
+        config = TrainingConfig(steps=steps, batch_size=32, context_length=context,
+                                learning_rate=0.002, evaluation_batches=24,
+                                seed=103, device="cpu")
         with tempfile.TemporaryDirectory(prefix="smaranam-matched-model-") as directory:
             checkpoint = Path(directory) / "model.pt"
             started = time.perf_counter()
             metrics = train_model(model, splits, config, checkpoint)
             training_seconds = time.perf_counter() - started
         results.append({
-            **metrics,
-            "model": name,
+            **metrics, "model": name,
             "parameter_count": sum(p.numel() for p in model.parameters()),
             "parameter_bytes_fp32": sum(p.numel() for p in model.parameters()) * 4,
             "training_seconds": training_seconds,
             "full_window_validation": _full_window_metrics(model, splits.validation, context),
         })
     return {
-        "experiment": "matched_budget_three_model_comparison",
+        "experiment": "matched_budget_four_model_comparison",
         "status": "controlled_synthetic_comparison_not_natural_language_evidence",
-        "protocol": {
-            "steps_per_model": steps, "batch_size": 32, "context_length": context,
-            "learning_rate": 0.002, "optimizer": "AdamW", "seed": 103,
-            "same_train_and_validation_bytes": True,
-        },
-        "train_combinations": train_combinations,
-        "heldout_combinations": heldout_combinations,
-        "corpus_sha256": splits.sha256,
-        "results": results,
+        "protocol": {"steps_per_model": steps, "batch_size": 32, "context_length": context,
+                     "learning_rate": 0.002, "optimizer": "AdamW", "seed": 103,
+                     "same_train_and_validation_bytes": True},
+        "train_combinations": train_combinations, "heldout_combinations": heldout_combinations,
+        "corpus_sha256": splits.sha256, "results": results,
     }
 
 def main() -> None:

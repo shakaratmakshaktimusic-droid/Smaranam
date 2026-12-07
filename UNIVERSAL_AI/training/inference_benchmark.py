@@ -1,4 +1,4 @@
-"""Isolated-process CPU inference/generation benchmark for three tiny byte models."""
+"""Isolated-process CPU inference/generation benchmark for project models."""
 from __future__ import annotations
 import json
 import statistics
@@ -7,7 +7,7 @@ import sys
 import time
 from typing import Any, Callable
 import torch
-from .models import ByteContextMLP, ByteGRULanguageModel, ByteConvLanguageModel
+from .models import ByteContextMLP, ByteGRULanguageModel, ByteConvLanguageModel, SmaranamAdaptiveAssociativeField
 
 def _percentile(values: list[float], fraction: float) -> float:
     ordered = sorted(values)
@@ -43,6 +43,7 @@ def _factory(name: str, context: int) -> Callable[[], torch.nn.Module]:
         "ByteContextMLP": lambda: ByteContextMLP(context_length=context, embedding_dim=8, hidden_dim=64),
         "ByteGRULanguageModel": lambda: ByteGRULanguageModel(context_length=context, embedding_dim=16, hidden_dim=64),
         "ByteConvLanguageModel": lambda: ByteConvLanguageModel(context_length=context, embedding_dim=16, channels=32),
+        "SmaranamAdaptiveAssociativeField": lambda: SmaranamAdaptiveAssociativeField(context_length=context, width=48, memory_slots=8),
     }
     if name not in factories:
         raise ValueError(f"unknown model {name}")
@@ -89,14 +90,8 @@ def _measure_model(name: str, context: int, warmup: int,
         "process_rss_kib_after_model": after_model.get("VmRSS"),
         "process_rss_kib_after_inference": after_inference.get("VmRSS"),
         "process_peak_rss_kib": after_inference.get("VmHWM"),
-        "rss_delta_after_model_kib": (
-            after_model["VmRSS"] - before["VmRSS"]
-            if "VmRSS" in after_model and "VmRSS" in before else None
-        ),
-        "rss_delta_after_inference_kib": (
-            after_inference["VmRSS"] - before["VmRSS"]
-            if "VmRSS" in after_inference and "VmRSS" in before else None
-        ),
+        "rss_delta_after_model_kib": after_model.get("VmRSS", 0) - before.get("VmRSS", 0),
+        "rss_delta_after_inference_kib": after_inference.get("VmRSS", 0) - before.get("VmRSS", 0),
         "measurement_process": "one fresh process per model; RSS includes Python/PyTorch runtime and allocator",
     }
 
@@ -104,15 +99,14 @@ def benchmark(context_length: int = 32, warmup: int = 100,
               iterations: int = 500, generated_bytes: int = 32) -> dict[str, Any]:
     if context_length < 8 or warmup < 1 or iterations < 10 or generated_bytes < 1:
         raise ValueError("context_length must be >=8; warmup, iterations and generated_bytes must be positive")
-    names = ["ByteContextMLP", "ByteGRULanguageModel", "ByteConvLanguageModel"]
+    names = ["ByteContextMLP", "ByteGRULanguageModel", "ByteConvLanguageModel",
+             "SmaranamAdaptiveAssociativeField"]
     results = []
     for name in names:
         command = [
             sys.executable, "-m", "training.inference_benchmark",
-            "--worker-model", name,
-            "--context-length", str(context_length),
-            "--warmup", str(warmup),
-            "--iterations", str(iterations),
+            "--worker-model", name, "--context-length", str(context_length),
+            "--warmup", str(warmup), "--iterations", str(iterations),
             "--generated-bytes", str(generated_bytes),
         ]
         completed = subprocess.run(command, check=True, capture_output=True, text=True)
@@ -132,7 +126,9 @@ def main() -> None:
     parser.add_argument("--warmup", type=int, default=100)
     parser.add_argument("--iterations", type=int, default=500)
     parser.add_argument("--generated-bytes", type=int, default=32)
-    parser.add_argument("--worker-model", choices=["ByteContextMLP", "ByteGRULanguageModel", "ByteConvLanguageModel"])
+    parser.add_argument("--worker-model", choices=[
+        "ByteContextMLP", "ByteGRULanguageModel", "ByteConvLanguageModel",
+        "SmaranamAdaptiveAssociativeField"])
     args = parser.parse_args()
     if args.worker_model:
         result = _measure_model(args.worker_model, args.context_length, args.warmup,
