@@ -192,3 +192,13 @@ A tiny proof is only evidence that the training pipeline works. It is not the in
 - This spiritual foundation is a priority layer of the universal assistant, not a replacement for its wider general-purpose intelligence goals. The assistant must not claim to be a guru or spiritual authority; it should state uncertainty and direct users to qualified guidance when appropriate.
 - Initial source leads and acceptance criteria are documented in the new spiritual foundation plan. No claim is made that the corpus has already been acquired or ingested.
 
+
+
+## 2026-12-07 — Architecture method reopened from first principles
+- The user clarified that the unknown is **how** to create the required intelligence and efficiency, not the desired capabilities or efficiency goal. The underlying computational foundations must be reconsidered rather than taking conventional AI architecture as the blueprint.
+- Controlling research document: [FIRST_PRINCIPLES_INTELLIGENCE_RESEARCH.md](FIRST_PRINCIPLES_INTELLIGENCE_RESEARCH.md).
+- No architecture family is privileged or selected. Existing architecture families, biological mechanisms, information theory, alternative computing paradigms and conventional systems may all be studied as evidence or controls, not copied as a default design.
+- Research must be repeated, critical and experimental: inspect primary sources, assumptions, limitations, independent replication, counterexamples and practical Android implementation costs.
+- Efficiency is total lifetime cost: acquisition/training, updates, inference, memory, data movement, coordination, recovery, latency, energy, heat and background overhead.
+- Do not equate fewer parameters, brain inspiration, sparse activity, compression or a paper-reported result with proven practical efficiency.
+- Current action: construct primary-source research matrix and falsifiable mechanism-level experiments before any architecture decision. Existing code and benchmark infrastructure may be retained as tools, but must not constrain the new research direction.
