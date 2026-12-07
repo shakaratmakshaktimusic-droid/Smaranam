@@ -165,3 +165,17 @@ Training sequence:
 8. Export only our own trained weights to Android after the model and runtime pass quality, privacy and resource tests.
 
 A tiny proof is only evidence that the training pipeline works. It is not the intended assistant or proof of general intelligence.
+
+## 13. Spiritual foundation is a first-priority knowledge layer
+
+- User clarified that the first foundational teaching priority is Gaudiya Vaishnava siddhanta and principles, especially the complete authenticated teachings of Srila Prabhupada, with relevant scriptures, ISKCON materials, other Vaishnava acharyas, and recorded teachings/videos.
+- Added `SPIRITUAL_FOUNDATION_AND_KNOWLEDGE_CORPUS.md` as the detailed controlling plan for this work.
+- Build a verified, searchable, versioned spiritual knowledge corpus and source-aware reasoning layer before attempting to make the assistant issue spiritual judgements. This is not permission to indiscriminately scrape the internet or pour unverified material into model weights.
+- Source hierarchy and provenance must remain explicit: primary scripture; Prabhupada's authenticated works and recordings; Gaudiya acharya sources; ISKCON institutional documents; other Vaishnava sampradayas and contemporary teachers; wider internet/community material.
+- Every quote and teaching must retain author/speaker, source, context, date/edition/timestamp where available, language, lineage/tradition, rights status and verification status. Distinguish scripture, translation, purport, commentary, institutional position, personal teaching and assistant synthesis.
+- **Premanand Maharaj must be represented accurately and respectfully in his own Radhavallabh Sampradaya context.** His satsangs can be an important source for learning and comparison, but must not be silently attributed to Srila Prabhupada or presented as identical to ISKCON/Brahma-Madhva-Gaudiya doctrine. Explain shared teachings and differences without forced harmonisation.
+- Include videos/audio through lawful and verifiable means: catalogue source metadata and timestamps; prefer official/authorised transcripts and permitted materials; public availability does not automatically grant bulk-download, copying, training or redistribution rights.
+- First establish retrieval, citation, provenance and tradition-distinction quality. Any later training examples must be curated, rights-reviewed and evaluated. Do not use raw web/video scraping as a substitute for training our own randomly initialised model.
+- This spiritual foundation is a priority layer of the universal assistant, not a replacement for its wider general-purpose intelligence goals. The assistant must not claim to be a guru or spiritual authority; it should state uncertainty and direct users to qualified guidance when appropriate.
+- Initial source leads and acceptance criteria are documented in the new spiritual foundation plan. No claim is made that the corpus has already been acquired or ingested.
+
