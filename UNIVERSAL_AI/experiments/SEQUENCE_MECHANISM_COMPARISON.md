@@ -52,3 +52,28 @@ The first CI run used 178 parameters per mechanism, 180 updates, 32 examples per
 **Interpretation:** the recurrent model learned the local XOR task in this budget; the tiny attention model did not reach the same quality. Neither model learned running parity reliably—the longer-sequence accuracy was near chance. This is not evidence that recurrent models cannot learn parity; it shows that this particular cell, optimiser and training budget did not solve it. The parity task remains unresolved.
 
 To avoid prematurely concluding from an undertrained pilot, the next CI run increases the training budget to 600 updates while preserving equal parameters, data exposure per update, optimiser and seeds across mechanisms. Compare the extra training cost with quality gains, not just the final score.
+
+
+## Extended equal-budget run — 600 updates, 3 seeds
+
+CI run **47861279339** passed the full harness, all mechanism tests, the structured sparse-gradient benchmark and this sequence comparison.
+
+| Task | Mechanism | Median training seconds | Accuracy at length 24 | Accuracy at length 64 |
+|---|---|---:|---:|---:|
+| Local XOR | Recurrent state | 1.000 | 1.0000 | 1.0000 |
+| Local XOR | Local-window attention | 0.514 | 0.9736 | 0.9896 |
+| Running parity | Recurrent state | 1.006 | 1.0000 | 1.0000 |
+| Running parity | Local-window attention | 0.512 | 0.5387 | 0.5139 |
+
+Each seed received 600 updates × 32 sequences × 24 symbols = 460,800 training input symbols per model. Both mechanisms remained exactly 178 parameters.
+
+### Interpretation
+
+- With the larger budget, the recurrent state model learned both tasks, including running parity, and generalised to length 64.
+- Local-window attention learned local XOR well, but stayed near chance on running parity because its eight-symbol input window cannot access the full prefix required by the task.
+- In this specific PyTorch CPU implementation, local attention trained about twice as fast as the recurrent model. This is an implementation-level timing observation, not proof of lower theoretical or Android cost.
+- The comparison demonstrates a real trade-off between local parallel processing and persistent sequential state. It does not establish a universal winner: the attention mechanism is deliberately restricted to a local window, and the recurrent cell is a minimal tanh recurrence.
+
+### Provisional research decision
+
+Retain both as distinct computational mechanisms for further testing; select neither as the core architecture. Next test more sequence generators, longer lengths, noise, delayed dependencies and compositional rules; add more seeds and learning curves. Profile memory/operations and implement efficient kernels before interpreting host time as a practical resource advantage. Test a combined system only after each component's independent value is established and then account for coordination cost.
