@@ -67,7 +67,7 @@ def _full_window_metrics(model: ByteContextMLP, data: torch.Tensor, context_leng
             loss_sum += float(torch.nn.functional.cross_entropy(logits, targets, reduction='sum').item())
             correct += int((logits.argmax(dim=-1) == targets).sum().item())
             total += targets.numel()
-    return {'cross_entropy': loss_sum / total, 'accuracy': correct / total}
+    return {'cross_entropy': loss_sum / total, 'accuracy': correct / total, 'evaluated_bytes': total}
 
 
 def _ngram_metrics(train_raw: bytes, validation_raw: bytes, order: int, alpha: float = 0.1) -> dict[str, float]:
