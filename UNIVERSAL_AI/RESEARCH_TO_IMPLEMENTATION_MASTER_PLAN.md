@@ -1007,3 +1007,15 @@ Keep task generators, test seeds and answer keys inaccessible to the learner dur
 - Do not assume the best learning mechanism is the same for all kinds of knowledge.
 
 **Current research conclusion:** modern AI's limitations give us a valuable failure map, but they do not prove that one alternative architecture will overcome them. The opportunity is to turn each limitation into a testable research question and build a learner that improves generalisation, retention, reliability and resource efficiency together.
+
+
+# 15. First mechanism pilots — 7 December 2026
+
+Work Package 4 has begun with two low-cost falsification pilots. Full methods, limitations, raw result summaries and reproduction instructions are in `experiments/FIRST_MECHANISM_EXPERIMENTS.md`.
+
+- **Reuse vs recomputation:** exact-result memoization was neutral when every key was unique, and improved median runtime on the synthetic repeated-key workload as hit rate increased. This supports only a conditional cache hypothesis; eviction, stale values, semantic matching and realistic model workloads remain open.
+- **Sparse vs dense updates:** sparse top-k updates reduced the number of parameter elements changed, but did not consistently reduce wall time because dense gradients were still computed. Quality depended on target sparsity; aggressive updates harmed denser targets.
+- **Evidence:** host-measured synthetic CPU experiments, three seeds for sparse updates, repeated timing runs for reuse. No physical Android, energy or thermal evidence.
+- **Decision:** neither mechanism is accepted globally. Both remain conditional candidates and require stronger, more realistic experiments.
+
+**Next bounded work:** add a capacity-limited cache with eviction and stale-result tests; compare element-wise top-k with structured block updates and an actual sparse computation path; then design a matched-budget comparison of tiny from-scratch sequence-learning mechanisms. Architecture selection remains prohibited until reproducible task-quality/resource evidence exists.
