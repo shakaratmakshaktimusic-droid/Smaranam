@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import torch
@@ -39,6 +40,27 @@ class TrainingEngineTests(unittest.TestCase):
             info = load_checkpoint(checkpoint, model=restored, optimizer=optimizer)
             self.assertEqual(info["step"], config.steps)
             self.assertEqual(metrics["parameter_count"], sum(p.numel() for p in restored.parameters()))
+
+    def test_before_and_after_losses_reuse_identical_validation_windows(self):
+        torch.manual_seed(13)
+        corpus = (b'fixed validation windows make fair comparisons ' * 80)
+        splits = split_byte_corpus(corpus, validation_fraction=0.2, context_length=8)
+        model = PipelineFixtureModel()
+        config = TrainingConfig(steps=3, batch_size=8, context_length=8,
+                                learning_rate=0.01, evaluation_batches=3, seed=29)
+        import training.engine as engine
+        real_loss = engine._loss
+        sampler_states = []
+
+        def capture_state(model_arg, data, config_arg, generator, device):
+            sampler_states.append(generator.get_state().clone())
+            return real_loss(model_arg, data, config_arg, generator, device)
+
+        with tempfile.TemporaryDirectory() as directory:
+            with patch('training.engine._loss', side_effect=capture_state):
+                train_model(model, splits, config, Path(directory) / 'fixed.pt')
+        self.assertEqual(len(sampler_states), 2)
+        self.assertTrue(torch.equal(sampler_states[0], sampler_states[1]))
 
     def test_resume_continues_from_saved_step(self):
         torch.manual_seed(9)
