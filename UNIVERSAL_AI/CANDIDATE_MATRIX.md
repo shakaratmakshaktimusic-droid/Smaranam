@@ -3,7 +3,9 @@
 **Status:** Research shortlist only. No final architecture or runtime selected.  
 **Evidence rule:** A paper benchmark, downloadable checkpoint, Android demo, and measured result on a low-end physical phone are different evidence levels.
 
-## 1. Language/reasoning baseline candidates
+## 1. Language/reasoning prior art — research inspiration only
+
+**Important:** none of the listed checkpoints is a proposed foundation, default dependency or product brain. They are examples to study for design insights and, only if separately authorised, isolated comparison experiments. The owned model is trained from our own initialised weights.
 
 | Candidate | Evidence / design signal | Why include it | What must be tested | Current decision |
 |---|---|---|---|---|
@@ -18,7 +20,7 @@ Sources:
 - MobileLLM research/code/model release: https://github.com/facebookresearch/MobileLLM
 - MobileLLM-Pro technical report: https://arxiv.org/abs/2511.06719
 
-## 2. Multimodal candidates
+## 2. Multimodal prior art — study principles, not adopt models
 
 | Workstream | Candidate families to investigate | Evaluation focus | Current decision |
 |---|---|---|---|
@@ -30,7 +32,7 @@ Sources:
 
 The project must compare a shared multimodal backbone against specialist modality pathways. A single model is not automatically more efficient than a small shared core with compact specialist components.
 
-## 3. Runtime candidates
+## 3. Runtime technologies — implementation tools, not model choices
 
 | Runtime | Official Android evidence | Strengths to investigate | Risks / tests | Status |
 |---|---|---|---|---|
@@ -75,23 +77,17 @@ For every candidate, collect:
 - Offline capability, network behaviour and data-flow implications.
 - Known bugs, limitations, safety risks and maintenance status.
 
-## 6. Initial shortlist decision
+## 6. No third-party model shortlist
+
+The earlier idea of selecting compact checkpoints as a baseline is superseded. The first baseline must be our own tiny from-scratch model. Third-party checkpoints are not required to start architecture research or training. Runtime technologies may still be evaluated later for executing our own exported weights.
 
 Do **not** select a final model or runtime yet.
 
-First build a reproducible baseline using:
-1. A compact text model with a strong mobile deployment story (MobileLLM family).
-2. One alternative compact multilingual model.
-3. At least two runtime candidates (LiteRT-LM and ExecuTorch first; llama.cpp/MLC-LLM added where conversion and hardware allow).
-4. One small image-understanding candidate.
-5. One audio ASR/TTS pair with measured artifact size.
-6. A deterministic local retrieval/memory baseline.
-
-Then measure the full stack on the strongest available test host and, when a physical test device is accessible, on the T0 target. Do not infer T0 performance from emulator results or flagship-phone demos.
+First build a reproducible **from-scratch** language-model baseline with random initialisation. Compare our own architecture variants under equal parameter, training-compute and inference-resource budgets. Separately compare runtime technologies using our own exported checkpoint only after the architecture is justified. Add modality components only after their interfaces and training/evaluation requirements are specified.
 
 
 ## 7. Important distinction: references are not model selection
 
-This matrix is a research comparison register, **not a shortlist for selecting the final Smaranam model**. The final target is a model family we develop and train. Existing checkpoints may be isolated experimental baselines or optional teachers after licence review, but they are not the chosen product brain. Prior-art architectures can inspire hypotheses; our own measurements and training experiments decide what we build.
+This matrix is a research comparison register, **not a shortlist for selecting the final Smaranam model**. The final target is a model family we develop and train. Existing checkpoints are not part of the default development path. Any exception, including a teacher/distillation study, requires an explicit separate decision and must not become a hidden dependency. Prior-art architectures can inspire hypotheses; our own measurements and training experiments decide what we build.
 
 Do not start by integrating a large third-party model. First specify and implement a small from-scratch model/training proof. The full policy and staged path are in `OWN_MODEL_DEVELOPMENT.md`.
