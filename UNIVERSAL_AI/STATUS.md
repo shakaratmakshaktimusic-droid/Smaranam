@@ -69,7 +69,7 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Fix security, privacy, data-loss and build blockers immediately; group ordinary bug fixing into structured stabilization without abandoning continuous testing.
 
 ## Latest session handoff
-**Next task:** Verify the structured sparse-gradient CI benchmark and interpret quality versus actual gradient-compute reduction. Then design two tiny, randomly initialised sequence-learning mechanism pilots on identical held-out tasks and matched parameter/training budgets. No architecture is selected. Physical-device metrics remain pending.
+**Next task:** Complete the parameter-matched gated-recurrent experiment (178 parameters per mechanism) against plain recurrence and local attention. Then extend to noisy and variable-delay sequence generators, add more seeds/learning curves, and measure operation/memory costs. No architecture is selected. Physical-device metrics remain pending.
 
 ## Session log
 ### 2026-12-07 — Foundation and first research scan
@@ -337,3 +337,11 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Local-window attention reached 97.36% / 98.96% on local XOR but 53.87% / 51.39% on running parity. Its eight-token window cannot access the full prefix needed for parity.
 - Median training time was about 1.0 s recurrent versus 0.51 s local attention on GitHub CPU. This is an implementation-specific host timing, not Android efficiency evidence.
 - Keep both as research controls: recurrence preserved long-range state; local attention was faster and strong on local structure. Extend task families, noise, delayed dependencies and seeds before any architecture decision.
+
+
+### 2026-12-07 — Corrected delayed-recall results and gated-state experiment
+- Expanded the sequence suite to local XOR, running parity, delayed copy at 4 steps and delayed copy at 12 steps.
+- Corrected evaluation to exclude undefined zero-prefix targets from delayed-copy active accuracy. CI run **47866777597** passed all validator, training, mechanism, sparse-gradient and four-task sequence benchmark steps.
+- Active delayed-copy accuracy at length 64: plain recurrent state 1.0000 for delay 4 and 0.6445 for delay 12; local attention 0.9953 for delay 4 and 0.4989 for delay 12. The long-delay recurrent result is not robust enough to claim reliable recall.
+- Added a gated recurrent state model with 8 hidden units and exactly 178 parameters, matching the 11-unit plain recurrent model and local attention. Added shape/finite-output and parameter-count tests.
+- New three-mechanism, four-task, three-seed CI run **47868290125** is underway. No architecture decision is made.
