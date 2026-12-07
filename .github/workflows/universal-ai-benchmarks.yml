@@ -45,3 +45,9 @@ jobs:
           python structured_sparse_updates.py --output structured_sparse_results.json > /dev/null
           python -c "import json; d=json.load(open('structured_sparse_results.json')); [print(r['target_density'], r['update_fraction_requested'], r['method'], 'mse=', round(r['median_validation_mse'], 6), 'gradient_fraction=', round(r['median_gradient_compute_fraction'], 4), 'write_fraction=', round(r['median_observed_write_fraction'], 4), 'seconds=', round(r['median_elapsed_seconds'], 4)) for r in d['results']]"
 
+
+      - name: Run matched-budget sequence mechanism benchmark
+        working-directory: UNIVERSAL_AI/experiments
+        run: |
+          python sequence_mechanism_comparison.py --output sequence_mechanism_results.json > /dev/null
+          python -c "import json; d=json.load(open('sequence_mechanism_results.json')); [print(r['task'], r['mechanism'], 'params=', r['parameter_count'], 'train_s=', round(r['median_training_seconds'], 3), 'eval=', [(e['length'], round(e['median_accuracy'], 4)) for e in r['evaluation']]) for r in d['results']]"
