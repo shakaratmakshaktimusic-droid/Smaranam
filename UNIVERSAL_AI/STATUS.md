@@ -265,3 +265,12 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Important caution: brain-inspired/event-driven designs are not automatically efficient on conventional mobile hardware; implementation memory, routing and event-processing overhead must be measured.
 - No architecture decision, new model, training result or physical-device performance claim has been made.
 - Next: build a primary-source research matrix and mechanism-level experiments that can falsify candidate principles before integrating them.
+
+
+### 2026-12-07 — Research-to-implementation master plan created
+- Completed a deeper cross-disciplinary research pass covering algorithmic information/MDL and computability, resource-rational cognition and computational reuse, local learning/credit assignment, continual learning, HDC/VSA, spiking/neuromorphic and reservoir computation, causal/world models, program induction/neural algorithmic reasoning, and mobile hardware/data movement.
+- Critical negative findings preserved: Forward-Forward's original paper reports slower learning and weaker performance on several tested toy problems; predictive coding's theoretical/locality advantages do not establish an end-to-end efficiency win; SNN sparsity estimates can overstate actual hardware energy gains; AIXI/Solomonoff universal induction is not directly computable.
+- Added [RESEARCH_TO_IMPLEMENTATION_MASTER_PLAN.md](RESEARCH_TO_IMPLEMENTATION_MASTER_PLAN.md), a 50 KB implementation and ChatGPT handoff document with evidence synthesis, constraints, falsifiable hypotheses, mechanism experiments, benchmark design, decision gates and next work packages.
+- Explicitly corrected older pretrained-checkpoint/teacher-distillation suggestions: no pretrained weights as project foundation and no teacher/distillation without explicit user approval. Prior architecture matrices are research history, not design constraints.
+- No final architecture selected, no model trained, and no physical Android benchmark performed.
+- Next: create a source-by-source evidence matrix and identify the first two highest-information, low-cost mechanism experiments before implementation.
