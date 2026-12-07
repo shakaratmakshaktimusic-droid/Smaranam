@@ -261,3 +261,11 @@ Current bounded-cache experiment is a host-only synthetic probe. It tests capaci
 - New tests check structured gradient-compute reduction and deterministic output under a fixed seed. A CI benchmark step reports validation error, computed-gradient fraction, update-write fraction and elapsed time across target densities, update fractions and seeds.
 - CI run **47860488297** passed all tests and the full structured sparse-gradient benchmark. A subsequent cleanup run **47860534194** also passed.
 - **Next task:** inspect CI metrics, then compare at least two tiny from-scratch sequence-learning mechanisms on the same synthetic sequence tasks with matched parameter counts, training steps/data exposure and held-out splits. Record learning curves, generalisation, compute, peak memory and inference cost. Do not select an architecture based on one toy task.
+
+
+## 17. 2026-12-07 — First sequence-mechanism comparison
+- Implemented two from-scratch tiny mechanisms with exactly 178 trainable parameters: a tanh recurrent state update and single-head local-window content attention.
+- Controlled synthetic tasks: local XOR and running parity. Same minibatches, data exposure, optimiser and updates per seed; train sequence length 24, evaluation lengths 24 and 64.
+- Initial 180-step, three-seed CI run **47860981571** passed. Recurrent state reached 100% accuracy on local XOR; local attention reached ~76%. Both remained near chance on running parity at length 64 (~52%).
+- This is an undertrained/limited pilot, not evidence that recurrent computation cannot learn parity. The experiment budget was increased to 600 steps; CI run **47861279339** is pending.
+- Next: inspect the 600-step results and learning curves. If parity remains unsolved, test a curriculum and alternative state parameterisations; preserve the local-window attention control and extend task generators before drawing conclusions. No architecture is selected.
