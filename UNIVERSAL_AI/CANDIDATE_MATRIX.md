@@ -88,3 +88,10 @@ First build a reproducible baseline using:
 6. A deterministic local retrieval/memory baseline.
 
 Then measure the full stack on the strongest available test host and, when a physical test device is accessible, on the T0 target. Do not infer T0 performance from emulator results or flagship-phone demos.
+
+
+## 7. Important distinction: references are not model selection
+
+This matrix is a research comparison register, **not a shortlist for selecting the final Smaranam model**. The final target is a model family we develop and train. Existing checkpoints may be isolated experimental baselines or optional teachers after licence review, but they are not the chosen product brain. Prior-art architectures can inspire hypotheses; our own measurements and training experiments decide what we build.
+
+Do not start by integrating a large third-party model. First specify and implement a small from-scratch model/training proof. The full policy and staged path are in `OWN_MODEL_DEVELOPMENT.md`.
