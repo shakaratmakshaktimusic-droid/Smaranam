@@ -22,6 +22,19 @@ class MechanismExperimentTests(unittest.TestCase):
         self.assertEqual(tuple(output.shape), (3, 17, 2))
         self.assertTrue(torch.isfinite(output).all())
 
+    def test_sliding_window_attention_matches_dense_reference(self):
+        torch = __import__("torch")
+        torch.manual_seed(123)
+        model = LocalWindowAttentionModel(width=6, window=8)
+        model.eval()
+        for length in (1, 7, 8, 9, 17, 64):
+            bits = torch.randint(0, 2, (3, length))
+            with torch.no_grad():
+                dense = model.forward_dense_reference(bits)
+                local = model.forward_local_window(bits)
+            self.assertTrue(torch.allclose(dense, local, atol=1e-6, rtol=1e-6),
+                msg=f"dense/local mismatch at length {length}")
+
     def test_sequence_task_generators_are_deterministic_and_well_shaped(self):
         a = make_batch(4, 12, "running_parity", __import__("torch").Generator().manual_seed(91))
         b = make_batch(4, 12, "running_parity", __import__("torch").Generator().manual_seed(91))
