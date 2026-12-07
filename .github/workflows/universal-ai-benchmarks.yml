@@ -44,6 +44,11 @@ jobs:
       - name: Evaluate held-out compositional byte generalisation
         working-directory: UNIVERSAL_AI
         run: python -m training.generalization_experiment --steps 500
+      - name: Benchmark single-example CPU inference
+        working-directory: UNIVERSAL_AI
+        run: |
+          python -m training.inference_benchmark --context-length 16 --warmup 100 --iterations 500
+          python -m training.inference_benchmark --context-length 32 --warmup 100 --iterations 500
       - name: Run mechanism experiment tests
         working-directory: UNIVERSAL_AI/experiments
         run: python -m unittest discover -s . -p 'test_mechanisms.py' -v
