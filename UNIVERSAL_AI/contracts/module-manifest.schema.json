@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/universal-ai/module-manifest.schema.json",
+  "title": "Universal AI Module Manifest",
+  "description": "Declares compatibility, provenance, permissions and hard resource ceilings for a replaceable local module.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["manifest_version", "module_id", "module_version", "module_type", "contract_api_version", "artifact", "licence", "compatibility", "resource_ceiling", "privacy", "permissions", "rollback"],
+  "properties": {
+    "manifest_version": {"const": "1.0.0"},
+    "module_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,100}$"},
+    "module_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "module_type": {"enum": ["language_model", "tokenizer", "vision_encoder", "audio_encoder", "video_encoder", "speech_decoder", "image_decoder", "video_decoder", "memory_provider", "inference_runtime", "tool_adapter", "policy_pack"]},
+    "contract_api_version": {"type": "string"},
+    "artifact": {
+      "type": "object", "additionalProperties": false,
+      "required": ["sha256", "installed_bytes", "format"],
+      "properties": {"sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"}, "installed_bytes": {"type": "integer", "minimum": 0}, "format": {"type": "string"}, "tokenizer_sha256": {"type": ["string", "null"], "pattern": "^[a-fA-F0-9]{64}$"}, "source_revision": {"type": ["string", "null"]}}
+    },
+    "licence": {"type": "object", "additionalProperties": false, "required": ["identifier", "redistribution_allowed"], "properties": {"identifier": {"type": "string"}, "redistribution_allowed": {"type": "boolean"}, "additional_terms_url": {"type": ["string", "null"], "format": "uri"}},
+    "compatibility": {
+      "type": "object", "additionalProperties": false,
+      "required": ["minimum_android_api", "abis", "backends", "required_operators"],
+      "properties": {"minimum_android_api": {"type": ["integer", "null"], "minimum": 1}, "abis": {"type": "array", "items": {"type": "string"}}, "backends": {"type": "array", "items": {"enum": ["cpu", "gpu", "npu", "dsp", "hybrid"]}}, "required_operators": {"type": "array", "items": {"type": "string"}}}
+    },
+    "resource_ceiling": {
+      "type": "object", "additionalProperties": false,
+      "required": ["idle_ram_bytes", "peak_ram_bytes", "cold_load_ms", "warm_load_ms", "ttft_ms", "energy_millijoules_per_task", "thermal_delta_millic"],
+      "properties": {"idle_ram_bytes": {"type": ["integer", "null"], "minimum": 0}, "peak_ram_bytes": {"type": ["integer", "null"], "minimum": 0}, "cold_load_ms": {"type": ["integer", "null"], "minimum": 0}, "warm_load_ms": {"type": ["integer", "null"], "minimum": 0}, "ttft_ms": {"type": ["integer", "null"], "minimum": 0}, "energy_millijoules_per_task": {"type": ["integer", "null"], "minimum": 0}, "thermal_delta_millic": {"type": ["integer", "null"], "minimum": 0}, "resident_after_task": {"type": "boolean"}}
+    },
+    "privacy": {"type": "object", "additionalProperties": false, "required": ["offline_capable", "network_access", "user_content_access"], "properties": {"offline_capable": {"type": "boolean"}, "network_access": {"enum": ["none", "explicit_allowlist", "unrestricted"]}, "user_content_access": {"type": "array", "items": {"enum": ["none", "user_prompt", "selected_file", "microphone_stream", "camera_stream", "screen_content", "memory"]}}}},
+    "permissions": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "rollback": {"type": "object", "additionalProperties": false, "required": ["supported", "previous_version_required"], "properties": {"supported": {"type": "boolean"}, "previous_version_required": {"type": "boolean"}, "migration_adapter": {"type": ["string", "null"]}}
+  }
+}
