@@ -1,6 +1,6 @@
 # Matched-Parameter Sequence Mechanism Comparison
 
-**Status:** expanded four-task CI benchmark passed (run 47862061340). Active-region metric correction is implemented; the next run must expose its values in the CI log. Synthetic CPU mechanism study only. No architecture decision.
+**Status:** expanded four-task CI benchmark and active-region metric correction passed (run 47866777597). Synthetic CPU mechanism study only. No architecture decision.
 
 ## Question
 Under the same trainable parameter count, data exposure, optimiser and number of updates, how do a compact recurrent state update and a fixed-window content-attention mechanism compare on tasks with different temporal dependency structure?
@@ -94,4 +94,17 @@ The expanded benchmark completed successfully for all four tasks, both mechanism
 
 **Metric correction:** full-sequence accuracy overstates delayed-copy performance because the first 4 or 12 positions have constant-zero targets. The evaluator now also calculates active-region loss and accuracy, excluding those undefined-prefix positions. The benchmark workflow's output has been updated to print both full and active-region accuracy. The run above predates that output correction, so active-region values must not be inferred from the table; record them only after the next CI run.
 
-The result is a useful signal that the recurrent mechanism retains delayed information better in this tiny setup, but it does not establish robust long-term memory or a general architecture advantage. More seeds, variable delays, noise and held-out task rules remain necessary.
+The result is a useful signal that the recurrent mechanism retains delayed information better in this tiny setup, but it does not establish robust long-term memory or a general architecture advantage.
+
+### Corrected active-region results — CI run 47866777597
+
+The corrected metric excludes the first 12 positions for delayed-copy-12 and the first 4 for delayed-copy-4:
+
+| Task | Mechanism | Active accuracy length 24 | Active accuracy length 64 |
+|---|---|---:|---:|
+| Delayed copy (4) | Recurrent state | 1.0000 | 1.0000 |
+| Delayed copy (4) | Local-window attention | 0.9940 | 0.9953 |
+| Delayed copy (12) | Recurrent state | 0.8260 | 0.6445 |
+| Delayed copy (12) | Local-window attention | 0.5081 | 0.4989 |
+
+**Interpretation:** the recurrent model learns the 4-step recall task, but 12-step recall degrades substantially on longer sequences. The attention model is at chance on active 12-step positions, as expected when the required source token lies outside its eight-token window. The recurrent result is not yet reliable enough to claim robust memory. Next compare a parameter-matched gated recurrent update against the plain tanh recurrence, preserving local attention as a control.
