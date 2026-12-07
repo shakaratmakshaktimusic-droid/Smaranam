@@ -1,0 +1,97 @@
+# First-Principles Compact Intelligence Architecture Research
+
+**Status:** Research specification; no architecture selected or model implemented  
+**Date:** 2026-12-07  
+**Target:** High capability per parameter, per byte moved, per joule and per millisecond on Android, with T0 legacy devices treated as a first-class constraint.
+
+## 1. Core research position
+
+Do not begin with a large model and assume post-training compression will make it suitable. Begin with explicit device budgets and search for an architecture whose native operating point is small, memory-local and computationally economical.
+
+This does not mean rejecting pretrained teachers or all existing model families. Strong teacher models can provide supervision; existing compact checkpoints provide baselines. The target deployed student should be designed and trained for the constrained operating point from the beginning.
+
+The project must distinguish:
+- Model-intrinsic efficiency: parameters, activations, attention/KV state, arithmetic and bytes moved.
+- System efficiency: runtime kernels, memory mapping, accelerator support, scheduling, caching and lifecycle.
+- Task efficiency: using deterministic code, retrieval or tools instead of invoking a generative model when that is sufficient.
+
+All three are necessary. None alone is the solution.
+
+## 2. What prior art already demonstrates
+
+- MobileLLM (ICML 2024) studied sub-billion-parameter models for mobile use and found architecture choices important; its design uses deep-and-thin layers, embedding sharing and grouped-query attention. This is strong evidence that architecture—not just compression—can improve small-model quality. It is a baseline to study, not proof that its exact design is optimal for this project. https://proceedings.mlr.press/v235/liu24ce.html
+- The 2026 on-device LLM survey identifies memory capacity and bandwidth, KV-cache behavior, quantization, distillation and runtime/kernel co-design as coupled determinants of real performance. https://doi.org/10.1007/s10462-026-11538-1
+- Efficient multimodal research shows that shared representations and compact modality encoders are possible, but a shared embedding does not automatically provide shared reasoning or efficient generation. https://doi.org/10.1007/s44267-025-00099-6
+- SlimLM demonstrates mobile-oriented document assistants across 125M–1B parameter variants on a Galaxy S24. Its domain focus and newer phone evidence do not establish broad general intelligence or legacy-device feasibility. https://aclanthology.org/2025.acl-demo.42/
+
+## 3. Architecture families to compare, not prematurely choose
+
+| Candidate | Potential advantage | Main risk / falsifiable question |
+|---|---|---|
+| Deep-and-thin decoder with shared embeddings and GQA | Lower embedding duplication and KV state; architecture tuned for sub-billion scale | Does depth hurt sequential latency or training stability on target kernels? |
+| Recurrent/state-space or hybrid attention model | Potentially lower long-context state and linear-time sequence processing | Does quality, retrieval precision or parallel hardware utilization fall? |
+| Conditional-depth / early-exit network | Easy requests can use fewer layers or steps | Can confidence predict when early exit is safe without hard-query quality collapse? |
+| Fine-grained conditional experts | More total stored knowledge/capacity than active compute per token | Routing, expert memory residency and bandwidth may erase theoretical savings |
+| Latent bottleneck / compressed semantic workspace | Bound multimodal input and cross-modal context size | Does compression discard details needed for spatial, temporal or exact reasoning? |
+| Small recurrent memory plus retrieval/tool substrate | Persistent facts need not occupy a huge attention context | Retrieval errors, stale memory and multi-hop reasoning may become bottlenecks |
+| Hybrid compact neural core + deterministic execution | Avoid neural inference for exact, structured or reversible operations | Tool selection and error recovery must be reliable |
+
+## 4. Design constraints to place before model design
+
+For each hardware tier, define a budget vector before selecting layer counts or model width:
+
+B = (installed_bytes, idle_incremental_RAM, peak_PSS, TTFT, decode_latency, energy_per_task, thermal_delta, foreground_jank, quality_floor)
+
+T0 is the 4 GB / older-SoC target. Reserve substantial RAM for Android and foreground apps; do not assume the full advertised RAM belongs to the model. Actual limits must be measured on physical devices. T1/T2 are higher tiers, not excuses to abandon T0.
+
+The first experiments should measure model-only and end-to-end costs separately:
+- parameter and artifact size;
+- resident weights, activation peak and KV state;
+- bytes read/written per token where instrumentation permits;
+- prefill and decode latency separately;
+- cold start, warm start and model-switch cost;
+- energy and thermal behavior over sustained use;
+- quality on held-out language, reasoning, multilingual and tool-use tasks.
+
+## 5. Experimental sequence
+
+### Experiment A — Establish credible compact baselines
+Run at least two genuinely mobile-oriented compact checkpoints with identical prompts, tokenizer settings, context limits, decoding policy and datasets. Include a MobileLLM-family candidate and a second independently designed compact family. Record model/license/checkpoint hashes and artifact sizes. Do not compare paper numbers from different devices as if they were controlled measurements.
+
+### Experiment B — Architecture ablations
+Where reproducible code/checkpoints permit, compare:
+1. embedding sharing on/off;
+2. GQA/MQA vs standard multi-head attention;
+3. deep-thin vs wider-shallower shape at comparable parameter count;
+4. recurrent/state-space/hybrid alternative;
+5. fixed depth vs confidence-calibrated adaptive depth;
+6. dense vs conditional experts only when the runtime can execute the sparse path efficiently.
+
+Change one major variable at a time, then test interactions.
+
+### Experiment C — Memory-first context design
+Compare full KV cache, grouped-query attention, quantized KV, bounded rolling context, retrieval-backed memory and compressed semantic summaries. Measure quality loss and total latency, not just cache bytes.
+
+### Experiment D — Training feasibility
+First reproduce/deploy existing public checkpoints. Only then train small controlled experiments from scratch or distil from teachers if compute and data budgets are available. Keep teacher outputs, training corpus licensing, filtering, provenance and contamination checks documented. No claim of broad capability from tiny toy training.
+
+### Experiment E — Shared multimodal foundation
+Start with a compact text reasoning core. Add one modality at a time using small encoders and a typed semantic interface. Test whether sharing reduces total installed bytes and peak RAM without degrading modality-specific tasks. Retain specialist decoders when generation objectives differ.
+
+## 6. Go/no-go gates
+
+An architecture advances only if it:
+- meets the minimum quality floor on held-out tasks;
+- improves at least one primary resource metric without unacceptable regressions elsewhere;
+- does not create hidden network dependencies or leak user data;
+- has a reproducible checkpoint, license, tokenizer, runtime and conversion path;
+- can be benchmarked under the same workload as alternatives;
+- passes adversarial, multilingual and regression tests.
+
+A smaller model that loses essential reasoning is not a win. A faster model that heats the device or freezes foreground apps is not a win. A model with low parameter count but high memory traffic is not automatically efficient.
+
+## 7. Current decision
+
+**No winning architecture selected.** The evidence supports investigating native compact architectures, especially deep-and-thin/shared-embedding/GQA designs and memory-first sequence/context approaches. It does not yet justify inventing a wholly new neural architecture before reproducing baselines and defining training/evaluation resources.
+
+The first implementation-ready output is the benchmark schema and validator in benchmarks/. Physical Android evidence remains pending.
