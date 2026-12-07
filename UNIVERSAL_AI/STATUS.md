@@ -184,3 +184,9 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Created CANONICAL_DECISIONS_AND_HANDOFF.md as the durable project memory covering the complete vision, own-from-scratch model rule, permanent lightweight constraint, privacy, spiritual grounding, research method, development stages, working location and reporting rules.
 - Linked the canonical record from PROJECT_MASTER.md.
 - Current work location remains this repository's isolated research branch under UNIVERSAL_AI/. Nothing in this phase is being integrated into production Android app code; main remains protected.
+
+
+### 2026-12-07 — Explicit anti-drift and training memory
+- Canonical handoff now contains an explicit instruction never to drift back into selecting/integrating third-party pretrained models as the project's foundation.
+- Recorded the agreed training sequence: inventory real compute, build our own reproducible training engine, train a tiny random-initialised proof, validate held-out learning/checkpoints/inference, then conduct matched-budget original architecture experiments and scale only when resources allow.
+- Clarified GitHub stores code and records; actual training requires a separate available compute environment. Android is the deployment target, not necessarily the training machine.
