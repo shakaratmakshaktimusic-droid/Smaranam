@@ -1046,3 +1046,21 @@ Element top-k at 10% on the 10%-dense target retained similar validation MSE (0.
 **Negative finding:** fewer gradient elements or parameter writes do not imply lower latency or preserved learning quality. Random structured sparsity is not accepted. Next tests must investigate selection quality, block-size sensitivity and fused/vectorised kernels, while retaining dense as the control.
 
 All findings remain synthetic host evidence: no language task, energy, physical memory transaction or Android performance claim. The next independent learning comparison remains tiny randomly initialised sequence mechanisms under matched budgets and hidden held-out task generators.
+
+
+# 17. First matched-parameter sequence mechanisms — 7 December 2026
+
+A minimal comparison is now implemented in `experiments/sequence_mechanism_comparison.py`:
+- a tanh recurrent state updated once per symbol;
+- a single-head content-attention mechanism with a fixed eight-symbol window.
+
+Both have exactly 178 trainable parameters and receive the same generated minibatches, optimiser, number of updates and token exposure per seed. The tasks are local XOR and running parity. Training uses length-24 sequences; evaluation also includes length 64.
+
+The first 180-update, three-seed CI run passed:
+- recurrent state solved local XOR (100% accuracy at both evaluation lengths);
+- local-window attention reached about 76% accuracy on local XOR;
+- neither mechanism learned running parity reliably (about 52% accuracy at length 64).
+
+This is an initial undertrained result, not a final architecture comparison. The recurrent mechanism's parity result is not evidence of an inherent limitation; the cell/optimiser/training budget may be insufficient. The training budget has therefore been increased to 600 updates, with all other matched conditions preserved. The longer run is in CI.
+
+Do not select either mechanism from this small benchmark. If parity remains unresolved, investigate task curriculum, alternative recurrent state parameterisations and explicit state diagnostics, while retaining a hard local-attention control. Extend task-generator families and seeds before any conclusion. The experiment is synthetic and does not demonstrate language ability, reasoning, Android efficiency or general intelligence.
