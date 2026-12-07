@@ -1,0 +1,27 @@
+name: Universal AI benchmark harness
+
+on:
+  push:
+    paths:
+      - "UNIVERSAL_AI/benchmarks/**"
+      - ".github/workflows/universal-ai-benchmarks.yml"
+  pull_request:
+    paths:
+      - "UNIVERSAL_AI/benchmarks/**"
+      - ".github/workflows/universal-ai-benchmarks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-harness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run benchmark validator tests
+        working-directory: UNIVERSAL_AI/benchmarks
+        run: python -m unittest -v
