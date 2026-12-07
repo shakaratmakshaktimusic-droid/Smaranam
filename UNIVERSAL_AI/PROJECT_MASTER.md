@@ -248,3 +248,14 @@ The long-term target is our own model family and intelligence system, not adopti
 ## Canonical project memory and workspace
 
 `CANONICAL_DECISIONS_AND_HANDOFF.md` is the durable record of the complete vision, controlling decisions, non-negotiable constraints, research principles, development path and exact working location. Update it whenever a core decision changes. All active work remains under `UNIVERSAL_AI/` on `research/universal-on-device-intelligence`; do not modify `main` or production app code during this research phase.
+
+## 9. First-priority spiritual knowledge foundation
+
+The assistant's first domain-specific principles and source-grounded reasoning layer must be built from Gaudiya Vaishnava siddhanta, with Srila Prabhupada's authenticated teachings and relevant scriptures as the primary project reference framework. This means first building a verified, attributed, searchable knowledge corpus—not indiscriminately training on raw internet material.
+
+See [SPIRITUAL_FOUNDATION_AND_KNOWLEDGE_CORPUS.md](SPIRITUAL_FOUNDATION_AND_KNOWLEDGE_CORPUS.md) for the source hierarchy, metadata, video/audio policy, rights safeguards, reasoning method and acceptance tests.
+
+All source traditions must remain distinct and correctly attributed. In particular, Premanand Maharaj's teachings are to be represented in their Radhavallabh Sampradaya context, not automatically relabelled as Prabhupada's or as ISKCON doctrine. Shared teachings may be identified; differences must not be hidden or forcibly harmonised.
+
+The spiritual foundation is a priority knowledge layer within the universal assistant. It does not replace the wider general-purpose intelligence mission, and the assistant must not claim guru or acharya authority.
+
