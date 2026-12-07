@@ -1,7 +1,9 @@
-"""Matched CPU inference/generation comparison with separate model and process memory."""
+"""Isolated-process CPU inference/generation benchmark for three tiny byte models."""
 from __future__ import annotations
 import json
 import statistics
+import subprocess
+import sys
 import time
 from typing import Any, Callable
 import torch
@@ -36,12 +38,22 @@ def _generate(model: torch.nn.Module, prompt: torch.Tensor, context: int, new_by
             generated = torch.cat((generated, next_byte), dim=1)
     return generated
 
-def _measure_model(name: str, factory: Callable[[], torch.nn.Module],
-                   context: int, warmup: int, iterations: int,
-                   generated_bytes: int) -> dict[str, Any]:
+def _factory(name: str, context: int) -> Callable[[], torch.nn.Module]:
+    factories = {
+        "ByteContextMLP": lambda: ByteContextMLP(context_length=context, embedding_dim=8, hidden_dim=64),
+        "ByteGRULanguageModel": lambda: ByteGRULanguageModel(context_length=context, embedding_dim=16, hidden_dim=64),
+        "ByteConvLanguageModel": lambda: ByteConvLanguageModel(context_length=context, embedding_dim=16, channels=32),
+    }
+    if name not in factories:
+        raise ValueError(f"unknown model {name}")
+    return factories[name]
+
+def _measure_model(name: str, context: int, warmup: int,
+                   iterations: int, generated_bytes: int) -> dict[str, Any]:
+    torch.set_num_threads(1)
     torch.manual_seed(20261208)
     before = _proc_memory_kib()
-    model = factory().cpu().eval()
+    model = _factory(name, context)().cpu().eval()
     after_model = _proc_memory_kib()
     params = sum(p.numel() for p in model.parameters())
     probe = torch.randint(0, 256, (1, context), dtype=torch.long)
@@ -62,12 +74,11 @@ def _measure_model(name: str, factory: Callable[[], torch.nn.Module],
         generated = _generate(model, short_prompt, context, generated_bytes)
         generation_samples.append((time.perf_counter_ns() - start) / 1_000_000)
     after_inference = _proc_memory_kib()
-    median_forward = statistics.median(forward_samples)
     median_generation = statistics.median(generation_samples)
     return {
         "model": name, "context_length": context, "batch_size": 1,
         "parameter_count": params, "parameter_bytes_fp32": params * 4,
-        "forward_latency_ms_median": median_forward,
+        "forward_latency_ms_median": statistics.median(forward_samples),
         "forward_latency_ms_p95": _percentile(forward_samples, 0.95),
         "generation_bytes": generated_bytes,
         "generation_latency_ms_median": median_generation,
@@ -78,32 +89,40 @@ def _measure_model(name: str, factory: Callable[[], torch.nn.Module],
         "process_rss_kib_after_model": after_model.get("VmRSS"),
         "process_rss_kib_after_inference": after_inference.get("VmRSS"),
         "process_peak_rss_kib": after_inference.get("VmHWM"),
-        "rss_delta_after_model_kib": after_model.get("VmRSS", 0) - before.get("VmRSS", 0),
-        "rss_delta_after_inference_kib": after_inference.get("VmRSS", 0) - before.get("VmRSS", 0),
+        "rss_delta_after_model_kib": (
+            after_model["VmRSS"] - before["VmRSS"]
+            if "VmRSS" in after_model and "VmRSS" in before else None
+        ),
+        "rss_delta_after_inference_kib": (
+            after_inference["VmRSS"] - before["VmRSS"]
+            if "VmRSS" in after_inference and "VmRSS" in before else None
+        ),
+        "measurement_process": "one fresh process per model; RSS includes Python/PyTorch runtime and allocator",
     }
 
 def benchmark(context_length: int = 32, warmup: int = 100,
               iterations: int = 500, generated_bytes: int = 32) -> dict[str, Any]:
     if context_length < 8 or warmup < 1 or iterations < 10 or generated_bytes < 1:
         raise ValueError("context_length must be >=8; warmup, iterations and generated_bytes must be positive")
-    torch.set_num_threads(1)
-    results = [
-        _measure_model("ByteContextMLP",
-            lambda: ByteContextMLP(context_length=context_length, embedding_dim=8, hidden_dim=64),
-            context_length, warmup, iterations, generated_bytes),
-        _measure_model("ByteGRULanguageModel",
-            lambda: ByteGRULanguageModel(context_length=context_length, embedding_dim=16, hidden_dim=64),
-            context_length, warmup, iterations, generated_bytes),
-        _measure_model("ByteConvLanguageModel",
-            lambda: ByteConvLanguageModel(context_length=context_length, embedding_dim=16, channels=32),
-            context_length, warmup, iterations, generated_bytes),
-    ]
+    names = ["ByteContextMLP", "ByteGRULanguageModel", "ByteConvLanguageModel"]
+    results = []
+    for name in names:
+        command = [
+            sys.executable, "-m", "training.inference_benchmark",
+            "--worker-model", name,
+            "--context-length", str(context_length),
+            "--warmup", str(warmup),
+            "--iterations", str(iterations),
+            "--generated-bytes", str(generated_bytes),
+        ]
+        completed = subprocess.run(command, check=True, capture_output=True, text=True)
+        results.append(json.loads(completed.stdout))
     return {
         "status": "host_cpu_comparison_not_android_measurement",
-        "protocol": "same process, one CPU thread, batch one, same context and timing protocol; each model randomly initialised",
+        "protocol": "one fresh process per candidate; one CPU thread; batch one; same context and timing protocol; random initialisation",
         "warmup_iterations": warmup, "forward_iterations": iterations,
         "generation_repeats": max(10, iterations // 10), "results": results,
-        "memory_note": "FP32 parameter bytes are model-only. RSS deltas include runtime and allocator, are noisy, and are not Android PSS, energy or thermal measurements.",
+        "memory_note": "FP32 parameter bytes are model-only. Per-process RSS includes Python/PyTorch runtime and allocator; it is not Android PSS, energy or thermal measurement.",
     }
 
 def main() -> None:
@@ -113,8 +132,14 @@ def main() -> None:
     parser.add_argument("--warmup", type=int, default=100)
     parser.add_argument("--iterations", type=int, default=500)
     parser.add_argument("--generated-bytes", type=int, default=32)
+    parser.add_argument("--worker-model", choices=["ByteContextMLP", "ByteGRULanguageModel", "ByteConvLanguageModel"])
     args = parser.parse_args()
-    print(json.dumps(benchmark(args.context_length, args.warmup, args.iterations, args.generated_bytes), indent=2))
+    if args.worker_model:
+        result = _measure_model(args.worker_model, args.context_length, args.warmup,
+                                args.iterations, args.generated_bytes)
+    else:
+        result = benchmark(args.context_length, args.warmup, args.iterations, args.generated_bytes)
+    print(json.dumps(result, indent=2))
 
 if __name__ == "__main__":
     main()

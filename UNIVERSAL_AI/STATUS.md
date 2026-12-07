@@ -447,3 +447,10 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - This is an important negative result: the GRU is not accepted as the efficient default merely because its synthetic validation loss was slightly lower.
 - Added a third randomly initialised candidate, ByteConvLanguageModel, using two causal temporal convolution layers. Added shape, causality, generation and training tests; the shared benchmark now compares MLP, GRU and causal convolution under one protocol.
 - CI now trains the convolution candidate and benchmarks all three models. No architecture selected.
+
+
+### 2026-12-07 — Recurrent hot-path recheck and isolated memory measurement
+- CI run **47891022372** passed the full workflow through the mechanism and sequence benchmark steps; the 31 training tests passed, including corpus-ingestion and GRU input-validation coverage.
+- After removing per-forward tensor range reductions, the same-process CPU probe still showed the GRU slower than MLP: MLP forward **0.0506 ms**, generation **2.57 ms**; GRU forward **0.4575 ms**, generation **15.43 ms**. The GRU remains a research candidate, not the default.
+- Audit of RSS results found that sequential models in one Python process contaminate each other's allocator baseline. Reworked the benchmark to launch one fresh Python process per candidate so each RSS delta is measured from a clean interpreter/runtime baseline.
+- This improves memory-measurement isolation but does not make Linux RSS an Android PSS measurement. The new benchmark result is pending CI.
