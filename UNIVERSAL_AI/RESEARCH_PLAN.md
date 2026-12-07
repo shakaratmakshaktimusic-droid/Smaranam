@@ -99,3 +99,32 @@
 - https://doi.org/10.1145/3735633
 - https://doi.org/10.1016/j.cosrev.2025.100755
 - https://developers.google.com/edge/litert/overview
+
+
+## Expanded prior art: unified multimodal architecture (2026-12-07)
+
+| Work/source | Demonstrated contribution | What it does not establish for this project |
+|---|---|---|
+| Jaegle et al., *Perceiver* (ICML 2021), https://proceedings.mlr.press/v139/jaegle21a/jaegle21a.pdf | A modality-flexible architecture uses cross-attention to compress large inputs into a smaller latent bottleneck; evaluated across images, point clouds, audio, video and combinations. | It does not prove best quality/resource trade-offs on legacy Android or cover all required generation and agent functions. |
+| Jaegle et al., *Perceiver IO* (ICLR 2022), https://arxiv.org/abs/2107.14795 | A general input/output architecture supports structured tasks and scales linearly with input/output size through latent querying. | It is not itself a complete mobile universal assistant or proof that every modality should share one encoder. |
+| Girdhar et al., *ImageBind* (CVPR 2023), https://arxiv.org/abs/2305.05665 | Learns a joint embedding across image, text, audio, depth, thermal and IMU modalities; demonstrates cross-modal retrieval and transfer. | A shared embedding space is not equivalent to shared reasoning, robust generation or low-memory end-to-end deployment. |
+| Han et al., *OneLLM* (CVPR 2024), https://mlanthology.org/cvpr/2024/han2024cvpr-onellm/ | Aligns eight modalities to language with a unified framework, universal projection module and progressive alignment. | The existence of a unified framework does not establish low-end phone performance or a lower total system footprint. |
+| Wang et al., *Emu3* (Nature, 28 Jan 2026), https://www.nature.com/articles/s41586-025-10041-x | A native autoregressive framework jointly tokenizes text, images and video and supports both perception and generation using next-token prediction. | Its large-scale training and inference evidence does not demonstrate that the model fits a 4 GB legacy phone or that a single-model approach beats a modular system there. |
+| Zhang et al., *Unified Multimodal Understanding and Generation Models: Advances, Challenges, and Opportunities* (2025), https://arxiv.org/abs/2505.02567 | Surveys diffusion, autoregressive and hybrid approaches to combining understanding and generation. | The field is active; unification itself is not a defensible novelty claim. |
+
+### Updated research question
+
+The project should not ask only "Can modalities be unified?" Prior work answers yes. It should ask: **Which functions should be shared, at what representation level, under what conditional execution strategy, and does that design beat independent models on a complete Android resource budget?**
+
+### Updated architecture hypothesis
+
+Prioritize a shared task/context/memory/planning/safety/scheduler substrate and a compact semantic workspace, while retaining modality-specific front ends and output decoders where their inductive biases matter. Compare this shared-core modular design against both independent specialist pipelines and a native unified multimodal model.
+
+### Required ablation
+
+For the same multi-task workload and quality floors, compare:
+A. independent models/pipelines;
+B. shared core + conditional specialist pathways;
+C. one native unified multimodal model.
+
+Count every model, adapter, runtime, cache and shared component. Measure total installed footprint, peak PSS, cold/warm latency, quality, energy/thermal, concurrency and offline reliability. No architecture wins by parameter count alone.
