@@ -74,8 +74,19 @@ def _measure_model(name: str, context: int, warmup: int,
         start = time.perf_counter_ns()
         generated = _generate(model, short_prompt, context, generated_bytes)
         generation_samples.append((time.perf_counter_ns() - start) / 1_000_000)
+    streaming_generation_samples = []
+    streaming_generated = None
+    if isinstance(model, SmaranamAdaptiveAssociativeField):
+        for _ in range(max(3, warmup // 10)):
+            model.generate(short_prompt, generated_bytes)
+        for _ in range(max(10, iterations // 10)):
+            start = time.perf_counter_ns()
+            streaming_generated = model.generate(short_prompt, generated_bytes)
+            streaming_generation_samples.append((time.perf_counter_ns() - start) / 1_000_000)
     after_inference = _proc_memory_kib()
     median_generation = statistics.median(generation_samples)
+    median_streaming_generation = (statistics.median(streaming_generation_samples)
+                                   if streaming_generation_samples else None)
     return {
         "model": name, "context_length": context, "batch_size": 1,
         "parameter_count": params, "parameter_bytes_fp32": params * 4,
@@ -92,6 +103,13 @@ def _measure_model(name: str, context: int, warmup: int,
         "process_peak_rss_kib": after_inference.get("VmHWM"),
         "rss_delta_after_model_kib": after_model.get("VmRSS", 0) - before.get("VmRSS", 0),
         "rss_delta_after_inference_kib": after_inference.get("VmRSS", 0) - before.get("VmRSS", 0),
+        "streaming_generation_latency_ms_median": median_streaming_generation,
+        "streaming_generation_latency_ms_p95": (_percentile(streaming_generation_samples, 0.95)
+                                                  if streaming_generation_samples else None),
+        "streaming_generation_bytes_per_second": (
+            generated_bytes / (median_streaming_generation / 1000.0)
+            if median_streaming_generation else None),
+        "streaming_generated_shape": list(streaming_generated.shape) if streaming_generated is not None else None,
         "measurement_process": "one fresh process per model; RSS includes Python/PyTorch runtime and allocator",
     }
 

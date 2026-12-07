@@ -59,3 +59,13 @@ architectural update rule, not a claim of a new optimizer.
 6. Measure operations, wall time, peak RAM and generated-byte latency.
 7. Validate LiteRT conversion and physical Android execution before APK use.
 8. Add privacy-controlled persistent memory as a separate, user-governed layer.
+
+
+## Bounded long-term memory research module
+
+A separate experimental vector-only store lives in training/memory.py. It has
+fixed capacity, similarity-based merges, confidence decay, least-utility
+replacement and explicit clearing. It stores numerical vectors only. It is
+not automatically connected to SAAF inference and is not yet a continual
+weight-learning mechanism. User data must not be added until consent,
+encryption, deletion and poisoning safeguards are designed and tested.

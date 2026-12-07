@@ -516,3 +516,12 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - Added operational ablation switches for associative memory and novelty gating, plus a three-variant ablation experiment on an identical synthetic split and training budget.
 - Added a SAAF torch.export parity test and CI steps for the original model and ablations.
 - The matched comparison now includes SAAF against the three baseline controls. The quality and inference runs are pending; no result is being assumed.
+
+
+### 2026-12-08 — Streaming generation and bounded-memory prototype
+- SAAF now exposes an explicit one-byte state transition API and carries its associative memory across a stream. The generation method consumes the prompt once, then advances state incrementally.
+- Added full-window versus repeated-step numerical parity tests and independent batch-memory isolation tests.
+- Added a separate bounded vector-only long-term memory prototype: fixed capacity, similarity merges, confidence decay, age-aware replacement, state_dict persistence and explicit clearing. It stores no raw text and is not yet wired into SAAF inference or weight updates.
+- Added tests for memory capacity, merges, replacement, decay, clearing, validation and persistence.
+- Extended the CPU benchmark to measure SAAF's streaming generation separately from its repeated-window baseline.
+- The long-term memory module is a prototype only. Consent, encryption at rest, user deletion/export, poisoning resistance and privacy tests are required before it can hold user data.
