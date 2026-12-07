@@ -231,3 +231,24 @@ Two initial mechanism pilots are now committed under `UNIVERSAL_AI/experiments/`
 - Sparse/top-k versus dense parameter updates: on a synthetic 10%-sparse linear target, 10% updates retained similar held-out MSE while reducing counted update writes by about 90%; quality worsened on denser targets. The experiment did not show a consistent time improvement because dense gradients were still computed.
 
 Both are exploratory host-only results. They do not establish an AI architecture, language capability, energy savings or Android performance. The GitHub Actions workflow is configured to test their deterministic invariants; a run for this latest workflow revision has not yet been observed. Continue with bounded-cache/eviction and structured sparse-update experiments before treating either mechanism as a reusable design principle.
+
+
+## 15. Efficiency-first governing principle — highest priority
+**Efficiency is the first design question, not a later optimisation phase.** The target is an assistant with extremely fast, useful responses and broad capability on legacy Android hardware around 4 GB RAM / 64 GB storage, without making ordinary phone use feel slower, hotter or less reliable.
+
+Every proposed capability, data structure, learning rule, model mechanism, runtime and agent action must be evaluated against its total resource cost:
+- quality and task success at a fixed difficulty;
+- time to first useful result, streaming stalls and end-to-end latency;
+- incremental idle RAM, peak RAM/PSS and memory bandwidth;
+- installed model/runtime/index/cache bytes and update size;
+- CPU/GPU/NPU work, data movement and energy per successful task;
+- temperature rise, sustained throttling, battery drain and UI jank;
+- cold-start, warm-start, capability-switch and recovery costs.
+
+A tiny or sparse model is not automatically efficient. Count the complete computation, retained state, routing, preprocessing, runtime and output quality. A fast incorrect answer is not efficient. A model that is fast once but overheats or degrades the phone during repeated use is not efficient.
+
+The permanent target is a small baseline footprint even on powerful devices. Extra hardware may improve response time or quality inside explicit resource ceilings; it must not automatically expand model size, specialist residency, cache capacity or background activity.
+
+**Research order:** (1) establish resource-aware measurements and target-device baselines; (2) test foundational mechanisms such as reuse, bounded memory, data movement, conditional computation and learning cost; (3) compare original randomly initialised model mechanisms under matched quality and resource budgets; (4) only then make architecture decisions. Keep negative results. Do not adopt a mechanism from a synthetic microbenchmark without representative end-to-end evidence.
+
+Current bounded-cache experiment is a host-only synthetic probe. It tests capacity, LRU eviction, version invalidation and output equivalence; CI and Android performance remain unverified. It is not a product cache decision.
