@@ -168,3 +168,13 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Updated the master vision and candidate matrix to explicitly prohibit treating a third-party checkpoint as the final Smaranam brain.
 - Compute reality is stated honestly: a tiny model can validate our pipeline now, but competitive general-purpose foundation training is beyond currently established compute/data resources. No false claim that the final model already exists.
 - MobileLLM-Flash is useful as a research-method example: it jointly searches architecture/attention under measured mobile latency and uses inherited pretrained weights, so it is not itself a from-scratch training recipe. Its published speedups are paper results, not our device results. Source: https://aclanthology.org/2026.acl-industry.51.pdf
+
+
+### 2026-12-07 — Corrected development direction: build our own model
+- User clarified that the aim is original model/architecture development, not selecting an existing checkpoint and optimising it. This is now the controlling project rule.
+- Updated OWN_MODEL_DEVELOPMENT.md: default path is random initialisation and training our own weights; no pretrained checkpoint is the foundation; teacher/distillation is not in the core path.
+- Updated CANDIDATE_MATRIX.md: third-party models are prior-art references only; the first baseline is our own tiny from-scratch model. Runtime technologies are separate execution tools, not model choices.
+- Added ORIGINAL_ARCHITECTURE_EXPLORATION.md with research ideas from gated linear attention, Titans, Mobile-O and Reminisce translated into experiments. None is selected or copied wholesale.
+- Research suggests useful hypotheses: combine bounded precise short-term context with efficient recurrent state and explicit retrieval; investigate coarse-to-fine memory; test shared multimodal representations while retaining conditional modality pathways. These are hypotheses only.
+- Next implementation target: a tiny byte-level next-token learner from random initialisation, followed by matched-budget architecture ablations. This validates our own training pipeline before attempting useful capability.
+- Honest constraint: from-scratch training of a genuinely capable general-purpose model requires much more lawful data and accelerator compute than has yet been established. We will build and measure progressively and never describe a toy proof as the finished assistant.
