@@ -29,6 +29,8 @@ def load_checkpoint(path: str | Path, *, model: torch.nn.Module,
     payload = torch.load(path, map_location=map_location, weights_only=True)
     if payload.get("format_version") != 1:
         raise ValueError("Unsupported checkpoint format")
+    if expected_architecture_version is None:
+        expected_architecture_version = getattr(model, "architecture_version", None)
     saved_version = payload.get("metadata", {}).get("architecture_version")
     if saved_version != expected_architecture_version:
         if saved_version is not None or expected_architecture_version is not None:
