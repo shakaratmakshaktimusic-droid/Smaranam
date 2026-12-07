@@ -69,3 +69,12 @@ replacement and explicit clearing. It stores numerical vectors only. It is
 not automatically connected to SAAF inference and is not yet a continual
 weight-learning mechanism. User data must not be added until consent,
 encryption, deletion and poisoning safeguards are designed and tested.
+
+
+## Algorithmic memory evaluation
+
+A separate random-episode task tests whether the associative memory actually
+helps: each episode generates fresh key/value bindings, then asks for the value
+associated with one query key. The full SAAF is compared with the same model
+with associative memory disabled and a small MLP control. The memory mechanism
+must improve held-out accuracy over the no-memory ablation to justify its cost.

@@ -67,6 +67,9 @@ jobs:
       - name: Sweep SAAF width, memory capacity and learning rate
         working-directory: UNIVERSAL_AI
         run: python -m training.saaf_hyperparameter_sweep --steps 400
+      - name: Test SAAF associative recall on random key-value episodes
+        working-directory: UNIVERSAL_AI
+        run: python -m training.saaf_associative_recall --steps 600 --pairs 4
       - name: Compare batch-one inference and autoregressive generation
         working-directory: UNIVERSAL_AI
         run: python -m training.inference_benchmark --context-length 32 --warmup 100 --iterations 500 --generated-bytes 32

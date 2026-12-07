@@ -547,3 +547,11 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - Added an explicit SAAF streaming benchmark to separate incremental state generation from repeated-window generation.
 - Added a controlled width/memory-capacity/learning-rate sweep (width 16 or 32; 4 or 8 slots; learning rate 0.002 or 0.005) with identical data split, seed and update count.
 - The optimisation and sweep are awaiting CI evidence. No improvement is claimed until the new workflow completes.
+
+
+### 2026-12-08 — Algorithmic associative-recall task added
+- Added a new evaluation where each episode contains randomly generated key/value bindings and a query key; the target is the value bound to that key.
+- Mappings change every episode, so a model cannot solve the task by memorising a fixed lookup table.
+- Evaluates full SAAF, the same SAAF with associative memory disabled, and a small MLP reference control on 2,048 held-out random episodes.
+- This is a direct test of whether SAAF's associative-memory mechanism is useful, distinct from the templated byte-language task. It does not test natural-language understanding.
+- The new experiment and regression test are wired into CI; results are pending.
