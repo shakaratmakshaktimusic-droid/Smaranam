@@ -430,3 +430,12 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Extended the matched model benchmark with process RSS before construction, after construction and after inference, plus peak RSS. These are explicitly labelled host-process/runtime measurements, not model-only RAM or Android PSS.
 - Added an efficiency regression guard: do not add repeated host/device synchronisation or tensor scans to the inference hot path without measured justification.
 - This is a separate follow-up package; its CI result is pending.
+
+
+### 2026-12-07 — Android runtime compatibility audit
+- Inspected the actual Android project rather than assuming a new runtime is needed: the app already targets minSdk 24 and declares LiteRT 2.3.0, using the Kotlin CompiledModel API with CPU execution in its visual pipeline.
+- Existing app assets include three vision models totalling **11,519,463 bytes (~11.52 MB decimal)**. These are existing visual-protection models, not the new language model; no APK asset or app dependency was changed.
+- A local PyTorch 2.10.0+cpu smoke test successfully captured a small GRU with torch.export. This does not prove LiteRT conversion.
+- Official LiteRT Torch documentation describes PyTorch conversion as Beta and its separate GenAI authoring API as Alpha. The converter package is not installed in this environment; no GRU .tflite file or Android performance claim is made.
+- Added ANDROID_LITERT_DEPLOYMENT.md with conversion, parity, compatibility, device benchmark and APK-size acceptance gates. Added a CI test for torch.export graph capture and output parity.
+- Decision: do not add a second inference runtime, upgrade LiteRT, or bundle a language model until converter and physical-device tests establish a net quality/resource benefit.
