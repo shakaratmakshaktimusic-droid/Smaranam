@@ -2,6 +2,7 @@ import unittest
 from reuse_vs_recompute import make_workload, run_once
 from sparse_vs_dense_updates import Settings, run_one
 from bounded_cache_reuse import BoundedLRU, make_trace, run_trace
+from structured_sparse_updates import Settings as StructuredSettings, run_one as run_structured
 
 
 class MechanismExperimentTests(unittest.TestCase):
@@ -21,6 +22,24 @@ class MechanismExperimentTests(unittest.TestCase):
         self.assertEqual(dense["observed_write_fraction"], 1.0)
         self.assertEqual(sparse["observed_write_fraction"], 0.25)
         self.assertEqual(dense["parameter_count"], sparse["parameter_count"])
+
+    def test_structured_blocks_compute_only_selected_gradient_tiles(self):
+        settings = StructuredSettings(dimension=8, train_examples=64, validation_examples=32,
+            steps=4, batch_size=8, learning_rate=0.05, update_fractions=(0.25,),
+            seeds=(5,), block_size=2)
+        result = run_structured(5, 0.2, 0.25, "structured_blocks", settings)
+        self.assertLess(result["gradient_compute_fraction"], 1.0)
+        self.assertEqual(result["gradient_elements_computed"], result["parameter_update_writes"])
+        self.assertTrue(result["validation_mse"] >= 0.0)
+
+    def test_structured_blocks_are_seed_reproducible(self):
+        settings = StructuredSettings(dimension=8, train_examples=64, validation_examples=32,
+            steps=4, batch_size=8, learning_rate=0.05, update_fractions=(0.25,),
+            seeds=(5,), block_size=2)
+        a = run_structured(5, 0.2, 0.25, "structured_blocks", settings)
+        b = run_structured(5, 0.2, 0.25, "structured_blocks", settings)
+        self.assertAlmostEqual(a["validation_mse"], b["validation_mse"], places=12)
+        self.assertEqual(a["gradient_elements_computed"], b["gradient_elements_computed"])
 
     def test_bounded_cache_never_exceeds_capacity_and_evicts_lru(self):
         cache = BoundedLRU(capacity=2)
