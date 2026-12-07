@@ -576,3 +576,11 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - The best tested configuration is width 32, 8 slots, LR 0.005. This is a promising tuning improvement on the synthetic compositional task, not evidence of natural-language ability.
 - Updated the dedicated SAAF training and ablation experiments to use LR 0.005. Reference controls retain their own tested learning rates in matched comparisons; equal update counts, data, batch and context remain fixed.
 - The next direct test evaluates whether SAAF memory can retrieve random key/value associations rather than relying on byte-language loss alone.
+
+
+### 2026-12-08 — v0.1 failed direct associative recall; v0.2 redesign started
+- CI run **47895633525** completed successfully with **61 training tests**, the four-model benchmark, SAAF ablations, width/LR sweep, random key/value recall experiment, inference benchmark and mechanism suites.
+- The direct random key/value task exposed a decisive failure in SAAF v0.1: full-memory SAAF achieved **6.25%** held-out accuracy; the no-memory SAAF also achieved **6.25%**; the MLP reference control achieved **33.25%**. SAAF v0.1 did not learn the associative task.
+- This invalidates the claim that v0.1's associative-memory mechanism is useful. The architecture is being redesigned rather than treating the earlier synthetic language metrics as proof of memory capability.
+- SAAF v0.2 replaces the previous single value bank with explicit dynamic key slots, value slots and occupancy. Each event stores a previous-event -> current-event association; retrieval uses content similarity against stored keys. Reads happen before writes so a query can recall earlier associations.
+- Added tests that verify the model writes a key/value association, retrieves it on a later matching event, preserves stream state across save/resume, and exports with numerical parity. New CI is pending.

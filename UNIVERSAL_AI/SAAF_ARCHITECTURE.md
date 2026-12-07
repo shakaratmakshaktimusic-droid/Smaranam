@@ -1,80 +1,92 @@
-# Smaranam Adaptive Associative Field (SAAF) — v0.1
+# Smaranam Adaptive Associative Field (SAAF) — v0.2
 
-SAAF is the first original, project-defined model architecture in the Smaranam
-universal-AI research branch. It is not a wrapper around a GRU, Transformer,
-CNN or prebuilt language model. Its computation is written directly as a
-state-and-associative-memory process using tensor operations. This is an
-engineering proposal, not a claim of globally unique mathematical novelty.
+## Purpose
 
-## Core representation
+SAAF is the original project-defined architecture being developed for Smaranam.
+It is implemented directly with project-owned tensor equations and does not
+wrap a GRU, Transformer, CNN, MLP block or pretrained model. This is a research
+prototype, not a claim of globally unique mathematics or general intelligence.
 
-For each byte event, maintain a continuous predictive state s(t) and a bank
-M(t) of m associative memory cells. Learned byte event codes E and learned
-address keys K start from random initialisation. Memory is per stream and can
-be carried forward with the streaming API or reset for a new window.
+## Representation
 
-## Update equations
+For each stream, SAAF carries:
+- predictive state s(t);
+- dynamic associative key slots K(t);
+- corresponding dynamic value slots V(t);
+- slot occupancy o(t);
+- the previous event p(t);
+- learned static address prototypes A used to route writes.
 
-q(t) = s(t-1) + E[x(t)]
-a(t) = softmax(q(t) K^T / sqrt(d))
-r(t) = sum_j a_j(t) M_j(t-1)
-n(t) = ||E[x(t)] - r(t)||_2
-g(t) = sigmoid(alpha * n(t) + beta)
-c(t) = tanh(E[x(t)] + s(t-1) W_s + r(t) W_r)
-M_j(t) = M_j(t-1) * (1 - eta * a_j(t) * g(t))
-         + eta * a_j(t) * g(t) * c(t)
-s(t) = tanh(rho * s(t-1) + E[x(t)] + r(t) W_r + c(t) W_c)
-Next-byte logits = s(T) W_o
+Byte event codes E, address prototypes and state/read/write/output fields are
+randomly initialised. Memory keys and values are transient per stream. A caller
+can carry the stream state forward using the step API.
 
-## Implemented capabilities
+## Event update
 
-- initial_state(batch) creates independent transient memory for each stream.
-- step(byte_ids, state) consumes one byte and returns logits plus updated state.
-- forward(context) resets state and consumes a fixed-size context.
-- generate(prompt, n) uses streaming state instead of recomputing the whole prompt.
-- use_associative_memory and use_novelty_gate support controlled ablations.
-- Parameter count and model-only FP32 storage are reported.
+1. Encode current event: e(t) = E[x(t)].
+2. Read by content similarity:
 
-All parameters start randomly. Training currently uses backpropagation and
-AdamW through these custom equations. The novelty-gated memory write is an
-architectural update rule, not a claim of a new optimizer.
+q(t) = normalize(e(t))
+k_j(t) = normalize(K_j(t-1))
+u_j(t) = 8 * cosine(q(t), k_j(t)) + log(o_j(t-1) + epsilon)
+a(t) = softmax(u(t))
+r(t) = sum_j a_j(t) V_j(t-1)
 
-## First prototype boundaries
+3. Route a write for the previous-to-current event association:
 
-- Input: raw UTF-8 bytes, IDs 0..255; next-byte logits as output.
-- Training context: 32 bytes; default width: 32; default memory cells: 8.
-- Transient memory resets for a new forward call; persistent user memory is not
-  implemented.
-- No pretrained weights, cloud inference, external model service or user data.
-- No claim yet of language understanding, reasoning, multimodal perception,
-  continual learning or Android-wide autonomy.
+w(t) = softmax(4 * normalize(p(t)) A^T)
+m(t) = sum_j w_j(t) K_j(t-1)
+novelty(t) = mean((p(t) - m(t))^2)
+g(t) = sigmoid(alpha * novelty(t) + beta)
+
+4. Update dynamic key/value memory:
+
+z(t) = sigmoid(write_rate) * w(t) * g(t) * has_previous_event
+K_j(t) = K_j(t-1) + z_j(t) * (p(t) - K_j(t-1))
+V_j(t) = V_j(t-1) + z_j(t) * (e(t) - V_j(t-1))
+o_j(t) = o_j(t-1) + z_j(t) * (1 - o_j(t-1))
+
+5. Update predictive state:
+
+c(t) = tanh(e(t) + s(t-1) W_s + r(t) W_r)
+s(t) = tanh(sigmoid(retention) * s(t-1) + e(t)
+            + r(t) W_r + c(t) W_c)
+logits(t) = (s(t) + r(t)) W_o
+
+The model reads before writing the current pair. Thus a query can recall an
+association written by earlier events in the same stream.
+
+## Implemented
+
+- initial_state(batch) creates isolated state and associative memory per stream.
+- step(byte_ids, state) consumes one event and returns logits plus updated state.
+- forward(context) starts fresh state and consumes a fixed byte window.
+- generate(prompt, n) consumes the prompt once and advances incrementally.
+- memory writes store previous-event -> current-event associations.
+- memory can be disabled and novelty gating can be ablated.
+- FP32 model-weight size and parameter count are reported.
+- The separate SAAFLongTermMemory module is a bounded vector store; it is not
+  automatically connected to the language model.
+
+## Training and limits
+
+All model parameters start randomly. Training currently uses backpropagation
+and AdamW. The online key/value write is an inference-time transient-memory
+update, not continual weight learning. No pretrained weights, cloud model,
+raw user prompts or user data are used by this prototype.
+
+SAAF has not yet demonstrated competitive byte-language quality. Its first
+associative-memory ablation did not beat the no-memory variant, so v0.2 changes
+the memory representation to explicit dynamic keys and values. A random
+key/value episode benchmark is now the acceptance test for this design.
 
 ## Next gates
 
-1. Verify numerical stability, gradient flow and exportability.
-2. Compare against controls at equal training and parameter budgets, across seeds.
-3. Measure ablations with and without associative recall and novelty gating.
-4. Evaluate long-context retention, interference and noisy/variable-delay tasks.
-5. Design and test a genuine continual learning rule.
-6. Measure operations, wall time, peak RAM and generated-byte latency.
-7. Validate LiteRT conversion and physical Android execution before APK use.
-8. Add privacy-controlled persistent memory as a separate, user-governed layer.
-
-
-## Bounded long-term memory research module
-
-A separate experimental vector-only store lives in training/memory.py. It has
-fixed capacity, similarity-based merges, confidence decay, least-utility
-replacement and explicit clearing. It stores numerical vectors only. It is
-not automatically connected to SAAF inference and is not yet a continual
-weight-learning mechanism. User data must not be added until consent,
-encryption, deletion and poisoning safeguards are designed and tested.
-
-
-## Algorithmic memory evaluation
-
-A separate random-episode task tests whether the associative memory actually
-helps: each episode generates fresh key/value bindings, then asks for the value
-associated with one query key. The full SAAF is compared with the same model
-with associative memory disabled and a small MLP control. The memory mechanism
-must improve held-out accuracy over the no-memory ablation to justify its cost.
+1. Pass the random key/value recall test against no-memory and MLP controls.
+2. Compare multiple seeds and memory-slot capacities.
+3. Evaluate long delays, interference, distractors and noisy retrieval.
+4. Establish continual learning without catastrophic forgetting.
+5. Test real rights-cleared text only after algorithmic memory succeeds.
+6. Validate export, LiteRT conversion and physical Android execution.
+7. Design user consent, encryption, export and deletion before persistent
+   memory is ever populated with personal data.

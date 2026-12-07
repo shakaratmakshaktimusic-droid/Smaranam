@@ -57,12 +57,34 @@ class SmaranamAdaptiveAssociativeFieldTests(unittest.TestCase):
             resumed = model.initial_state(1)
             for i in range(4):
                 _, resumed = model.step(sample[:, i], resumed)
-            resumed = type(resumed)(predictive=resumed.predictive.clone(), memory=resumed.memory.clone(),
-                                    normalized_address_keys=resumed.normalized_address_keys.clone())
+            resumed = type(resumed)(
+                predictive=resumed.predictive.clone(),
+                memory_keys=resumed.memory_keys.clone(),
+                memory_values=resumed.memory_values.clone(),
+                occupancy=resumed.occupancy.clone(),
+                pending_event=resumed.pending_event.clone(),
+                pending_valid=resumed.pending_valid.clone(),
+                normalized_address_keys=resumed.normalized_address_keys.clone(),
+            )
             for i in range(4, 8):
                 resumed_logits, resumed = model.step(sample[:, i], resumed)
         self.assertTrue(torch.allclose(uninterrupted_logits, resumed_logits, atol=1e-6, rtol=1e-6))
         self.assertTrue(torch.allclose(uninterrupted.predictive, resumed.predictive, atol=1e-6))
+
+    def test_streaming_memory_stores_and_recalls_previous_to_current_event(self):
+        torch.manual_seed(14)
+        model = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=8).eval()
+        key = torch.tensor([7], dtype=torch.long)
+        value = torch.tensor([139], dtype=torch.long)
+        with torch.inference_mode():
+            empty = model.initial_state(1)
+            _, after_key = model.step(key, empty)
+            _, after_pair = model.step(value, after_key)
+            self.assertGreater(float(after_pair.occupancy.sum()), 0.0)
+            self.assertGreater(float(after_pair.memory_values.abs().sum()), 0.0)
+            recalled_logits, _ = model.step(key, after_pair)
+            empty_logits, _ = model.step(key, empty)
+        self.assertFalse(torch.allclose(recalled_logits, empty_logits))
 
     def test_streaming_generation_appends_requested_bytes(self):
         model = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=3)
