@@ -77,6 +77,47 @@ class RecurrentStateModel(nn.Module):
         return torch.stack(outputs, dim=1)
 
 
+class GatedRecurrentStateModel(nn.Module):
+    """Parameter-matched gated state update with an explicit retention path.
+
+    The gate interpolates between the previous state and a new tanh candidate.
+    This isolates whether learned state retention helps beyond a plain tanh RNN.
+    """
+    def __init__(self, hidden: int = 8):
+        super().__init__()
+        self.candidate_input = nn.Parameter(torch.empty(1, hidden))
+        self.candidate_state = nn.Parameter(torch.empty(hidden, hidden))
+        self.candidate_bias = nn.Parameter(torch.zeros(hidden))
+        self.gate_input = nn.Parameter(torch.empty(1, hidden))
+        self.gate_state = nn.Parameter(torch.empty(hidden, hidden))
+        self.gate_bias = nn.Parameter(torch.zeros(hidden))
+        self.output = nn.Linear(hidden, 2)
+        nn.init.xavier_uniform_(self.candidate_input)
+        nn.init.orthogonal_(self.candidate_state)
+        nn.init.xavier_uniform_(self.gate_input)
+        nn.init.orthogonal_(self.gate_state)
+
+    def forward(self, bits: torch.Tensor) -> torch.Tensor:
+        batch, length = bits.shape
+        state = bits.new_zeros((batch, 8), dtype=torch.float32)
+        outputs = []
+        for position in range(length):
+            current = bits[:, position].float().unsqueeze(-1)
+            candidate = torch.tanh(
+                current @ self.candidate_input
+                + state @ self.candidate_state
+                + self.candidate_bias
+            )
+            gate = torch.sigmoid(
+                current @ self.gate_input
+                + state @ self.gate_state
+                + self.gate_bias
+            )
+            state = gate * candidate + (1.0 - gate) * state
+            outputs.append(self.output(state))
+        return torch.stack(outputs, dim=1)
+
+
 class LocalWindowAttentionModel(nn.Module):
     """Single-head causal content attention restricted to a fixed recent window."""
     def __init__(self, width: int = 6, window: int = 8):
@@ -116,6 +157,8 @@ def parameter_count(model: nn.Module) -> int:
 def build_model(mechanism: str, settings: Settings) -> nn.Module:
     if mechanism == "recurrent_state":
         return RecurrentStateModel(hidden=11)
+    if mechanism == "gated_recurrent_state":
+        return GatedRecurrentStateModel(hidden=8)
     if mechanism == "local_window_attention":
         return LocalWindowAttentionModel(width=6, window=settings.attention_window)
     raise ValueError(f"unknown mechanism: {mechanism}")
@@ -174,7 +217,7 @@ def run_one(mechanism: str, task: str, seed: int, settings: Settings) -> dict:
 def benchmark(settings: Settings = Settings()) -> dict:
     rows = []
     for task in ("local_xor", "running_parity", "delayed_copy_4", "delayed_copy_12"):
-        for mechanism in ("recurrent_state", "local_window_attention"):
+        for mechanism in ("recurrent_state", "gated_recurrent_state", "local_window_attention"):
             trials = [run_one(mechanism, task, seed, settings) for seed in settings.seeds]
             eval_summary = []
             for length in settings.eval_lengths:
