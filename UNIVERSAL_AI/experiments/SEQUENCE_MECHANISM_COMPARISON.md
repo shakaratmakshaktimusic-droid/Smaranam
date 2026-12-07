@@ -1,6 +1,6 @@
 # Matched-Parameter Sequence Mechanism Comparison
 
-**Status:** three-mechanism, four-task CI benchmark passed (run 47868290125). A true sliding-window attention implementation and numerical-equivalence tests have been added; the updated CI run is pending. Synthetic CPU mechanism study only. No architecture decision.
+**Status:** three-mechanism, four-task CI benchmark passed (run 47868290125). A vectorised sliding-window attention implementation, numerical-equivalence tests and analytical MAC accounting passed CI run 47869250475. Synthetic CPU mechanism study only. No architecture decision.
 
 ## Question
 Under the same trainable parameter count, data exposure, optimiser and number of updates, how do compact recurrent state updates and a fixed-window content-attention mechanism compare on tasks with different temporal dependency structure?
@@ -158,3 +158,12 @@ The benchmark now reports an analytical multiply-accumulate (MAC) estimate per i
 - Local attention (width 6): 156 × sequence length + 12 × sequence length × window width (8). The vectorised kernel uses fixed-width gathered windows; masked prefix slots are still included in this conservative arithmetic estimate.
 
 These estimates count matrix/vector MACs only. They exclude nonlinearities, softmax, elementwise work, memory movement, Python overhead and backend kernel costs. They are not measured FLOPs, latency or energy. At length 64, the vectorised local-window formula estimates 16,128 MACs versus 304,896 for the former dense masked attention computation. Actual wall time must still be measured; the Python loop may offset some theoretical savings.
+
+
+### Sliding-window validation — CI run 47869250475
+
+The vectorised indexed-window implementation passed dense-reference equivalence tests at sequence lengths 1, 7, 8, 9, 17 and 64. All benchmark, training and mechanism tests passed.
+
+At length 64, the analytical estimate is 16,128 MACs for the local kernel versus 304,896 for the previous dense masked computation (about 18.9× fewer counted MACs). At length 24, the estimate is 6,048 versus 45,216 (about 7.5× fewer). These are operation-model estimates, not hardware measurements.
+
+However, local-attention training took about 1.0–1.04 seconds per seed/task in this run, compared with about 0.42 seconds for dense attention in the earlier CI run. Cross-run timing is not a controlled kernel A/B test, but it warns that fewer MACs did not automatically produce lower wall time. The gather and tensor-operation overhead may dominate at these tiny sizes. **Do not claim this kernel is faster or adopt it as an efficiency win yet.** Next measure dense and local inference/training paths side-by-side in the same process, then test a fused/vectorised backend only if the measured gain justifies it.
