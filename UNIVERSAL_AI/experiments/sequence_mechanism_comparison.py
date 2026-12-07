@@ -151,25 +151,24 @@ class LocalWindowAttentionModel(nn.Module):
         return self.output(hidden)
 
     def forward_local_window(self, bits: torch.Tensor) -> torch.Tensor:
-        """Compute each query against only its permitted causal window."""
+        """Vectorised O(length × window) causal attention using indexed windows."""
         length = bits.shape[1]
         embedded = self.embedding(bits)
         q, k, v = self.query(embedded), self.key(embedded), self.value(embedded)
-        outputs = []
-        scale = q.shape[-1] ** 0.5
-        for position in range(length):
-            start = max(0, position - self.window + 1)
-            span = position - start + 1
-            query = q[:, position:position + 1, :]
-            local_keys = k[:, start:position + 1, :]
-            local_values = v[:, start:position + 1, :]
-            scores = (query @ local_keys.transpose(-2, -1)) / scale
-            bias = self.relative_bias[:span].flip(0)
-            weights = torch.softmax(scores + bias.view(1, 1, span), dim=-1)
-            context = weights @ local_values
-            hidden = torch.tanh(self.context(context))
-            outputs.append(self.output(hidden))
-        return torch.cat(outputs, dim=1)
+        positions = torch.arange(length, device=bits.device)
+        offsets = torch.arange(self.window - 1, -1, -1, device=bits.device)
+        key_positions = positions[:, None] - offsets[None, :]
+        valid = key_positions >= 0
+        gather_indices = key_positions.clamp_min(0)
+        local_keys = k[:, gather_indices, :]
+        local_values = v[:, gather_indices, :]
+        scores = (q.unsqueeze(2) * local_keys).sum(dim=-1) / (q.shape[-1] ** 0.5)
+        scores = scores + self.relative_bias[offsets].view(1, 1, self.window)
+        scores = scores.masked_fill(~valid.unsqueeze(0), -1.0e9)
+        weights = torch.softmax(scores, dim=-1)
+        context = (weights.unsqueeze(-1) * local_values).sum(dim=2)
+        hidden = torch.tanh(self.context(context))
+        return self.output(hidden)
 
     def forward(self, bits: torch.Tensor) -> torch.Tensor:
         return self.forward_local_window(bits)
