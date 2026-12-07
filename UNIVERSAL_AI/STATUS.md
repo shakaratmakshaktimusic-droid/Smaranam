@@ -190,3 +190,13 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Canonical handoff now contains an explicit instruction never to drift back into selecting/integrating third-party pretrained models as the project's foundation.
 - Recorded the agreed training sequence: inventory real compute, build our own reproducible training engine, train a tiny random-initialised proof, validate held-out learning/checkpoints/inference, then conduct matched-budget original architecture experiments and scale only when resources allow.
 - Clarified GitHub stores code and records; actual training requires a separate available compute environment. Android is the deployment target, not necessarily the training machine.
+
+
+### 2026-12-07 — First training infrastructure implemented
+- Implemented an architecture-agnostic byte-level next-token training engine under UNIVERSAL_AI/training/. It accepts our own torch.nn.Module; it does not load, download or select a pretrained model.
+- Added deterministic byte-corpus splitting with SHA-256 fingerprinting, batch sampling, held-out evaluation, AdamW optimisation, gradient clipping and atomic resumable checkpoints.
+- Added a test-only toy fixture (explicitly NOT a selected architecture) to verify learning, held-out loss reduction, checkpoint save/reload and data reproducibility.
+- Ran the tests in the available execution environment with PyTorch 2.10.0+cpu: 3 tests passed in 3.370 seconds. This is a host-side engineering test, not a user's-device benchmark or useful-model training run.
+- Added CPU-only PyTorch dependency declaration and GitHub Actions steps to run the training tests. CI result for the newest commit is pending.
+- Added compute inventory, dataset-card template and controlled experiment protocol. No real training corpus or user's hardware has been assumed.
+- Next: verify CI, harden the training harness (including resumable RNG state and run-metadata integrity), then inventory available training hardware before any larger run. Architecture selection remains open.
