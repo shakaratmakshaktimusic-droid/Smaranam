@@ -105,3 +105,10 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Research references include MELT mobile benchmarking, EdgeLLM speculative decoding, CoordGen hardware scheduling, MNN-AECS adaptive core selection, SnapGen and NanoFLUX mobile image generation.
 - Important engineering clarification: literal zero resource use is impossible; target is practically imperceptible idle overhead and low incremental cost while meeting quality, latency and thermal gates.
 - Next: implement benchmark result schema with TTFT, inter-token latency, end-to-end latency, idle/peak memory, energy, thermal, UI jank and task-quality fields before model selection.
+
+
+### 2026-12-07 — Performance/resource doctrine confirmed
+- User clarified the central objective: very high capabilities with negligible practical resource use; responsiveness must feel immediate, not merely "eventually works locally".
+- Updated the master vision with a non-negotiable performance and resource-efficiency doctrine.
+- Updated benchmark protocol to measure time-to-first-useful-output, cold/warm and end-to-end latency, idle/peak RAM, storage, energy, temperature, foreground jank, and capability-switch overhead.
+- Speed, quality and resource footprint must be accepted together. No model-size-only claims and no hiding load/preprocessing/decoder costs.
