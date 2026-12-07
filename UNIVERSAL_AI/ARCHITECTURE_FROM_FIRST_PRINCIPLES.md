@@ -124,3 +124,21 @@ Do not select solely by benchmark leaderboard or parameter count. Every candidat
 6. Foreground app responsiveness under realistic multitasking.
 
 A model can be excellent research evidence yet unusable in the final product because of license, memory, runtime or quality constraints.
+
+
+## 10. New 2026 research: MobileMoE and the danger of confusing active compute with total footprint
+
+MobileMoE (2026) is directly relevant to our goal. Its authors report sub-billion active parameter variants (0.3–0.9B active) with 1.3–5.3B total parameters, using fine-grained routed experts plus shared experts. They report 2–4× fewer inference FLOPs than dense mobile baselines on their evaluated benchmarks and provide smartphone profiling. The MobileMoE-S model card reports 272M active / 1.3B total parameters and an INT4 weight footprint of approximately 0.68 GB.
+
+Sources:
+- Paper/preprint: https://arxiv.org/abs/2605.27358
+- Official model card: https://huggingface.co/facebook/MobileMoE-S-SFT
+
+**Interpretation for our design:**
+- Conditional computation can improve capability per active FLOP, so it deserves a controlled experiment.
+- Active parameters are not the same as total stored weights. The entire expert bank still consumes storage and may create loading, caching and memory pressure.
+- A 0.68 GB INT4 weight footprint is not negligible on a 4 GB legacy phone once Android, KV cache, activations, runtime, modality models and foreground apps are included.
+- Therefore, MoE is a candidate mechanism, not the architecture decision. Prefer a small total footprint and shared compact components; only use experts if their full resident/streamed cost beats a dense alternative on actual T0/T1 devices.
+- Do not let a stronger device silently load a larger expert bank. The same fixed lightweight design and budgets apply across tiers.
+
+This research strengthens the requirement to measure both active compute and total footprint. It does not justify making the system larger.
