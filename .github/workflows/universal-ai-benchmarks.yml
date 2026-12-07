@@ -44,6 +44,11 @@ jobs:
       - name: Evaluate held-out compositional byte generalisation
         working-directory: UNIVERSAL_AI
         run: python -m training.generalization_experiment --steps 500
+      - name: Verify offline corpus tools and CLI contracts
+        working-directory: UNIVERSAL_AI
+        run: |
+          python -m training.corpus_ingest --help
+          python -m training.train_from_manifest --help
       - name: Train first recurrent byte language-model candidate
         working-directory: UNIVERSAL_AI
         run: python -m training.recurrent_lm_experiment --steps 800

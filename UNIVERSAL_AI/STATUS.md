@@ -69,7 +69,7 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Fix security, privacy, data-loss and build blockers immediately; group ordinary bug fixing into structured stabilization without abandoning continuous testing.
 
 ## Latest session handoff
-**Next task:** Complete the parameter-matched gated-recurrent experiment (178 parameters per mechanism) against plain recurrence and local attention. Then extend to noisy and variable-delay sequence generators, add more seeds/learning curves, and measure operation/memory costs. No architecture is selected. Physical-device metrics remain pending.
+**Next task:** Verify the matched MLP-versus-GRU CPU inference/generation run; then acquire only rights-cleared public-domain or project-authored documents and run the document-separated training pipeline. Build the Android inference prototype after a portable runtime is selected by evidence. No architecture is selected. Physical-device metrics remain pending.
 
 ## Session log
 ### 2026-12-07 — Foundation and first research scan
@@ -402,3 +402,23 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Updated CI to run this comparison. New workflow result will be inspected before accepting any efficiency claim.
 - Host measurements are not Android measurements. No Android runtime, low-end device latency, PSS, energy or thermal result has been established.
 - Next: verify the matched benchmark, then move beyond synthetic templated text to a licensed, document-separated corpus and evaluate held-out language modelling. Build an Android inference prototype only after selecting a portable runtime based on measured model compatibility and device-tier constraints.
+
+
+### 2026-12-07 — Batched implementation package (12 work items)
+1. Replaced the single-model CPU probe with a matched MLP/GRU batch-one forward and autoregressive generation benchmark.
+2. Added median and p95 forward latency reporting.
+3. Added median and p95 32-byte generation latency and generated-bytes/second.
+4. Reported model-only FP32 parameter storage separately from runtime RAM.
+5. Added model byte-ID dtype and 0–255 range validation.
+6. Added generation validation for non-finite temperatures, invalid byte IDs and invalid generation lengths.
+7. Documented the current left-zero-padding convention and its limitation (byte zero is also a valid byte; a dedicated BOS convention remains future work).
+8. Added whole-document train/validation splitting with a corpus fingerprint.
+9. Added an offline local corpus manifest loader with explicit rights/provenance attestation.
+10. Added path-traversal, duplicate-ID, invalid UTF-8, document-count, per-file and total-byte safeguards.
+11. Added stable SHA-256 document-ID partitioning so complete documents are held out rather than randomly splitting neighbouring text windows.
+12. Added a from-scratch GRU training CLI for locally supplied corpora, with full-window held-out cross-entropy and accuracy.
+13. Added unit tests for corpus ingestion, document partitioning, model input validation, benchmark output and end-to-end manifest training.
+14. Added a manifest schema and corpus usage/rights instructions. No third-party text has been added or ingested.
+- CI now checks the two corpus CLI interfaces in addition to discovering and running all training tests.
+- This package is committed to the isolated research branch. Tests on the new package are pending the new CI run; no Android-device performance is claimed.
+- Rights labels are an explicit human attestation, not automated legal verification. Only add source material after checking the exact edition/translation and applicable rights.

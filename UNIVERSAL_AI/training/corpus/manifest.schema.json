@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Smaranam local corpus manifest",
+  "type": "object",
+  "required": ["version", "documents"],
+  "properties": {
+    "version": {"type": "integer", "minimum": 1},
+    "documents": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["id", "path", "rights", "rights_verified", "source"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "path": {"type": "string", "minLength": 1},
+          "rights": {"enum": ["public_domain", "permission_granted", "project_authored"]},
+          "rights_verified": {"const": true},
+          "source": {"type": "string", "minLength": 1}
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": false
+}
