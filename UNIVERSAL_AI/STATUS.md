@@ -312,5 +312,11 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Added `experiments/structured_sparse_updates.py` to compare dense SGD, element-wise top-k updates, and sampled structured-block updates. Unlike element top-k, the block method computes only selected gradient tiles, so it directly tests whether gradient work can be reduced.
 - All methods still use dense forward prediction/residual calculation. Structured tile selection is random and fixed-block; it is not a learned or generally intelligent selection policy.
 - Added correctness tests for reduced gradient element counts and deterministic seeded behaviour, plus a CI benchmark step that prints validation MSE, gradient-compute fraction, write fraction and host time for each condition.
-- The structured sparse-gradient benchmark is synthetic CPU evidence only. It cannot establish end-to-end speed, energy savings, Android efficiency or general learning ability.
+- The structured sparse-gradient benchmark is synthetic CPU evidence only. CI run 47860488297 completed successfully, including the full benchmark. It cannot establish end-to-end speed, energy savings, Android efficiency or general learning ability.
 - No architecture is selected. Next compare original sequence-learning mechanisms under identical tasks, random initialisation, matched parameter/compute budgets and held-out evaluation.
+
+
+### CI verification update — 2026-12-07
+- CI run **47860488297** passed all validator, training-engine, mechanism tests and the complete structured sparse-gradient benchmark.
+- A later cleanup run **47860534194** also passed after changing the benchmark script to write results without dumping the full JSON to the log.
+- Structured sparse-gradient negative findings and the measured quality/runtime trade-offs are documented in `experiments/STRUCTURED_SPARSE_EXPERIMENT.md`.
