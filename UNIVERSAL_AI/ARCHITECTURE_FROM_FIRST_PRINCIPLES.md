@@ -167,3 +167,10 @@ Three ideas now merit controlled comparisons:
 3. Hardware-in-the-loop latency-guided architecture search (MobileLLM-Flash methodology), constrained to standard mobile runtime support.
 
 MoSE is a later optional experiment, not part of the initial architecture. The project does not need a dynamically expanding or hardware-scaled model.
+
+
+## Controlling correction — 2026-12-07
+
+This document is retained as historical research material, not a design constraint. Its earlier suggestions to begin with compact pretrained checkpoints or use conventional model families as architecture baselines are superseded. The user requires the core model and weights to be developed from random initialisation, without teacher distillation unless explicitly approved.
+
+Do not treat the candidate families listed here as an exhaustive search or presumed starting blueprint. The controlling programme is RESEARCH_TO_IMPLEMENTATION_MASTER_PLAN.md: investigate computational mechanisms across disciplines, isolate them in small experiments, and select no architecture until repeated evidence supports it.
