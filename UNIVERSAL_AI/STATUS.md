@@ -245,3 +245,13 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Premanand Maharaj's teachings will be included respectfully but attributed to the Radhavallabh Sampradaya context, not automatically merged with ISKCON/Prabhupada's presentation of Gaudiya siddhanta.
 - This is a documented plan only: no corpus has yet been bulk-acquired or ingested, and no spiritual model training is claimed.
 - Next: build a source register and begin with verifiable primary texts and Prabhupada's authenticated works; then add recorded teachings with timestamp-level citations and rights checks.
+
+### 2026-12-07 — Efficiency-first spiritual knowledge milestone
+- Expanded the spiritual foundation specification with an efficiency-first, purport-aware design: compact canonical records; cold archive vs active index; staged exact/lexical, concept-graph and optional semantic retrieval; selective context expansion; bounded cache; incremental packs; and no continuous background indexing.
+- Explicitly requires complete Prabhupada purports to remain retrievable and linked to their exact verse and edition. Paragraph indexing may improve precision, but must not remove surrounding context or change meaning.
+- Added `spiritual/SOURCE_REGISTER.md` with source leads for BBT publications, Bhaktivedanta Archives documents/audio, Vedabase, ISKCON materials and Bhajan Marg. Every source remains rights-pending until item-specific permissions are verified; no bulk acquisition or training is authorised by the register.
+- Added `spiritual/source-record.schema.json` to preserve author/speaker, tradition, edition, locator, distinct verse/translation/purport/commentary segments, provenance, rights and verification status.
+- Research inspiration reviewed: MobileRAG (partitioned on-device retrieval and selective content reduction), EdgeVDB (compact embedded retrieval), MiniRFANN (disk-resident compressed search), and Google AI Edge on-device RAG. None is selected as a dependency; reported results are not our own benchmarks.
+- No corpus has yet been acquired or indexed. No rights clearance, model training or phone benchmark is claimed.
+- Next implementation: create schema validation tests and a tiny synthetic scripture-like fixture (no copyrighted text) to prove verse/purport linking, exact source retrieval, staged retrieval and resource measurement before adding real source material.
+
