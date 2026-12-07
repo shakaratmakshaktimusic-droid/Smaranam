@@ -113,3 +113,46 @@ No model is called successful merely because training loss falls or the APK comp
 ## 7. Immediate next engineering deliverable
 
 Before training, create a minimal reproducible model specification and training harness, then a tiny from-scratch run. Do not download or select a large model. Do not spend time tuning deployment runtimes for a model architecture that has not yet been justified.
+
+
+## 8. Non-negotiable ownership clarification (2026-12-07)
+
+The user clarified that the project is intended to create something genuinely new, not choose an existing model and optimise it. This is the controlling interpretation:
+
+- **No existing pretrained checkpoint is the default foundation or product brain.**
+- **No existing model family is preselected.** Transformer, recurrent/state-space, gated linear attention, hybrid memory, sparse routing and other ideas are research ingredients to investigate, not decisions.
+- The default development path is random initialisation and training our own weights. A teacher/distillation experiment is not part of the core plan and must not be introduced without a separate explicit decision.
+- Existing papers may contribute equations, algorithms, architectural insights, benchmark methods and failure analysis. Reimplementing an idea is not the same as copying weights.
+- Every design must be evaluated against the same quality, memory, latency, energy, thermal and privacy tests.
+- A novel architecture is not automatically better. We must show measurable improvements and preserve capabilities.
+- We must not claim that an architecture is unprecedented without a serious prior-art and patent/publication search. Our ambition is original contribution, not unsupported novelty claims.
+
+## 9. Architecture discovery before architecture selection
+
+Do not pick a named architecture now. Build a controlled research matrix of independently testable design choices:
+
+1. **Sequence processing:** local/windowed attention, recurrent/state-space updates, gated linear attention, chunked hybrids and new combinations.
+2. **Memory:** short-lived working state, explicit retrieval memory, compressed recurrent state and optional learned memory; test interference, privacy and forgetting.
+3. **Representation:** byte/character/subword tokenization and shared semantic representations; compare sequence length, multilingual behaviour and embedding-table cost.
+4. **Compute allocation:** dense baseline, structured conditional computation and early exit; measure true total storage and actual latency, not theoretical active FLOPs alone.
+5. **Feed-forward computation:** dense gated blocks, low-rank factorisation, structured sparsity and other compact alternatives.
+6. **Depth/width/parameter sharing:** compare deep-thin, shallow-wide, shared-block and recurrently reused blocks under equal parameter and compute budgets.
+7. **Multimodal bridge:** shared typed semantic workspace with compact input/output adapters; test whether shared representations improve transfer without forcing every modality through an inefficient universal encoder.
+8. **Learning objective:** next-token prediction, denoising/contrastive auxiliary objectives, task mixtures and curriculum; isolate each objective's effect.
+
+Each experiment changes one principal factor at a time, uses fixed training data/splits and compute budgets, saves exact configuration and seed, and reports both capability and resource results. Keep a Pareto frontier rather than selecting by a single score.
+
+## 10. From-scratch milestone gates
+
+- **P0 — Reproducible tiny learner:** random initialisation, synthetic or legally usable tiny corpus, falling train loss, held-out loss better than an untrained baseline, deterministic checkpoint reload, CPU inference. This only proves the pipeline learns.
+- **P1 — Architecture ablations:** compare sequence/memory/block choices at equal parameter count and equal training compute. Reject choices that only win by consuming more resources.
+- **P2 — Small language capability:** train on a documented, legally usable corpus; measure next-token loss, basic language behaviour, multilingual coverage and memorisation.
+- **P3 — Instruction and reasoning:** introduce task data and evaluation; distinguish learned reasoning from retrieval and tool execution; test calibration and failure cases.
+- **P4 — Mobile export:** export our own trained checkpoint; compare runtimes and quantisation without changing the model's ownership or relying on third-party weights.
+- **P5 — Multimodal extensions:** add modality-specific training paths and shared representation tests after the language/memory foundation has reliable metrics.
+
+A gate cannot be skipped because a demo looks convincing. No milestone is called complete without reproducible evidence.
+
+## 11. Training resource honesty
+
+The user's existing compute and the actual training budget must be inventoried before promising model scale. A tiny model can be trained and validated with modest compute; a broadly capable multilingual reasoning foundation model from scratch requires large, high-quality lawful datasets and substantial accelerator time. If those resources are unavailable, progress must be reported as an engineering proof or limited research model, never dressed up as the final universal assistant.
