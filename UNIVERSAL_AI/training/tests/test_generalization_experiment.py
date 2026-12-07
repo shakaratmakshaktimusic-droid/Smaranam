@@ -21,6 +21,8 @@ class GeneralizationExperimentTests(unittest.TestCase):
         self.assertTrue(math.isfinite(result["initial_validation_loss"]))
         self.assertTrue(math.isfinite(result["final_validation_loss"]))
         self.assertEqual(result["context_length"], 32)
+        self.assertGreaterEqual(result["heldout_next_byte_accuracy"], 0.0)
+        self.assertLessEqual(result["heldout_next_byte_accuracy"], 1.0)
 
 
 if __name__ == "__main__":

@@ -33,6 +33,22 @@ def _partition() -> tuple[bytes, bytes, int, int]:
     return ("".join(train) * 8).encode(), ("".join(heldout) * 8).encode(), len(train), len(heldout)
 
 
+
+
+def _next_byte_accuracy(model: ByteContextMLP, data: torch.Tensor, context_length: int) -> float:
+    windows = data.unfold(0, context_length + 1, 1)
+    correct = 0
+    total = 0
+    model.eval()
+    with torch.inference_mode():
+        for start in range(0, windows.shape[0], 1024):
+            batch = windows[start : start + 1024]
+            logits = model(batch[:, :context_length])
+            correct += int((logits.argmax(dim=-1) == batch[:, context_length]).sum().item())
+            total += batch.shape[0]
+    return correct / total
+
+
 def run(steps: int = 500) -> dict[str, Any]:
     if steps < 1:
         raise ValueError("steps must be positive")
@@ -58,6 +74,7 @@ def run(steps: int = 500) -> dict[str, Any]:
         "train_bytes": len(train_raw),
         "heldout_bytes": len(validation_raw),
         "context_length": context,
+        "heldout_next_byte_accuracy": _next_byte_accuracy(model, splits.validation, context),
         "parameter_count": sum(p.numel() for p in model.parameters()),
         "split_policy": "disjoint Cartesian subject-verb-object combinations; every token component represented in both",
         "limitations": "synthetic templated byte prediction; not natural-language understanding",
