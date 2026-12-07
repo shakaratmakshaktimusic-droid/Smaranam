@@ -164,3 +164,60 @@ The central optimisation target is high capability with extremely low incrementa
 Every capability must be evaluated on a quality/latency/RAM/energy/thermal Pareto frontier. Investigate mobile-native architectures, distillation, quantization, conditional computation, early exit, speculative decoding, KV-cache/context management, specialist on-demand loading, deterministic processing, accelerator scheduling and thermal-aware adaptation. Adopt only techniques that show measured net benefit without unacceptable quality loss.
 
 A slow or resource-hungry implementation does not satisfy the vision merely because it runs offline. Responsiveness and low overhead must be designed from the first baseline, not postponed to final optimisation.
+
+
+## 11. Core performance and resource-efficiency doctrine — non-negotiable
+
+The system's central objective is **very high useful capability with negligible practical resource footprint**. It is not enough for an AI model to technically run on a phone. It must feel responsive and remain lightweight enough that ordinary phone use is not noticeably degraded.
+
+### 11.1 Required user experience
+- Text interaction should begin responding promptly, with streaming/first-token latency treated as important as total completion time.
+- Voice commands should be understood and acted upon without frustrating delays.
+- Image/file/audio/video understanding should return useful results promptly for the task and device tier.
+- Capability switching should not repeatedly reload large shared components or cause long stalls.
+- Image generation should be as fast as the device can responsibly support, using an efficient draft-to-quality strategy where appropriate.
+- The phone must remain usable during inference; avoid freezes, severe UI jank, excessive heat, battery drain or memory pressure.
+
+### 11.2 Resource target
+"Negligible" is the aspiration, not a fabricated numerical result. Define and progressively tighten measurable budgets for:
+- Incremental idle RAM and active peak RAM/PSS.
+- Installed model/runtime size, APK growth, cache and update size.
+- CPU/GPU/NPU utilisation and memory bandwidth.
+- Time to first useful output, cold/warm latency, end-to-end latency and task throughput.
+- Energy per accepted task, battery impact, temperature and sustained thermal throttling.
+- Background impact and UI responsiveness while the AI runs.
+
+Do not invent universal limits before baseline measurements. Establish explicit per-device and per-capability budgets, then improve them. Report both absolute cost and quality-per-resource.
+
+### 11.3 Speed and efficiency are architectural requirements
+- Share common reasoning, representations, context, memory, runtime services and schedulers where this reduces total work.
+- Keep specialist pathways conditional and load only what a task requires.
+- Avoid duplicated encoders, tokenizers, text towers, caches and runtimes when compatible sharing is possible.
+- Use deterministic software, native parsers, caching, batching, early exits, adaptive compute and hardware acceleration where benchmarks support them.
+- Minimise input tokens/visual tokens/frames/audio windows without losing task-critical information.
+- Use quantization, distillation, pruning, efficient attention and compact architectures only with quality-preservation tests.
+- Stream useful partial results early; do not wait for the entire computation when incremental output is safe and meaningful.
+- Schedule around memory headroom, deadlines, thermal state and foreground responsiveness.
+- Do not keep all modality models resident. Reuse shared components and unload specialists safely.
+
+### 11.4 The quality-speed-resource frontier
+Every capability must be assessed jointly. A result is not acceptable merely because it is fast, small or accurate in isolation.
+
+For each fixed task suite and device, compare:
+1. Quality and reliability.
+2. Time to first useful output and end-to-end latency.
+3. Peak and idle memory.
+4. Total installed and active storage footprint.
+5. Energy, battery and heat.
+6. Impact on normal phone responsiveness.
+
+The goal is to move the Pareto frontier: improve capability and responsiveness while reducing resource use. Faster inference that materially damages quality fails; high quality that makes the phone unusable also fails.
+
+### 11.5 Explicit non-goals
+- Do not equate "local" with "fast": inefficient local models can be slower than cloud services.
+- Do not equate low parameter count with low runtime cost.
+- Do not hide loading time, preprocessing, decoder cost, memory copies or background model residency.
+- Do not claim negligible resource use without measurements under representative concurrent phone workloads.
+- Do not sacrifice core functionality through arbitrary tiny models simply to claim a small footprint.
+
+**This doctrine is a primary project requirement and must guide architecture, model selection, implementation, benchmarks and every future optimisation.**
