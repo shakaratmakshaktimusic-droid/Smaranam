@@ -1,6 +1,8 @@
 import unittest
 from reuse_vs_recompute import make_workload, run_once
 from sparse_vs_dense_updates import Settings, run_one
+from bounded_cache_reuse import BoundedLRU, make_trace, run_trace
+
 
 class MechanismExperimentTests(unittest.TestCase):
     def test_reuse_workload_is_seeded_and_outputs_match(self):
@@ -20,4 +22,45 @@ class MechanismExperimentTests(unittest.TestCase):
         self.assertEqual(sparse["observed_write_fraction"], 0.25)
         self.assertEqual(dense["parameter_count"], sparse["parameter_count"])
 
-if __name__ == "__main__": unittest.main()
+    def test_bounded_cache_never_exceeds_capacity_and_evicts_lru(self):
+        cache = BoundedLRU(capacity=2)
+        cache.get_or_compute(1)
+        cache.get_or_compute(2)
+        cache.get_or_compute(1)  # key 1 becomes most recently used
+        cache.get_or_compute(3)  # key 2 must be evicted
+        self.assertEqual(len(cache._items), 2)
+        self.assertEqual(cache.evictions, 1)
+        self.assertIn((0, 1), cache._items)
+        self.assertIn((0, 3), cache._items)
+        self.assertNotIn((0, 2), cache._items)
+
+    def test_version_change_invalidates_old_results(self):
+        cache = BoundedLRU(capacity=4)
+        old = cache.get_or_compute(7)
+        cache.set_version(1)
+        new = cache.get_or_compute(7)
+        self.assertNotEqual(old, new)
+        self.assertEqual(cache.invalidations, 1)
+        self.assertEqual(cache.hits, 0)
+        self.assertEqual(len(cache._items), 1)
+
+    def test_capacity_zero_is_recompute_only(self):
+        cache = BoundedLRU(capacity=0)
+        first = cache.get_or_compute(4)
+        second = cache.get_or_compute(4)
+        self.assertEqual(first, second)
+        self.assertEqual(cache.hits, 0)
+        self.assertEqual(cache.misses, 2)
+        self.assertEqual(len(cache._items), 0)
+
+    def test_trace_cache_outputs_match_uncached(self):
+        trace = make_trace(120, 32, version_every=30)
+        plain = run_trace(trace, 0)
+        bounded = run_trace(trace, 8)
+        self.assertTrue(bounded["output_equivalent"])
+        self.assertAlmostEqual(plain["checksum"], bounded["checksum"], places=10)
+        self.assertLessEqual(bounded["final_entries"], 8)
+
+
+if __name__ == "__main__":
+    unittest.main()
