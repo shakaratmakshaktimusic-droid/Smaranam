@@ -121,8 +121,8 @@
       {
         "target_density": 0.5,
         "update_fraction": 0.1,
-        "median_validation_mse": 0.134055361,
-        "median_elapsed_seconds": 0.142712614,
+        "median_validation_mse": 0.13405536115169525,
+        "median_elapsed_seconds": 0.1427126140006294,
         "median_write_fraction": 0.099609375
       },
       {
