@@ -44,6 +44,9 @@ jobs:
       - name: Evaluate held-out compositional byte generalisation
         working-directory: UNIVERSAL_AI
         run: python -m training.generalization_experiment --steps 500
+      - name: Train first recurrent byte language-model candidate
+        working-directory: UNIVERSAL_AI
+        run: python -m training.recurrent_lm_experiment --steps 800
       - name: Benchmark single-example CPU inference
         working-directory: UNIVERSAL_AI
         run: |
