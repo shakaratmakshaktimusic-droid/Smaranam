@@ -30,6 +30,6 @@
     },
     "privacy": {"type": "object", "additionalProperties": false, "required": ["offline_capable", "network_access", "user_content_access"], "properties": {"offline_capable": {"type": "boolean"}, "network_access": {"enum": ["none", "explicit_allowlist", "unrestricted"]}, "user_content_access": {"type": "array", "items": {"enum": ["none", "user_prompt", "selected_file", "microphone_stream", "camera_stream", "screen_content", "memory"]}}}},
     "permissions": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
-    "rollback": {"type": "object", "additionalProperties": false, "required": ["supported", "previous_version_required"], "properties": {"supported": {"type": "boolean"}, "previous_version_required": {"type": "boolean"}, "migration_adapter": {"type": ["string", "null"]}}
+    "rollback": {"type": "object", "additionalProperties": false, "required": ["supported", "previous_version_required"], "properties": {"supported": {"type": "boolean"}, "previous_version_required": {"type": "boolean"}, "migration_adapter": {"type": ["string", "null"]}}}
   }
 }
