@@ -72,3 +72,14 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Added [ANDROID_PLATFORM_CONSTRAINTS.md](ANDROID_PLATFORM_CONSTRAINTS.md) with official Android permission and lifecycle constraints.
 - Added [CANDIDATE_MATRIX.md](CANDIDATE_MATRIX.md) to compare model/runtime/architecture options without prematurely selecting a winner.
 - No model architecture or runtime selected; no capability claimed implemented.
+
+
+### 2026-12-07 — Unified architecture research
+- Confirmed prior art for multimodal unification: Perceiver, ImageBind, OneLLM and Emu3. The field has already demonstrated shared latent representations and unified perception/generation; unification itself is not a novelty claim.
+- Added `UNIFIED_ARCHITECTURE_BLUEPRINT.md` with shared system substrate, semantic workspace, conditional modality specialists, common reasoning core and specialized generation decoders.
+- Added falsifiable A/B/C comparison: independent pipelines vs shared-core modular system vs native unified model.
+- Key open question is now explicit: can the shared-core modular design improve the complete quality/resource frontier on constrained Android hardware?
+- No architecture selected, model implemented, or device benchmark claimed.
+
+## Updated handoff
+**Next task:** Build the architecture-neutral benchmark result schema and minimal automated harness, then define identical multi-task traces and quality floors for A/B/C. Continue model/runtime/license verification in parallel. Do not choose a final architecture until the ablation evidence exists.
