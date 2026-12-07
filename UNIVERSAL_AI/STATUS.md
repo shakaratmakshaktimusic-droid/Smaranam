@@ -121,3 +121,13 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Proposed fast path + deep path, deterministic tools, conditional specialist loading, adaptive compute and device-aware scheduling.
 - Next: build measurement schema/harness and begin runtime/model baseline. No performance claims for our own system.
 
+
+
+### 2026-12-07 — First-principles architecture and benchmark implementation
+- Added `ARCHITECTURE_FROM_FIRST_PRINCIPLES.md`: compares native compact architecture families (deep-and-thin/shared embeddings/GQA, recurrent/state-space/hybrid, conditional depth, experts, latent bottlenecks and retrieval-backed memory) as hypotheses, not selected winners.
+- Added machine-readable `benchmarks/result.schema.json` and a standard-library-only `validate_results.py` with unit tests. The record captures model/checkpoint identity, runtime/backend, device tier, workload, quality, privacy, latency, memory, energy, thermal and foreground-jank metrics. Missing measurements require explicit notes; synthetic/host/emulator/physical evidence are distinguished.
+- Added GitHub Actions workflow `.github/workflows/universal-ai-benchmarks.yml` to run the validator unit tests on relevant changes.
+- A first local validator test run exposed an incorrect test expectation (the physical-device fixture fails on missing RAM, not device identity); corrected the assertion. CI execution is pending; do not claim the GitHub workflow passed until its run is observed.
+- No model weights were trained or downloaded. No physical Android performance was measured. No architecture/runtime winner selected. Production/main remains untouched.
+
+**Next execution task:** verify the CI run, add a clearly synthetic example record and schema validation in CI, then identify reproducible compact checkpoints and licenses for controlled baseline comparison. Keep all paper-reported figures separate from our own measurements.
