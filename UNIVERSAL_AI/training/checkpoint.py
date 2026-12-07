@@ -9,7 +9,8 @@ import torch
 
 
 def save_checkpoint(path: str | Path, *, model: torch.nn.Module, optimizer: torch.optim.Optimizer,
-                    step: int, config: dict[str, Any], metadata: dict[str, Any],\n                    rng_state: dict[str, Any] | None = None) -> None:
+                    step: int, config: dict[str, Any], metadata: dict[str, Any],
+                    rng_state: dict[str, Any] | None = None) -> None:
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(destination.suffix + ".tmp")
