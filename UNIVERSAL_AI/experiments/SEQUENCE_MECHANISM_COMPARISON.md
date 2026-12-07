@@ -1,6 +1,6 @@
 # Matched-Parameter Sequence Mechanism Comparison
 
-**Status:** three-mechanism, four-task CI benchmark passed (run 47868290125). A vectorised sliding-window attention implementation, numerical-equivalence tests and analytical MAC accounting passed CI run 47869250475. Synthetic CPU mechanism study only. No architecture decision.
+**Status:** three-mechanism, four-task CI benchmark passed (run 47868290125). A vectorised sliding-window attention implementation, numerical-equivalence tests, analytical MAC accounting and same-process latency comparison passed CI run 47869868258. Synthetic CPU mechanism study only. No architecture decision.
 
 ## Question
 Under the same trainable parameter count, data exposure, optimiser and number of updates, how do compact recurrent state updates and a fixed-window content-attention mechanism compare on tasks with different temporal dependency structure?
@@ -167,3 +167,15 @@ The vectorised indexed-window implementation passed dense-reference equivalence 
 At length 64, the analytical estimate is 16,128 MACs for the local kernel versus 304,896 for the previous dense masked computation (about 18.9× fewer counted MACs). At length 24, the estimate is 6,048 versus 45,216 (about 7.5× fewer). These are operation-model estimates, not hardware measurements.
 
 However, local-attention training took about 1.0–1.04 seconds per seed/task in this run, compared with about 0.42 seconds for dense attention in the earlier CI run. Cross-run timing is not a controlled kernel A/B test, but it warns that fewer MACs did not automatically produce lower wall time. The gather and tensor-operation overhead may dominate at these tiny sizes. **Do not claim this kernel is faster or adopt it as an efficiency win yet.** Next measure dense and local inference/training paths side-by-side in the same process, then test a fused/vectorised backend only if the measured gain justifies it.
+
+
+### Same-process dense versus local kernel timing — CI run 47869868258
+
+Using identical model weights and input tensors (batch 32, sequence length 64), after five warm-ups and 25 paired repetitions:
+
+| Forward path | Median | p95 |
+|---|---:|---:|
+| Dense masked reference | 0.674 ms | 0.726 ms |
+| Vectorised local window | 0.762 ms | 0.794 ms |
+
+The local kernel was about 13% slower at the median despite an estimated 18.9× reduction in MACs. Numerical equivalence passed, but the gather/indexing and tensor-operation overhead erased the theoretical compute advantage on this host. **Keep the dense implementation for this PyTorch CPU control; do not adopt the local kernel as an efficiency improvement.** A fused backend could change the result, but it would need a new same-process benchmark and target-device validation.
