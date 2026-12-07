@@ -9,12 +9,12 @@ import torch
 
 
 def save_checkpoint(path: str | Path, *, model: torch.nn.Module, optimizer: torch.optim.Optimizer,
-                    step: int, config: dict[str, Any], metadata: dict[str, Any]) -> None:
+                    step: int, config: dict[str, Any], metadata: dict[str, Any],\n                    rng_state: dict[str, Any] | None = None) -> None:
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(destination.suffix + ".tmp")
     payload = {"format_version": 1, "step": int(step), "model_state": model.state_dict(),
-               "optimizer_state": optimizer.state_dict(), "config": config, "metadata": metadata}
+               "optimizer_state": optimizer.state_dict(), "config": config, "metadata": metadata,\n               "rng_state": rng_state or {}}
     torch.save(payload, temporary)
     os.replace(temporary, destination)
 
@@ -28,4 +28,4 @@ def load_checkpoint(path: str | Path, *, model: torch.nn.Module,
     model.load_state_dict(payload["model_state"])
     if optimizer is not None:
         optimizer.load_state_dict(payload["optimizer_state"])
-    return {key: payload[key] for key in ("step", "config", "metadata")}
+    return {key: payload[key] for key in ("step", "config", "metadata", "rng_state")}
