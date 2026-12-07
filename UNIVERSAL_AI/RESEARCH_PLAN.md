@@ -128,3 +128,26 @@ B. shared core + conditional specialist pathways;
 C. one native unified multimodal model.
 
 Count every model, adapter, runtime, cache and shared component. Measure total installed footprint, peak PSS, cold/warm latency, quality, energy/thermal, concurrency and offline reliability. No architecture wins by parameter count alone.
+
+
+## Additional workstream H — Low-resource, high-responsiveness co-design
+
+Research and implement the complete system rather than isolated model compression:
+- Quantization/structured pruning/distillation coupled to supported kernels and runtime.
+- Memory-bandwidth-aware model layout, KV cache compression/paging and context/retrieval policy.
+- Model residency, partial restoration, cache reuse and memory-pressure recovery.
+- Fast/deep cascades, confidence-aware routing, adaptive depth and deterministic tool execution.
+- Conditional specialist loading, shared semantic interfaces and low-copy data movement.
+- CPU/GPU/NPU operator support, asynchronous execution, zero-copy buffers and runtime comparison.
+- Thermal-aware scheduling, cancellation, streaming and foreground responsiveness.
+- Mobile-native few-step image generation and adaptive-capacity models.
+
+Prior-art additions:
+- mzCache (MobiCom 2026): https://arxiv.org/abs/2609.01338
+- TierKV (2026 preprint): https://arxiv.org/abs/2609.21172
+- MELT (MobiCom 2024): https://doi.org/10.1145/3636534.3690668
+- LiteRT CompiledModel: https://developers.google.com/edge/litert/inference
+- SnapGen (CVPR 2025): https://research.snap.com/publications/snapgen-taming-high-resolution-text-to-image-models-for-mobile-devices-with-efficient-architectures-and-training.html
+- SnapGen++ (2026): https://snap-research.github.io/snapgenplusplus/
+
+Research rule: every speedup must be reproduced on the target device and measured end-to-end, including model load, preprocessing, data movement, decoding, memory restoration, energy and thermal effects. Paper speedups are not project benchmarks.
