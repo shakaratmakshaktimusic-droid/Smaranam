@@ -44,7 +44,7 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - [ ] Establish device-tier resource budgets using measured baselines.
 - [ ] Define datasets, licensing and held-out evaluation suites.
 - [ ] Produce architecture hypotheses and decision record with explicit evidence/trade-offs.
-- [ ] Create reproducible benchmark harness plan and CI structure.
+- [x] Create reproducible benchmark harness plan, validator, unit tests and CI workflow (latest run for the new experiment tests not yet observed).
 
 ## Decisions
 - Existing Smaranam application code is protected; universal-AI work lives in a dedicated branch and `UNIVERSAL_AI/` directory.
