@@ -221,3 +221,20 @@ The goal is to move the Pareto frontier: improve capability and responsiveness w
 - Do not sacrifice core functionality through arbitrary tiny models simply to claim a small footprint.
 
 **This doctrine is a primary project requirement and must guide architecture, model selection, implementation, benchmarks and every future optimisation.**
+
+
+## 11.6 Permanent lightweight foundation and non-disruptive evolution
+
+**This is a hard architectural invariant, not a temporary optimisation target.**
+
+- The deployed intelligence must be designed around a small, explicitly bounded resource envelope from its first implementation. Do not build a heavyweight default and promise to shrink it later.
+- Extra device resources must never automatically trigger a larger model, more resident models, higher background RAM use, or a heavier default architecture. Additional headroom may improve latency, numerical precision, concurrency, context within a declared cap, or quality-preserving computation while respecting the same lightweight design.
+- Define hard per-tier ceilings for installed model bytes, idle incremental RAM, peak inference RAM, foreground stalls, energy and thermal rise. The ceilings are upper bounds, not targets to consume.
+- New research techniques must be adoptable by replacing or adding isolated, versioned components behind stable contracts. The core task, memory, safety, provenance, and tool protocols must not need redesign for every new quantizer, attention method, encoder, decoder, cache policy, or runtime.
+- Prefer backwards-compatible capability interfaces, explicit manifests, feature negotiation, versioned data formats, migration adapters, golden tests, rollback and side-by-side benchmark gates.
+- An optional capability must fail closed and leave the rest of the system operational if its module is absent, incompatible, or too costly on a device.
+- A new component is accepted only if it preserves existing required behaviour and improves the quality/resource frontier or enables a previously unavailable capability within a separately approved budget. No automatic expansion of budgets.
+- Keep model architecture, inference runtime, tokenizer, modality front ends, modality decoders, memory providers and Android tool executors independently replaceable where practical. Do not make every component depend on one vendor runtime or one checkpoint format.
+- Resource tiers are not model-size tiers. A stronger device should run the same lightweight design more smoothly; it must not silently graduate to a resource-hungry design.
+
+**Upgrade rule:** improve internally, preserve externally. New lightweight methods should be plug-compatible wherever technically possible, and every migration must be reversible.
