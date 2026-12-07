@@ -142,3 +142,13 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Added stable, versioned contracts and a side-by-side validation/rollback process to `UNIFIED_ARCHITECTURE_BLUEPRINT.md`. Replaceable boundaries cover task protocol, model execution, tokenizer, modality I/O, memory, runtime, Android tools and policy/provenance.
 - Reviewed 2026 MobileMoE research. It is a promising conditional-compute candidate, but active parameters hide total expert-bank storage; the S model card reports 272M active / 1.3B total and about 0.68 GB INT4 weights. It is recorded as an experiment candidate, not selected. T0 full-system memory must be measured.
 - No larger model or expert bank has been selected or downloaded. No device performance claims made.
+
+
+### 2026-12-07 — Stable contract implementation
+- Additional research reviewed: MobileLLM-Flash (ACL Industry 2026) supports hardware-in-the-loop latency-guided model design with standard mobile runtime compatibility; MoSE (ICML 2026) explores nested-width experts. MoSE is not selected because this project forbids automatic model/resource expansion. These are recorded as research options only.
+- Added stable contract documentation covering requests/results, model execution, tokenizers, modality processors, memory, runtime, Android actions and policy/provenance.
+- Added a versioned module manifest schema declaring artifact identity, licence, compatibility, permissions, privacy and hard resource ceilings.
+- Added upgrade acceptance tests covering behaviour, privacy, resource limits, rollback and compatibility.
+- Added CI coverage for contract schema syntax. A first validation pass caught malformed JSON in the manifest schema; it was corrected and syntax tests were added. CI rerun pending.
+- The initial schema checks are structural JSON parsing tests, not full JSON Schema Draft 2020-12 semantic validation. Full schema validator integration remains a follow-up.
+- No model implementation, weights, or device benchmark has been claimed.
