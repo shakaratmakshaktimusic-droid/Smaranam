@@ -134,3 +134,94 @@ This phase is not complete until:
 - Do not train the model to imitate a living guru or claim their authority.
 - Do not let untrusted web content rewrite the project's principles or system policy.
 - Do not silently change this source hierarchy. Any major change requires an explicit recorded decision.
+
+## 10. Efficiency-first architecture — mandatory, not optional
+
+The corpus must not require loading every book, transcript, video, embedding or model into RAM. The knowledge layer is designed for a small Android device from day one. The default design is **cold storage + compact indexes + selective retrieval + short evidence context**.
+
+### 10.1 Separate the source archive from the active index
+
+- Preserve lawful original source files in a versioned archive. Keep large audio/video files out of the active runtime path; normally retain metadata, links, transcript passages and timestamps in the searchable layer.
+- Store canonical text in compact UTF-8 records, deduplicating identical passages while retaining edition/version differences as separate provenance records.
+- Use stable IDs to connect a verse, its translation, Prabhupada's purport paragraphs, related lecture passages and cross-references. Never concatenate them into one indistinguishable text blob.
+- Split text by meaningful structure: book → chapter → verse/section → purport paragraph → sentence/claim where needed. Keep parent links so the assistant can fetch surrounding context when required.
+- Preserve a full purport as a retrievable parent unit. Index paragraph-level units for precise search, then fetch adjacent paragraphs or the whole purport only when the question requires it. Do not truncate a purport merely to save tokens if the omitted context changes its meaning.
+
+### 10.2 Retrieval should be staged from cheap to expensive
+
+1. **Intent and source filters:** identify likely topic, requested teacher/tradition, scripture/book, language, and source authority. Apply exact filters before semantic search.
+2. **Lexical retrieval:** use compact token/term indexes for names, Sanskrit terms, verse references, quotations and exact phrases. This is the fast, deterministic first path.
+3. **Concept and relation lookup:** use a small curated concept graph linking concepts, synonyms, related verses, purports, acharyas and recorded talks. Load only relevant graph neighbourhoods.
+4. **Semantic retrieval:** investigate compact, on-device semantic indexing as an optional second path, not an assumed dependency. Compare a project-developed lightweight representation against lexical-only and hybrid baselines; no pretrained embedding checkpoint becomes the foundation.
+5. **Evidence reranking:** rerank only a small candidate set using source authority, exactness, context completeness, tradition match and relevance. Avoid a second large model solely for reranking.
+6. **Context assembly:** include the minimum sufficient passages, with parent context and exact citations. Expand retrieval only if evidence is incomplete or conflicting.
+7. **Answer verification:** require each doctrinal claim to map to one or more retrieved evidence IDs. If evidence is weak, say so.
+
+Use cheap deterministic retrieval for exact verse lookup and known concepts; reserve semantic computation for ambiguous natural-language questions. Cache repeated queries and frequently used source passages within a strict memory budget.
+
+### 10.3 Purport-aware record structure
+
+For a scripture passage, preserve separate linked records for:
+- original verse and canonical locator;
+- word-for-word meanings where available;
+- published translation;
+- Srila Prabhupada's complete purport, paragraph boundaries and edition provenance;
+- other acharya commentaries, each separately attributed;
+- relevant Prabhupada lecture/letter/conversation passages;
+- cross-references and concept links.
+
+The retrieval system should know that a purport belongs to a particular verse and edition, and should retrieve the whole relevant argument when necessary. It must not reduce a long theological explanation to a misleading isolated sentence.
+
+### 10.4 On-device storage and memory controls
+
+- Do not load the full corpus or full index into RAM. Use memory-mapped or paged/disk-resident structures where suitable and proven on Android.
+- Partition indexes by collection, language and topic; load only the small relevant partition.
+- Keep large original recordings outside the default offline pack. Provide explicit, user-controlled optional packs for audio/video or additional language collections.
+- Compress cold text/archive data and evaluate index compression separately. Keep a small hot cache with an eviction policy and hard size cap.
+- Do not duplicate the same source text in multiple formats without a demonstrated need. Derived indexes must be reproducible from canonical source records.
+- Incremental updates should add/change only affected records and index partitions; avoid rebuilding the entire library for one new lecture.
+- Offline baseline must include core scripture and core Prabhupada text collections. Optional collections can be downloaded in verified, signed/versioned packs when network access is available and explicitly permitted.
+- No cloud lookup is required for ordinary spiritual answers after the relevant pack is installed.
+
+### 10.5 Model-efficiency boundary
+
+The knowledge base must remain useful even before the project's own general model is capable. Retrieval, exact citations, source filters, concept links and simple evidence templates should work independently. The developing model should receive only a compact evidence bundle, not the whole library.
+
+Do not train the model to memorise the complete corpus as the only way to answer spiritual questions. Keep changing editions, new lectures, corrections and source additions in the retrievable knowledge layer. Model training may teach concepts and reasoning patterns using curated, rights-cleared examples, but citations must always be resolved against the live local source library.
+
+### 10.6 Required efficiency measurements
+
+Every retrieval experiment must record:
+- total canonical corpus bytes and active index bytes;
+- incremental update size and time;
+- cold-start and warm query latency;
+- p50/p95 retrieval latency;
+- peak and steady-state RAM, including page-cache effects where measurable;
+- CPU time and energy/battery impact where measurable;
+- number of candidates examined and passages returned;
+- prompt/evidence token or byte count;
+- retrieval recall, precision, source-attribution accuracy and evidence sufficiency;
+- answer faithfulness and citation correctness;
+- performance offline and under low-storage conditions.
+
+Set numeric budgets only after measuring the target phone and establishing a baseline. Do not invent a memory, latency or storage guarantee from total device RAM. Keep the user's ordinary phone experience responsive and do not run background indexing continuously; indexing should be incremental, scheduled, cancellable and preferably performed while charging/idle when the user permits it.
+
+### 10.7 Required controlled experiments
+
+Compare at least:
+- exact/lexical retrieval only;
+- lexical + curated concept graph;
+- lexical + semantic retrieval;
+- hybrid retrieval with selective context expansion.
+
+Use identical question sets and source collections. Measure answer quality and source faithfulness alongside latency, RAM, storage and energy. A semantic/vector index is accepted only if its quality gain justifies its full installed size, runtime memory, CPU and battery cost on the actual target device.
+
+## 11. Research references for efficiency (inspiration, not adopted dependencies)
+
+- MobileRAG (2025) studies on-device retrieval with partitioned/partially loaded indexes and selective content reduction: https://arxiv.org/abs/2507.01079
+- EdgeVDB (2026 preprint) explores a compact embedded mobile retrieval engine combining vector, lexical and structural signals: https://arxiv.org/abs/2612.07423
+- MiniRFANN (2026) explores disk-resident, compressed vector retrieval and I/O-aware filtering for edge devices: https://link.springer.com/article/10.1007/s41019-025-00343-5
+- Google AI Edge's RAG overview describes retrieving only a small relevant subset from a much larger document/photo collection for on-device use: https://developers.googleblog.com/en/on-device-rag/
+- These works are prior-art references only. We must independently verify methods, licences and reproducibility, and implement our own minimal design or justify any library use. Their reported performance is not our performance.
+
+
