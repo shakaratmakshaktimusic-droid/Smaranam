@@ -153,3 +153,14 @@ The project is not complete until a documented, reproducible system demonstrates
 - Any proposed change to a non-negotiable requirement must be recorded in `DECISIONS.md` with rationale, evidence, trade-offs, and impact on the vision.
 - Research findings may refine implementation, sequencing, and feasibility; they must not silently delete capabilities.
 - Every new chat/session should begin by reading this file and the dashboard.
+
+
+## 11. First-class performance objective
+
+The central optimisation target is high capability with extremely low incremental resource consumption and fast perceived responsiveness. The system should provide immediate acknowledgement, low time-to-first-useful-output and smooth streaming for ordinary interactions. It must minimise incremental idle RAM/background activity, peak memory, compute, memory bandwidth, storage, energy, heat and UI interference.
+
+"Negligible resources" means practically imperceptible overhead during ordinary use, not literally zero resource consumption. Local inference always consumes finite compute, memory, energy and time. Local execution is not automatically faster than cloud inference; phone hardware, memory bandwidth and thermals determine actual speed.
+
+Every capability must be evaluated on a quality/latency/RAM/energy/thermal Pareto frontier. Investigate mobile-native architectures, distillation, quantization, conditional computation, early exit, speculative decoding, KV-cache/context management, specialist on-demand loading, deterministic processing, accelerator scheduling and thermal-aware adaptation. Adopt only techniques that show measured net benefit without unacceptable quality loss.
+
+A slow or resource-hungry implementation does not satisfy the vision merely because it runs offline. Responsiveness and low overhead must be designed from the first baseline, not postponed to final optimisation.
