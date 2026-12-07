@@ -1019,3 +1019,30 @@ Work Package 4 has begun with two low-cost falsification pilots. Full methods, l
 - **Decision:** neither mechanism is accepted globally. Both remain conditional candidates and require stronger, more realistic experiments.
 
 **Next bounded work:** add a capacity-limited cache with eviction and stale-result tests; compare element-wise top-k with structured block updates and an actual sparse computation path; then design a matched-budget comparison of tiny from-scratch sequence-learning mechanisms. Architecture selection remains prohibited until reproducible task-quality/resource evidence exists.
+
+
+# 16. Bounded reuse and structured sparse-gradient findings — 7 December 2026
+
+## 16.1 Bounded reuse
+
+The exact-result cache now has a fixed-capacity LRU implementation with source-version invalidation and checksum-equivalence tests. CI run **47859060577** passed after a test assertion was corrected. This validates the cache's basic invariants, not a production cache policy. Memory estimates still omit allocator overhead, and the workload is synthetic.
+
+## 16.2 Structured sparse-gradient probe
+
+Added `experiments/structured_sparse_updates.py`, comparing:
+- dense SGD;
+- element-wise top-k selection after computing a full dense gradient;
+- random fixed-size block updates that compute only selected gradient tiles.
+
+The first GitHub-hosted CPU run completed the numerical benchmark, but its reporting step failed on an incorrectly escaped newline in the JSON output file. The output bug was corrected and a clean rerun is pending. The completed benchmark's log nevertheless contains the measurements.
+
+At a requested 10% update fraction, structured blocks computed about 9.375% of dense gradient elements, but median validation MSE was substantially worse than dense:
+- target density 10%: 0.0648 versus 0.00835 dense;
+- target density 50%: 0.3791 versus 0.04914 dense;
+- target density 100%: 0.7850 versus 0.09920 dense.
+
+Element top-k at 10% on the 10%-dense target retained similar validation MSE (0.00837) but still computed 100% of gradient elements and took longer in this host implementation. Structured blocks also ran slower than dense despite lower gradient element counts because Python tile-loop overhead dominates at this small scale.
+
+**Negative finding:** fewer gradient elements or parameter writes do not imply lower latency or preserved learning quality. Random structured sparsity is not accepted. Next tests must investigate selection quality, block-size sensitivity and fused/vectorised kernels, while retaining dense as the control.
+
+All findings remain synthetic host evidence: no language task, energy, physical memory transaction or Android performance claim. The next independent learning comparison remains tiny randomly initialised sequence mechanisms under matched budgets and hidden held-out task generators.
