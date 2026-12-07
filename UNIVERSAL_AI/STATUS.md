@@ -112,3 +112,12 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Updated the master vision with a non-negotiable performance and resource-efficiency doctrine.
 - Updated benchmark protocol to measure time-to-first-useful-output, cold/warm and end-to-end latency, idle/peak RAM, storage, energy, temperature, foreground jank, and capability-switch overhead.
 - Speed, quality and resource footprint must be accepted together. No model-size-only claims and no hiding load/preprocessing/decoder costs.
+
+
+### 2026-12-07 — Research: how to achieve high speed with very low resource use
+- Added [LOW_RESOURCE_HIGH_SPEED_RESEARCH.md](LOW_RESOURCE_HIGH_SPEED_RESEARCH.md), a practical synthesis of model, memory, runtime, scheduler, thermal and multimodal optimisation.
+- Reviewed 2026 on-device LLM survey, MELT mobile benchmarking, mzCache (MobiCom 2026), TierKV preprint (2026), current LiteRT CompiledModel documentation, SnapGen and SnapGen++.
+- Key conclusion: the dominant opportunity is whole-system co-design. Model compression alone is insufficient; memory bandwidth, cache/residency, accelerator kernels, preprocessing/data movement and thermal behaviour determine user-visible speed.
+- Proposed fast path + deep path, deterministic tools, conditional specialist loading, adaptive compute and device-aware scheduling.
+- Next: build measurement schema/harness and begin runtime/model baseline. No performance claims for our own system.
+
