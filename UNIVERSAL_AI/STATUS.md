@@ -215,3 +215,11 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Added COMPUTE_STRATEGY.md: use ChatGPT for research/code, GitHub for source/history, GitHub-hosted CPU Actions runners for bounded tiny from-scratch training/experiments, and Vivo T4x as eventual inference/thermal target. No paid compute, GPU access or private data upload is assumed.
 - GitHub's current documentation states standard public-repository Linux runners have 4 CPU / 16 GB RAM / 14 GB SSD and are free/unlimited for public repos; private repo usage is quota/charge based. Exact repository visibility and remaining Actions allowance must be checked before scaling. This is CPU compute, not a GPU cluster.
 - The latest Actions training test run is being monitored. It exposed an API mismatch in RNG checkpoint persistence; corrected the checkpoint save/load interface. A new run must confirm the fix before claiming CI success.
+
+
+### 2026-12-07 — AI-directed cloud training proposal adopted for investigation
+- User proposed cloud-based, AI-directed development/training: provide instructions, let AI systems plan and implement experiments, execute them in cloud resources, analyse results and iteratively improve our own model. Adopted as a core workflow direction.
+- Clarified the distinction: agents automate research/code/experiment orchestration; numerical training on data still updates our own randomly initialised weights. Prompt instructions alone are not training.
+- Added AI_DIRECTED_CLOUD_TRAINING_LOOP.md with planner/builder/reviewer/executor/analyst/archivist/gatekeeper roles, cloud resource tiers, safety controls, artifact/experiment records and implementation sequence.
+- Research confirms free Colab may offer GPU/TPU but availability and limits are dynamic and not guaranteed; GitHub standard runners are CPU. Therefore opportunistic Colab acceleration may be tested if available, but cannot be treated as reliable guaranteed compute. No paid account or billing without user approval.
+- Next work: first fix and verify training CI, then build a structured experiment specification and bounded cloud job runner. Keep own-model-from-scratch and permanent-lightweight decisions unchanged.
