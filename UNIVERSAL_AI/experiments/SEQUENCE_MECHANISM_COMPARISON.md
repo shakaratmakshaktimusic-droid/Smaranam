@@ -14,6 +14,8 @@ Both are randomly initialised and contain exactly **178 trainable parameters**. 
 ## Task families
 - **Local XOR:** predict the XOR of the current input bit and the immediately preceding bit (zero before the first position). This tests short-range compositional processing.
 - **Running parity:** predict the parity of every input bit seen from the beginning through the current position. This requires preserving a compact summary across arbitrary distance.
+- **Delayed copy (4):** reproduce the input bit from four positions earlier; within the attention window.
+- **Delayed copy (12):** reproduce the input bit from twelve positions earlier; outside the eight-symbol attention window.
 
 Train on sequences of length 24; evaluate on held-out random sequences of lengths 24 and 64. The longer test checks whether a mechanism's behaviour survives beyond the training sequence length. The local attention window remains eight.
 
@@ -77,3 +79,10 @@ Each seed received 600 updates × 32 sequences × 24 symbols = 460,800 training 
 ### Provisional research decision
 
 Retain both as distinct computational mechanisms for further testing; select neither as the core architecture. Next test more sequence generators, longer lengths, noise, delayed dependencies and compositional rules; add more seeds and learning curves. Profile memory/operations and implement efficient kernels before interpreting host time as a practical resource advantage. Test a combined system only after each component's independent value is established and then account for coordination cost.
+
+
+## Expanded task suite — pending CI
+
+The generator now also includes delayed-copy tasks at offsets 4 and 12. The short delay is accessible to the local-attention window; the long delay is not. Both mechanisms will receive the same additional training budget and evaluation at lengths 24 and 64. This tests whether the recurrent state retains specific past information, not merely an aggregate such as parity.
+
+The task-generator unit tests verify exact delay alignment. Results from the expanded suite will be recorded only after the full CI benchmark completes.
