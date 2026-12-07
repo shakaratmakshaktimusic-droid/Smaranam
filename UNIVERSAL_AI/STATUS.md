@@ -378,3 +378,10 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - This is evidence of non-trivial recombination in a controlled templated corpus, but not natural-language understanding, robust reasoning or broad generalisation. The model has a 32-byte fixed context and 35,392 parameters.
 - The training engine's before/after validation measurement now reuses identical sampled validation windows; a regression test verifies the sampler state is identical.
 - Added training/inference_benchmark.py to measure batch-1 CPU latency, p95, throughput proxy, parameter bytes and process RSS deltas at context lengths 16 and 32. CI run **47874085103** is pending.
+
+
+### CPU inference and memory baseline — CI run 47874085103
+- Full workflow passed, including inference probes, model/training tests, mechanism tests, sparse-gradient benchmark and sequence benchmark.
+- Single-example ByteContextMLP CPU forward: context 16, 27,072 parameters, median **0.02675 ms**, p95 **0.04932 ms**; context 32, 35,392 parameters, median **0.02741 ms**, p95 **0.02995 ms**. These are hosted Linux CI measurements, not Android estimates.
+- Linux process RSS increased about **8.2 MiB** immediately after model construction, but about **30.5 MiB** after inference; this includes PyTorch/runtime/allocator effects and must not be attributed to model weights alone. Parameter storage itself is 108,288 bytes (context 16) and 141,568 bytes (context 32) in FP32.
+- Added held-out next-byte accuracy reporting to the compositional experiment. The updated run **47874396726** is queued; use it to report this additional quality metric.

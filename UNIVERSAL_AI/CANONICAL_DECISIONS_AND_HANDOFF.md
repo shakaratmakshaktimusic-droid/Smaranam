@@ -304,3 +304,10 @@ The first randomly initialised byte-level next-token baseline is now implemented
 - Recurrent/local attention sequence benchmark still shows a task-dependent trade-off. In this run, the 178-parameter recurrent control reached 100% on parity at length 64; local-window attention was about 51.39%. The gate matched parity but took roughly 2.3 s versus 1.33 s recurrent in this run.
 - The same-process attention-kernel comparison varied across CI hosts: this run measured dense median 0.482 ms versus local 0.725 ms (local ~50% slower); prior run 47869868258 measured 0.674 versus 0.762 ms (~13% slower). Treat timing as host/runtime sensitive; local kernel is not accepted as an efficiency improvement.
 - Added a repeatable CPU inference probe at context lengths 16 and 32: warmup, 500 single-example forward calls, median/p95 latency, parameter bytes and Linux process RSS deltas. CI run **47874085103** will provide initial host measurements. It is explicitly not an Android-device measurement.
+
+
+## 22. First CPU inference/memory probe — 2026-12-07
+- CI run **47874085103** passed the full workflow. Single-example forward latency on hosted Linux CPU: context 16 median 0.02675 ms / p95 0.04932 ms; context 32 median 0.02741 ms / p95 0.02995 ms, each after 100 warmups and 500 timed calls.
+- FP32 parameter storage: 108,288 bytes at context 16; 141,568 bytes at context 32. Linux process RSS rose ~8.2 MiB after model construction and ~30.5 MiB after inference; the latter includes runtime/allocator overhead and is not model-only memory. These are host microbenchmarks, not phone performance claims.
+- Added exact held-out next-byte accuracy to the compositional generalisation report so cross-entropy is not the only measure. Updated CI run **47874396726** is queued.
+- Next: inspect accuracy and benchmark stability, then introduce a stronger non-repetitive, multi-pattern synthetic corpus and a simple n-gram/statistical control. Continue to keep the fixed-context MLP as a baseline only.
