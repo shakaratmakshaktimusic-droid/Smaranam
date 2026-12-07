@@ -12,7 +12,7 @@ from typing import Any
 import torch
 import torch.nn.functional as F
 
-from .checkpoint import save_checkpoint
+from .checkpoint import load_checkpoint, save_checkpoint
 from .data import CorpusSplits, sample_next_byte_batch
 
 
@@ -44,7 +44,7 @@ def _loss(model: torch.nn.Module, data: torch.Tensor, config: TrainingConfig,
 
 
 def train_model(model: torch.nn.Module, splits: CorpusSplits, config: TrainingConfig,
-                checkpoint_path: str | Path) -> dict[str, Any]:
+                checkpoint_path: str | Path, resume_from: str | Path | None = None) -> dict[str, Any]:
     if config.steps < 1 or config.batch_size < 1 or config.context_length < 1 or config.evaluation_batches < 1:
         raise ValueError("steps, batch_size, context_length and evaluation_batches must be positive")
     if config.device.startswith("cuda") and not torch.cuda.is_available():
@@ -54,9 +54,26 @@ def train_model(model: torch.nn.Module, splits: CorpusSplits, config: TrainingCo
     optimizer = torch.optim.AdamW(model.parameters(), lr=config.learning_rate, weight_decay=config.weight_decay)
     train_generator = torch.Generator(device="cpu").manual_seed(config.seed)
     eval_generator = torch.Generator(device="cpu").manual_seed(config.seed + 1)
+    start_step = 0
+    if resume_from is not None:
+        resumed = load_checkpoint(resume_from, model=model, optimizer=optimizer, map_location=device)
+        if resumed["metadata"].get("corpus_sha256") != splits.sha256:
+            raise ValueError("Cannot resume: corpus fingerprint does not match checkpoint")
+        previous_config = resumed["config"]
+        for key in ("batch_size", "context_length", "learning_rate", "weight_decay", "gradient_clip_norm", "seed", "device"):
+            if previous_config.get(key) != getattr(config, key):
+                raise ValueError(f"Cannot resume: training setting {key} changed")
+        start_step = int(resumed["step"])
+        if config.steps < start_step:
+            raise ValueError("Target steps cannot be less than checkpoint step")
+        rng_state = resumed.get("rng_state", {})
+        if "train_generator" not in rng_state or "eval_generator" not in rng_state:
+            raise ValueError("Checkpoint does not contain resumable sampler state")
+        train_generator.set_state(rng_state["train_generator"])
+        eval_generator.set_state(rng_state["eval_generator"])
     before = _loss(model, splits.validation, config, eval_generator, device)
     model.train()
-    for _ in range(config.steps):
+    for _ in range(start_step, config.steps):
         x, y = sample_next_byte_batch(splits.train, config.batch_size, config.context_length, train_generator, device)
         optimizer.zero_grad(set_to_none=True)
         logits = model(x)
@@ -71,8 +88,10 @@ def train_model(model: torch.nn.Module, splits: CorpusSplits, config: TrainingCo
                 "tokenization": "raw UTF-8 bytes; token IDs 0..255",
                 "initialization": "model-defined; caller must use random initialization for scratch runs"}
     save_checkpoint(checkpoint_path, model=model, optimizer=optimizer, step=config.steps,
-                    config=asdict(config), metadata=metadata)
+                    config=asdict(config), metadata=metadata,
+                    rng_state={"train_generator": train_generator.get_state(),
+                               "eval_generator": eval_generator.get_state()})
     return {"initial_validation_loss": before, "final_validation_loss": after,
-            "validation_loss_delta": after - before, "steps": config.steps,
+            "validation_loss_delta": after - before, "steps": config.steps, "resumed_from_step": start_step,
             "parameter_count": sum(p.numel() for p in model.parameters()),
             "checkpoint": str(checkpoint_path), "corpus_sha256": splits.sha256}
