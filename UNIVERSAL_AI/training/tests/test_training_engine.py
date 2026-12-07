@@ -1,0 +1,57 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+import torch
+from torch import nn
+
+from training.checkpoint import load_checkpoint
+from training.data import split_byte_corpus
+from training.engine import TrainingConfig, train_model
+
+
+class PipelineFixtureModel(nn.Module):
+    """Test-only toy predictor; NOT a proposed project architecture."""
+    def __init__(self):
+        super().__init__()
+        self.embedding = nn.Embedding(256, 24)
+        self.output = nn.Linear(24, 256)
+
+    def forward(self, token_ids):
+        return self.output(self.embedding(token_ids[:, -1]))
+
+
+class TrainingEngineTests(unittest.TestCase):
+    def test_training_reduces_held_out_loss_and_saves_reloadable_checkpoint(self):
+        torch.manual_seed(5)
+        corpus = (b"abcabcabcabcabcabcabcabcabcabcabcabc" * 80)
+        splits = split_byte_corpus(corpus, validation_fraction=0.2, context_length=8)
+        model = PipelineFixtureModel()
+        config = TrainingConfig(steps=180, batch_size=32, context_length=8,
+                                learning_rate=0.025, evaluation_batches=12, seed=11)
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint = Path(directory) / "smoke.pt"
+            metrics = train_model(model, splits, config, checkpoint)
+            self.assertTrue(checkpoint.is_file())
+            self.assertLess(metrics["final_validation_loss"], metrics["initial_validation_loss"])
+            restored = PipelineFixtureModel()
+            optimizer = torch.optim.AdamW(restored.parameters(), lr=config.learning_rate)
+            info = load_checkpoint(checkpoint, model=restored, optimizer=optimizer)
+            self.assertEqual(info["step"], config.steps)
+            self.assertEqual(metrics["parameter_count"], sum(p.numel() for p in restored.parameters()))
+
+    def test_data_split_is_deterministic_and_records_fingerprint(self):
+        raw = b"original synthetic bytes " * 20
+        first = split_byte_corpus(raw, context_length=4)
+        second = split_byte_corpus(raw, context_length=4)
+        self.assertEqual(first.sha256, second.sha256)
+        self.assertTrue(torch.equal(first.train, second.train))
+        self.assertTrue(torch.equal(first.validation, second.validation))
+
+    def test_rejects_too_small_corpus(self):
+        with self.assertRaises(ValueError):
+            split_byte_corpus(b"tiny", context_length=8)
+
+
+if __name__ == "__main__":
+    unittest.main()
