@@ -34,3 +34,6 @@ jobs:
       - name: Run from-scratch training and experiment specification tests
         working-directory: UNIVERSAL_AI
         run: python -m unittest discover -s training/tests -v
+      - name: Run mechanism experiment tests
+        working-directory: UNIVERSAL_AI/experiments
+        run: python -m unittest discover -s . -p 'test_mechanisms.py' -v
