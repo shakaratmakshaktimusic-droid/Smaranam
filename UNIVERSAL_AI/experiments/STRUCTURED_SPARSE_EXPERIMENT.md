@@ -33,3 +33,28 @@ python -m unittest discover -s . -p 'test_mechanisms.py' -v
 
 ## Decision rule
 Do not adopt structured sparsity unless it preserves held-out quality across multiple task families and seeds while reducing total measured cost. Next work should test block-size sensitivity, deterministic/learned relevance policies, dense-vs-sparse kernels, and then representative sequence-learning tasks under matched quality and compute budgets. Physical Android measurements remain mandatory before efficiency claims.
+
+
+## First CI benchmark observations — 2026-12-07
+
+The first full GitHub-hosted CPU run completed all 36 method/condition rows (three target densities × four requested update fractions × three methods; three seeds per row). The benchmark calculations completed, but the workflow's post-processing step failed because the results file ended with an incorrectly escaped newline. That output-format bug has been fixed; the corrected workflow rerun is pending. The measurements below are extracted from the completed run's JSON printed to the job log, so treat them as exploratory host evidence.
+
+Selected results:
+
+| Target density | Method | Requested fraction | Median validation MSE | Gradient-compute fraction | Median seconds |
+|---:|---|---:|---:|---:|---:|
+| 10% | Dense | 100% | 0.00835 | 100% | 0.0167 |
+| 10% | Element top-k | 10% | 0.00837 | 100% | 0.0336 |
+| 10% | Structured blocks | 10% | 0.06480 | 9.375% | 0.0737 |
+| 50% | Dense | 100% | 0.04914 | 100% | 0.0165 |
+| 50% | Structured blocks | 10% | 0.37908 | 9.375% | 0.0743 |
+| 100% | Dense | 100% | 0.09920 | 100% | 0.0172 |
+| 100% | Structured blocks | 10% | 0.78503 | 9.375% | 0.0746 |
+
+Interpretation:
+- Element top-k at 10% on the 10%-dense target retained near-dense validation error, but still computed 100% of gradient elements and took about twice the dense host time.
+- Random structured blocks reduced counted gradient computation to 9.375% at the requested 10% level, but validation error degraded substantially across all target densities.
+- Structured blocks were slower than dense in this Python implementation even when computing fewer gradient elements. At 100% block coverage the tile-loop overhead was especially large (about 0.60 s versus about 0.017 s dense).
+- This is a useful negative result: sparse arithmetic counts alone are insufficient. Selection quality and kernel/loop overhead dominate this prototype.
+
+**Decision:** do not adopt random block updates. The next experiment should investigate whether cheap, task-informed block selection can preserve quality, and whether vectorised/fused kernels can remove per-tile Python overhead. Any such method must be compared on equal task quality and full end-to-end cost; if no approach wins, retain dense computation as the control.
