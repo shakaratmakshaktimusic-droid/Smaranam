@@ -90,3 +90,10 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Decision: GO for shared architecture/software development and staged open-model experiments; NO-GO for frontier-scale pretraining or guarantees of full capability on every 4 GB legacy device.
 - Explicitly separated CI/host evidence from physical Android evidence.
 - Next: implement architecture-neutral benchmark schema and validation harness, then establish a compact text baseline. No model/device performance has been claimed.
+
+
+### 2026-12-07 — On-device image-generation research
+- Added [ON_DEVICE_IMAGE_GENERATION.md](ON_DEVICE_IMAGE_GENERATION.md).
+- Verified prior-art evidence that mobile-native text-to-image is possible on premium phones: MobileDiffusion (520M parameters, reported ~0.5 s for 512px on premium devices) and SnapGen (372M parameters, reported ~1.4 s for 1024px on a mobile device). These are published results, not our own reproductions and not proof of 4 GB legacy-phone feasibility.
+- Added quantization/distillation, latent generation, conditional loading, thermal scheduling and energy-per-accepted-image measurement strategy.
+- No generator integrated, model selected or phone benchmark claimed.
