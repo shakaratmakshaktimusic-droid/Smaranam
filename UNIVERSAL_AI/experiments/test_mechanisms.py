@@ -3,7 +3,7 @@ from reuse_vs_recompute import make_workload, run_once
 from sparse_vs_dense_updates import Settings, run_one
 from bounded_cache_reuse import BoundedLRU, make_trace, run_trace
 from structured_sparse_updates import Settings as StructuredSettings, run_one as run_structured
-from sequence_mechanism_comparison import (Settings as SequenceSettings, RecurrentStateModel, GatedRecurrentStateModel, LocalWindowAttentionModel, make_batch, make_targets, parameter_count, estimate_forward_macs)
+from sequence_mechanism_comparison import (Settings as SequenceSettings, RecurrentStateModel, GatedRecurrentStateModel, LocalWindowAttentionModel, make_batch, make_targets, parameter_count, estimate_forward_macs, compare_attention_kernel_latency)
 
 
 class MechanismExperimentTests(unittest.TestCase):
@@ -43,6 +43,12 @@ class MechanismExperimentTests(unittest.TestCase):
                          156 * length + 12 * length * window)
         self.assertLess(estimate_forward_macs("local_window_attention", length, window),
                         156 * length + 72 * length * length)
+
+    def test_attention_kernel_latency_comparison_reports_both_paths(self):
+        result = compare_attention_kernel_latency(length=12, batch_size=2, repeats=3)
+        self.assertEqual(result["length"], 12)
+        self.assertGreater(result["dense_reference"]["median_seconds"], 0)
+        self.assertGreater(result["local_window"]["median_seconds"], 0)
 
     def test_sequence_task_generators_are_deterministic_and_well_shaped(self):
         a = make_batch(4, 12, "running_parity", __import__("torch").Generator().manual_seed(91))
