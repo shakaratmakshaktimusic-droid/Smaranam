@@ -46,6 +46,23 @@ class SmaranamAdaptiveAssociativeFieldTests(unittest.TestCase):
                 actual, carry = model.step(sample[:, index], carry)
         self.assertTrue(torch.allclose(expected, actual, atol=1e-6, rtol=1e-6))
 
+    def test_stream_state_can_be_serialized_and_resumed(self):
+        torch.manual_seed(12)
+        model = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=3).eval()
+        sample = torch.randint(0, 256, (1, 8), dtype=torch.long)
+        with torch.inference_mode():
+            uninterrupted = model.initial_state(1)
+            for i in range(8):
+                uninterrupted_logits, uninterrupted = model.step(sample[:, i], uninterrupted)
+            resumed = model.initial_state(1)
+            for i in range(4):
+                _, resumed = model.step(sample[:, i], resumed)
+            resumed = type(resumed)(predictive=resumed.predictive.clone(), memory=resumed.memory.clone())
+            for i in range(4, 8):
+                resumed_logits, resumed = model.step(sample[:, i], resumed)
+        self.assertTrue(torch.allclose(uninterrupted_logits, resumed_logits, atol=1e-6, rtol=1e-6))
+        self.assertTrue(torch.allclose(uninterrupted.predictive, resumed.predictive, atol=1e-6))
+
     def test_streaming_generation_appends_requested_bytes(self):
         model = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=3)
         prompt = torch.tensor([[65, 66, 67]], dtype=torch.long)
@@ -68,6 +85,7 @@ class SmaranamAdaptiveAssociativeFieldTests(unittest.TestCase):
         sample = torch.randint(0, 256, (2, 8), dtype=torch.long)
         model(sample).square().mean().backward()
         self.assertTrue(all(parameter.grad is not None for parameter in model.parameters()))
+        self.assertTrue(all(torch.isfinite(parameter.grad).all() for parameter in model.parameters()))
 
     def test_parameter_budget_is_explicit_and_compact(self):
         model = SmaranamAdaptiveAssociativeField(context_length=32, width=32, memory_slots=8)

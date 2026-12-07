@@ -15,6 +15,9 @@ class InferenceBenchmarkTests(unittest.TestCase):
             self.assertGreater(item["generation_bytes_per_second"], 0)
             self.assertEqual(item["generated_shape"], [1, 10])
             self.assertIn("process_peak_rss_kib", item)
+        saaf = result["results"][-1]
+        self.assertGreater(saaf["streaming_generation_bytes_per_second"], 0)
+        self.assertEqual(saaf["streaming_generated_shape"], [1, 10])
 
     def test_rejects_invalid_protocol(self):
         with self.assertRaises(ValueError):

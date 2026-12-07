@@ -50,6 +50,15 @@ class SAAFLongTermMemoryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             memory.observe(torch.tensor([[float("nan"), 0.0, 0.0, 0.0]]), torch.zeros(1, 4))
 
+    def test_replacement_prefers_low_confidence_slot(self):
+        memory = SAAFLongTermMemory(capacity=2, width=4, merge_threshold=1.0)
+        keys = torch.eye(4)[:2]
+        memory.observe(keys, torch.ones(2, 4), torch.tensor([0.1, 0.9]))
+        report = memory.observe(torch.eye(4)[2:3], torch.full((1, 4), 3.0))
+        self.assertEqual(report["replaced"], 1)
+        self.assertTrue(torch.equal(memory.keys[1], keys[1]))
+        self.assertTrue(torch.equal(memory.keys[0], torch.eye(4)[2]))
+
     def test_state_dict_roundtrip(self):
         memory = SAAFLongTermMemory(capacity=3, width=4)
         key = torch.tensor([[1.0, 0.0, 0.0, 0.0]])
