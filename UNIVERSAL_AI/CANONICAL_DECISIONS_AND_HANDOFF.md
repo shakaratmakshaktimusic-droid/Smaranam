@@ -222,3 +222,12 @@ A tiny proof is only evidence that the training pipeline works. It is not the in
 - Faster learning means less total cost to reach generalising, retained, calibrated capability—not rushed or under-validated training.
 - Added E9–E14: data-value/curriculum, memorisation-vs-rule discovery, verified self-generated learning, bounded-memory continual learning, calibration/abstention and contamination-resistant evaluation.
 - All candidate methods remain hypotheses. Compare against random/simple baselines with equal compute, hidden tests, multiple seeds and full resource accounting.
+
+
+## 11. Latest execution update — 2026-12-07
+
+Two initial mechanism pilots are now committed under `UNIVERSAL_AI/experiments/`:
+- Exact-result memoization versus recomputation: synthetic deterministic workloads showed no benefit without repeated keys, about 2.20× at 50% hits, and about 10.12× at 90% hits. Cache memory estimates were measured.
+- Sparse/top-k versus dense parameter updates: on a synthetic 10%-sparse linear target, 10% updates retained similar held-out MSE while reducing counted update writes by about 90%; quality worsened on denser targets. The experiment did not show a consistent time improvement because dense gradients were still computed.
+
+Both are exploratory host-only results. They do not establish an AI architecture, language capability, energy savings or Android performance. CI now tests their deterministic invariants. Continue with bounded-cache/eviction and structured sparse-update experiments before treating either mechanism as a reusable design principle.
