@@ -3,13 +3,14 @@
 **Status:** expanded four-task CI benchmark and active-region metric correction passed (run 47866777597). Synthetic CPU mechanism study only. No architecture decision.
 
 ## Question
-Under the same trainable parameter count, data exposure, optimiser and number of updates, how do a compact recurrent state update and a fixed-window content-attention mechanism compare on tasks with different temporal dependency structure?
+Under the same trainable parameter count, data exposure, optimiser and number of updates, how do compact recurrent state updates and a fixed-window content-attention mechanism compare on tasks with different temporal dependency structure?
 
 ## Mechanisms
-1. **Recurrent state:** a single tanh state update per input symbol; the state is carried forward through the sequence.
-2. **Local-window attention:** single-head content attention restricted to the most recent eight symbols; no information can flow from older positions except through the current local window.
+1. **Plain recurrent state:** a single tanh state update per input symbol.
+2. **Gated recurrent state:** an explicit learned gate interpolates between the previous state and a new candidate state.
+3. **Local-window attention:** single-head content attention restricted to the most recent eight symbols.
 
-Both are randomly initialised and contain exactly **178 trainable parameters**. The models use the same generated minibatches, training steps, token exposure and Adam learning rate for each seed/task. This is a deliberately tiny mechanism-level comparison, not a production model proposal.
+All three are randomly initialised and contain exactly **178 trainable parameters**. The gated cell uses width 8, with candidate and retention-gate projections; the plain recurrent cell uses width 11. Each receives the same generated minibatches, update count, token exposure and Adam learning rate for each seed/task. This remains a tiny mechanism-level comparison, not a production model proposal.
 
 ## Task families
 - **Local XOR:** predict the XOR of the current input bit and the immediately preceding bit (zero before the first position). This tests short-range compositional processing.
@@ -24,7 +25,7 @@ Parameter count, training tokens exposed, training time, final training loss, he
 
 ## Limitations
 - Two synthetic binary tasks do not represent language, reasoning, multimodal perception or general intelligence.
-- A minimal tanh recurrent cell is not representative of every recurrent/state-space design; one local-attention layer is not representative of all attention systems.
+- The plain and gated recurrent cells are minimal hand-designed controls, not representative of every recurrent/state-space design; one local-attention layer is not representative of all attention systems.
 - Equal parameter count and data exposure do not imply equal FLOPs or memory traffic; those costs must be measured and reported separately.
 - PyTorch CPU timings are host-specific and are not Android latency/energy evidence.
 - The attention model has a hard eight-token information window by construction; its inability to infer parity from inaccessible earlier bits is a property of the tested mechanism, not proof that attention systems generally cannot represent long-range dependencies.
@@ -108,3 +109,12 @@ The corrected metric excludes the first 12 positions for delayed-copy-12 and the
 | Delayed copy (12) | Local-window attention | 0.5081 | 0.4989 |
 
 **Interpretation:** the recurrent model learns the 4-step recall task, but 12-step recall degrades substantially on longer sequences. The attention model is at chance on active 12-step positions, as expected when the required source token lies outside its eight-token window. The recurrent result is not yet reliable enough to claim robust memory. Next compare a parameter-matched gated recurrent update against the plain tanh recurrence, preserving local attention as a control.
+
+
+## Next experiment — parameter-matched gated state retention
+
+The corrected delayed-copy result shows that the plain tanh recurrent cell solves four-step recall but reaches only 0.6445 active accuracy on twelve-step recall at evaluation length 64. This is not strong enough to call it robust memory.
+
+A third randomly initialised mechanism has now been added: an 8-unit gated recurrent state update. Its gate interpolates between the previous state and a candidate state. The gate and candidate projections together with the output head total exactly 178 trainable parameters, matching the 11-unit plain recurrence and the local-attention control.
+
+The next CI run tests all three mechanisms on all four tasks with the same three seeds and 600-update budget. The hypothesis is that an explicit retention gate may improve delayed recall without increasing parameter count. It is not assumed to work; report the measured quality and runtime before deciding whether it merits further study.
