@@ -454,3 +454,10 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - After removing per-forward tensor range reductions, the same-process CPU probe still showed the GRU slower than MLP: MLP forward **0.0506 ms**, generation **2.57 ms**; GRU forward **0.4575 ms**, generation **15.43 ms**. The GRU remains a research candidate, not the default.
 - Audit of RSS results found that sequential models in one Python process contaminate each other's allocator baseline. Reworked the benchmark to launch one fresh Python process per candidate so each RSS delta is measured from a clean interpreter/runtime baseline.
 - This improves memory-measurement isolation but does not make Linux RSS an Android PSS measurement. The new benchmark result is pending CI.
+
+
+### 2026-12-07 — Optional real LiteRT conversion probe prepared
+- Added a manual-only GitHub Actions workflow using isolated litert-torch 0.10.0. It converts the GRU and causal-convolution models, checks numerical output parity against PyTorch, and publishes short-lived .tflite artifacts for inspection.
+- Added a standalone conversion script; the converter is not added to the normal training requirements or Android app dependencies.
+- Updated the Android deployment note with converter version, beta status, compatibility gates and the no-APK-bundling rule.
+- The workflow is manual-only and has not yet been run. No LiteRT model export or Android runtime success is claimed.

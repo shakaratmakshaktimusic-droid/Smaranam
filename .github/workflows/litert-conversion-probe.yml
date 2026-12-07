@@ -1,0 +1,30 @@
+name: Optional LiteRT conversion experiment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  convert-project-models:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install isolated LiteRT Torch conversion toolchain
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "litert-torch==0.10.0"
+      - name: Convert and verify project-owned recurrent and convolution models
+        working-directory: UNIVERSAL_AI
+        run: python -m training.litert_conversion_probe --output-dir artifacts/litert
+      - name: Publish conversion artifacts for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: smaranam-litert-conversion-probes
+          path: UNIVERSAL_AI/artifacts/litert/*.tflite
+          if-no-files-found: error
+          retention-days: 7
