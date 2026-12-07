@@ -320,3 +320,12 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - CI run **47860488297** passed all validator, training-engine, mechanism tests and the complete structured sparse-gradient benchmark.
 - A later cleanup run **47860534194** also passed after changing the benchmark script to write results without dumping the full JSON to the log.
 - Structured sparse-gradient negative findings and the measured quality/runtime trade-offs are documented in `experiments/STRUCTURED_SPARSE_EXPERIMENT.md`.
+
+
+### 2026-12-07 — Sequence mechanism comparison started
+- Added a from-random-initialisation comparison between a compact recurrent state update and a fixed-window attention mechanism.
+- Both contain exactly 178 trainable parameters and share data exposure, optimiser, batch size and update count per seed.
+- Tasks: local XOR and running parity; train length 24, evaluate lengths 24 and 64.
+- Initial 180-step CI run **47860981571** passed. Recurrent state reached 100% local-XOR accuracy; local attention reached about 76%. Neither learned running parity (about 52% at length 64).
+- The result is inconclusive for long-range state learning. Increased the matched training budget to 600 updates; rerun **47861279339** is pending.
+- Do not interpret the toy results as a model architecture selection or evidence of language/reasoning capability.
