@@ -3,17 +3,19 @@ name: Universal AI benchmark harness
 on:
   push:
     paths:
-      - "UNIVERSAL_AI/benchmarks/**"
+      - "UNIVERSAL_AI/benchmarks/**/*.py"
       - "UNIVERSAL_AI/contracts/**"
-      - "UNIVERSAL_AI/training/**"
-      - "UNIVERSAL_AI/experiments/**"
+      - "UNIVERSAL_AI/training/**/*.py"
+      - "UNIVERSAL_AI/training/requirements.txt"
+      - "UNIVERSAL_AI/experiments/**/*.py"
       - ".github/workflows/universal-ai-benchmarks.yml"
   pull_request:
     paths:
-      - "UNIVERSAL_AI/benchmarks/**"
+      - "UNIVERSAL_AI/benchmarks/**/*.py"
       - "UNIVERSAL_AI/contracts/**"
-      - "UNIVERSAL_AI/training/**"
-      - "UNIVERSAL_AI/experiments/**"
+      - "UNIVERSAL_AI/training/**/*.py"
+      - "UNIVERSAL_AI/training/requirements.txt"
+      - "UNIVERSAL_AI/experiments/**/*.py"
       - ".github/workflows/universal-ai-benchmarks.yml"
   workflow_dispatch:
 
