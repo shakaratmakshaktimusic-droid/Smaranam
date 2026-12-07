@@ -39,3 +39,9 @@ jobs:
       - name: Run mechanism experiment tests
         working-directory: UNIVERSAL_AI/experiments
         run: python -m unittest discover -s . -p 'test_mechanisms.py' -v
+      - name: Run structured sparse-gradient benchmark
+        working-directory: UNIVERSAL_AI/experiments
+        run: |
+          python structured_sparse_updates.py --output structured_sparse_results.json
+          python -c "import json; d=json.load(open('structured_sparse_results.json')); [print(r['target_density'], r['update_fraction_requested'], r['method'], 'mse=', round(r['median_validation_mse'], 6), 'gradient_fraction=', round(r['median_gradient_compute_fraction'], 4), 'write_fraction=', round(r['median_observed_write_fraction'], 4), 'seconds=', round(r['median_elapsed_seconds'], 4)) for r in d['results']]"
+
