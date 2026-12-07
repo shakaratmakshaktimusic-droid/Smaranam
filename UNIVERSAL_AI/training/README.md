@@ -29,3 +29,8 @@ This initial interface is intentionally small and can later be extended to seque
 ## Safety and data provenance
 
 The engine downloads no data and makes no network requests. Before a real corpus is used, create a dataset card with source URLs, licences, attribution requirements, collection date, filtering, deduplication and a train/validation split policy. Do not put personal or private data into training without explicit permission and a documented retention policy. Training artifacts and corpora should not be committed to Git; use suitable artifact storage with access controls.
+
+
+## First trained reference baseline
+
+`training.models.ByteContextMLP` is a 27,072-parameter, randomly initialised fixed-context byte predictor. The runnable `python -m training.smoke_experiment --steps 300` experiment trains it on a tiny original synthetic corpus, checks held-out loss reduction, saves and reloads a checkpoint, and verifies identical CPU inference output. This is a pipeline/model baseline only—not a selected architecture, useful general language model, or evidence of general intelligence. No external data or pretrained weights are used.
