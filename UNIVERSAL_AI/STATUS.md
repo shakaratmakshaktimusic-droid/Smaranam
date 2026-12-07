@@ -131,3 +131,6 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - No model weights were trained or downloaded. No physical Android performance was measured. No architecture/runtime winner selected. Production/main remains untouched.
 
 **Next execution task:** verify the CI run, add a clearly synthetic example record and schema validation in CI, then identify reproducible compact checkpoints and licenses for controlled baseline comparison. Keep all paper-reported figures separate from our own measurements.
+
+- Benchmark harness GitHub Actions run **47846275356** completed successfully; its `validate-harness` job and all steps, including `python -m unittest -v`, passed. This validates the harness tests only, not model performance.
+- Verified official MobileLLM-R1 repository details: 140M/360M/950M text models, shared embeddings and substantial reported reasoning results. Its published training recipe requires large multi-GPU resources, and its official FAIR Noncommercial Research License blocks assuming product redistribution/use. Recorded it as research-only evidence, not a product model choice.
