@@ -15,6 +15,7 @@ import torch.nn.functional as F
 class AssociativeFieldState:
     predictive: torch.Tensor
     memory: torch.Tensor
+    normalized_address_keys: torch.Tensor
 
 class SmaranamAdaptiveAssociativeField(nn.Module):
     """Predictive state field with a bank of addressable associative cells."""
@@ -57,7 +58,7 @@ class SmaranamAdaptiveAssociativeField(nn.Module):
         predictive = torch.zeros((batch_size, self.width), device=target_device, dtype=self.byte_codes.dtype)
         memory = torch.zeros((batch_size, self.memory_slots, self.width),
                              device=target_device, dtype=self.byte_codes.dtype)
-        return AssociativeFieldState(predictive=predictive, memory=memory)
+        return AssociativeFieldState(predictive=predictive, memory=memory,\n                                    normalized_address_keys=F.normalize(self.address_keys, dim=-1))
 
     def step(self, byte_ids: torch.Tensor, carry: AssociativeFieldState) -> tuple[torch.Tensor, AssociativeFieldState]:
         if byte_ids.ndim != 1:
@@ -68,12 +69,13 @@ class SmaranamAdaptiveAssociativeField(nn.Module):
             raise ValueError("predictive state shape does not match batch and model width")
         if carry.memory.shape != (byte_ids.shape[0], self.memory_slots, self.width):
             raise ValueError("associative memory shape does not match batch and model dimensions")
+        if carry.normalized_address_keys.shape != (self.memory_slots, self.width):
+            raise ValueError("normalized address-key state does not match model dimensions")
         event = F.embedding(byte_ids, self.byte_codes)
         previous, memory = carry.predictive, carry.memory
         if self.use_associative_memory:
-            keys = F.normalize(self.address_keys, dim=-1)
             address_query = previous + event
-            address_scores = torch.matmul(address_query, keys.transpose(0, 1)) / math.sqrt(self.width)
+            address_scores = torch.matmul(address_query, carry.normalized_address_keys.transpose(0, 1)) / math.sqrt(self.width)
             address_weights = torch.softmax(address_scores, dim=-1)
             recalled = torch.sum(memory * address_weights.unsqueeze(-1), dim=1)
             novelty = torch.linalg.vector_norm(event - recalled, dim=-1, keepdim=True)
@@ -94,7 +96,7 @@ class SmaranamAdaptiveAssociativeField(nn.Module):
             + torch.matmul(candidate, self.write_field)
         )
         logits = torch.matmul(predictive, self.output_field)
-        return logits, AssociativeFieldState(predictive=predictive, memory=memory)
+        return logits, AssociativeFieldState(predictive=predictive, memory=memory,\n                                            normalized_address_keys=carry.normalized_address_keys)
 
     def forward(self, token_ids: torch.Tensor) -> torch.Tensor:
         if token_ids.ndim != 2 or token_ids.shape[1] != self.context_length:
