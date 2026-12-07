@@ -32,6 +32,8 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - [x] Added first candidate matrix for language models, multimodal pathways, runtimes and architecture hypotheses.
 
 ## In progress — P0
+- [ ] Build the first-priority Gaudiya Vaishnava spiritual knowledge corpus with authenticated Prabhupada sources, scriptures, lineage-aware Vaishnava materials and citation/provenance tests.
+- [ ] Catalogue Premanand Maharaj's teachings separately in their Radhavallabh Sampradaya context; preserve comparisons without conflating traditions.
 - [ ] Expand prior-art survey across efficient language, multimodal, audio/video, generation, agentic Android and continual learning.
 - [ ] Build candidate architecture/runtime comparison matrix.
 - [ ] Establish device-tier resource budgets using measured baselines.
@@ -50,7 +52,7 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - A complete high-quality multimodal system plus image generation on 4 GB RAM may exceed feasible compute, memory and energy budgets. Quantify per capability and define tiered graceful degradation without deleting the goal.
 - Android-wide automation is constrained by platform security, permissions, app sandboxing and protected UI surfaces.
 - Speech model footprint may be large even for relatively compact models; measure installed artifact size, not only parameter count.
-- Training a competitive foundation model from scratch is not assumed feasible with current resources. Investigate open-weight foundations, distillation, adapters, modular co-design and novel system-level methods.
+- Training a competitive foundation model from scratch is not assumed feasible with current resources. The controlling direction is our own randomly initialised model and trained weights; third-party checkpoints are research references only unless the user separately approves an exception.
 - World-first novelty is unproven; prior art and patent review required before any such claim.
 
 ## Lessons / guardrails
@@ -230,3 +232,12 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Added the first bounded experiment specification schema, strict Python validator, example tiny-model experiment and tests. AI-generated experiment requests are limited to a reviewed entrypoint allowlist, bounded runtime/steps/RAM/disk, approved metrics, no network access and mandatory human approval.
 - Expanded CI to test these experiment specifications. A general autonomous job executor is deliberately not enabled yet; it requires sandboxing, timeout enforcement and artifact integrity controls first.
 - Next: add a deterministic toy experiment entrypoint and bounded runner, then have the planner create a spec, validator approve it, GitHub Actions execute it, and analyst summarize the result. Free GPU/TPU sessions remain optional experiments only.
+
+
+### 2026-12-07 — Spiritual foundation established as first-priority knowledge layer
+- User clarified that the assistant should first learn Gaudiya Vaishnava principles and teachings, especially Srila Prabhupada's authenticated works, scriptures, ISKCON materials, other Vaishnava acharyas and relevant recorded teachings.
+- Added [SPIRITUAL_FOUNDATION_AND_KNOWLEDGE_CORPUS.md](SPIRITUAL_FOUNDATION_AND_KNOWLEDGE_CORPUS.md), covering source hierarchy, provenance, video/audio rights, lineage distinctions, retrieval-first reasoning and acceptance criteria.
+- Added the spiritual-foundation requirement to the canonical handoff and master vision.
+- Premanand Maharaj's teachings will be included respectfully but attributed to the Radhavallabh Sampradaya context, not automatically merged with ISKCON/Prabhupada's presentation of Gaudiya siddhanta.
+- This is a documented plan only: no corpus has yet been bulk-acquired or ingested, and no spiritual model training is claimed.
+- Next: build a source register and begin with verifiable primary texts and Prabhupada's authenticated works; then add recorded teachings with timestamp-level citations and rights checks.
