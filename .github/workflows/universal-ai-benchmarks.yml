@@ -32,5 +32,5 @@ jobs:
       - name: Install CPU training dependency
         run: python -m pip install --index-url https://download.pytorch.org/whl/cpu -r UNIVERSAL_AI/training/requirements.txt
       - name: Run from-scratch training engine tests
-        working-directory: UNIVERSAL_AI/training
-        run: python -m unittest discover -s tests -v
+        working-directory: UNIVERSAL_AI
+        run: python -m unittest discover -s training/tests -v
