@@ -134,3 +134,11 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 
 - Benchmark harness GitHub Actions run **47846275356** completed successfully; its `validate-harness` job and all steps, including `python -m unittest -v`, passed. This validates the harness tests only, not model performance.
 - Verified official MobileLLM-R1 repository details: 140M/360M/950M text models, shared embeddings and substantial reported reasoning results. Its published training recipe requires large multi-GPU resources, and its official FAIR Noncommercial Research License blocks assuming product redistribution/use. Recorded it as research-only evidence, not a product model choice.
+
+
+### 2026-12-07 — Permanent lightweight architecture and upgradeability rule
+- User clarified that the system must not become resource-hungry when more hardware is available. Extra resources may improve speed/precision/quality within fixed budgets, but must not trigger larger default models or greater baseline residency.
+- Elevated **permanently lightweight by design** to a hard architecture invariant in `PROJECT_MASTER.md`.
+- Added stable, versioned contracts and a side-by-side validation/rollback process to `UNIFIED_ARCHITECTURE_BLUEPRINT.md`. Replaceable boundaries cover task protocol, model execution, tokenizer, modality I/O, memory, runtime, Android tools and policy/provenance.
+- Reviewed 2026 MobileMoE research. It is a promising conditional-compute candidate, but active parameters hide total expert-bank storage; the S model card reports 272M active / 1.3B total and about 0.68 GB INT4 weights. It is recorded as an experiment candidate, not selected. T0 full-system memory must be measured.
+- No larger model or expert bank has been selected or downloaded. No device performance claims made.
