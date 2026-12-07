@@ -27,6 +27,8 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - [x] Confirmed the repository has active application history; did not treat it as empty.
 - [x] Created isolated branch `research/universal-on-device-intelligence`.
 - [x] Established master vision, research plan, benchmark protocol, and this dashboard.
+- [x] Recorded initial on-device LLM, efficient multimodal, continual-learning, LiteRT and Android platform findings.
+- [x] Documented Android AccessibilityService, MediaProjection, foreground-service and background-execution boundaries.
 
 ## In progress — P0
 - [ ] Expand prior-art survey across efficient language, multimodal, audio/video, generation, agentic Android and continual learning.
@@ -41,10 +43,12 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - No cloud inference integration by default. Gemini/Firebase AI is not to be integrated without explicit approval and verified configuration.
 - No architecture/model/runtime is selected yet. Candidate technologies must be compared experimentally.
 - Model-weight learning is not the default mechanism for day-to-day knowledge updates; retrieval and structured memory are evaluated separately.
+- Android-wide operation must respect explicit user permission, MediaProjection consent, Android lifecycle and background-execution limits. The agent must never imply unrestricted system control.
 
 ## Risks / open research questions
 - A complete high-quality multimodal system plus image generation on 4 GB RAM may exceed feasible compute, memory and energy budgets. Quantify per capability and define tiered graceful degradation without deleting the goal.
 - Android-wide automation is constrained by platform security, permissions, app sandboxing and protected UI surfaces.
+- Speech model footprint may be large even for relatively compact models; measure installed artifact size, not only parameter count.
 - Training a competitive foundation model from scratch is not assumed feasible with current resources. Investigate open-weight foundations, distillation, adapters, modular co-design and novel system-level methods.
 - World-first novelty is unproven; prior art and patent review required before any such claim.
 
@@ -57,11 +61,12 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Fix security, privacy, data-loss and build blockers immediately; group ordinary bug fixing into structured stabilization without abandoning continuous testing.
 
 ## Latest session handoff
-**Next task:** Continue P0 research. Extract and compare the strongest evidence from the 2026 on-device LLM survey, efficient multimodal survey, continual-learning survey, edge-LLM survey, and current Android runtime documentation. Build a cited comparison matrix and list unresolved gaps. Then establish candidate hardware budgets and first benchmark baselines.
+**Next task:** Build the candidate comparison matrix across language/reasoning, vision, audio, video, image generation, agent execution, memory/learning and Android runtimes. Include model artifact size, license, language coverage, physical-device evidence, quality, memory, latency, energy, and known limitations. Then choose the smallest useful benchmark baseline experiment—without selecting the final architecture prematurely.
 
 ## Session log
-### 2026-12-07 — Foundation established
-- Created this persistent project documentation on an isolated branch.
+### 2026-12-07 — Foundation and first research scan
+- Created the persistent project documentation on an isolated branch.
 - Repository history showed the latest main commit was an Android CI workflow commit on 2026-12-06; repository is not empty. Main branch left untouched.
-- Preliminary research located current surveys on on-device LLM optimization, efficient MLLMs, continual learning, and official LiteRT documentation.
+- Added [RESEARCH_LOG_2026-12-07.md](RESEARCH_LOG_2026-12-07.md) with cited literature and preliminary hypotheses.
+- Added [ANDROID_PLATFORM_CONSTRAINTS.md](ANDROID_PLATFORM_CONSTRAINTS.md) with official Android permission and lifecycle constraints.
 - No model architecture or runtime selected; no capability claimed implemented.
