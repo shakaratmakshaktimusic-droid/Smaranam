@@ -8,6 +8,8 @@ diagnostic, not a natural-language benchmark.
 from __future__ import annotations
 
 import hashlib
+import math
+from collections import Counter, defaultdict
 import json
 import tempfile
 from itertools import product
@@ -49,6 +51,52 @@ def _next_byte_accuracy(model: ByteContextMLP, data: torch.Tensor, context_lengt
     return correct / total
 
 
+
+
+def _full_window_metrics(model: ByteContextMLP, data: torch.Tensor, context_length: int) -> dict[str, float]:
+    windows = data.unfold(0, context_length + 1, 1)
+    loss_sum = 0.0
+    correct = 0
+    total = 0
+    model.eval()
+    with torch.inference_mode():
+        for start in range(0, windows.shape[0], 1024):
+            batch = windows[start : start + 1024]
+            logits = model(batch[:, :context_length])
+            targets = batch[:, context_length]
+            loss_sum += float(torch.nn.functional.cross_entropy(logits, targets, reduction='sum').item())
+            correct += int((logits.argmax(dim=-1) == targets).sum().item())
+            total += targets.numel()
+    return {'cross_entropy': loss_sum / total, 'accuracy': correct / total}
+
+
+def _ngram_metrics(train_raw: bytes, validation_raw: bytes, order: int, alpha: float = 0.1) -> dict[str, float]:
+    counts: dict[tuple[int, ...], Counter[int]] = defaultdict(Counter)
+    for index in range(1, len(train_raw)):
+        target = train_raw[index]
+        for width in range(1, min(order, index) + 1):
+            counts[tuple(train_raw[index - width:index])][target] += 1
+    loss_sum = 0.0
+    correct = 0
+    total = 0
+    for index in range(1, len(validation_raw)):
+        target = validation_raw[index]
+        distribution = None
+        for width in range(min(order, index), 0, -1):
+            distribution = counts.get(tuple(validation_raw[index - width:index]))
+            if distribution:
+                break
+        if not distribution:
+            continue
+        count_total = sum(distribution.values())
+        probability = (distribution.get(target, 0) + alpha) / (count_total + alpha * 256)
+        loss_sum -= math.log(probability)
+        predicted = max(range(256), key=lambda token: distribution.get(token, 0))
+        correct += int(predicted == target)
+        total += 1
+    return {'cross_entropy': loss_sum / total, 'accuracy': correct / total, 'evaluated_bytes': total}
+
+
 def run(steps: int = 500) -> dict[str, Any]:
     if steps < 1:
         raise ValueError("steps must be positive")
@@ -66,8 +114,12 @@ def run(steps: int = 500) -> dict[str, Any]:
                             learning_rate=0.003, evaluation_batches=24, seed=83, device="cpu")
     with tempfile.TemporaryDirectory(prefix="smaranam-generalization-") as directory:
         metrics = train_model(model, splits, config, Path(directory) / "model.pt")
+    model_metrics = _full_window_metrics(model, splits.validation, context)
+    ngram_controls = {str(order): _ngram_metrics(train_raw, validation_raw, order) for order in (2, 4, 8)}
     return {
         **metrics,
+        "full_window_model_metrics": model_metrics,
+        "ngram_controls": ngram_controls,
         "experiment": "heldout_compositional_sentence_combinations",
         "train_combinations": train_combinations,
         "heldout_combinations": heldout_combinations,

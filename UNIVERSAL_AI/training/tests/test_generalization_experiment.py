@@ -23,6 +23,12 @@ class GeneralizationExperimentTests(unittest.TestCase):
         self.assertEqual(result["context_length"], 32)
         self.assertGreaterEqual(result["heldout_next_byte_accuracy"], 0.0)
         self.assertLessEqual(result["heldout_next_byte_accuracy"], 1.0)
+        self.assertGreater(result["full_window_model_metrics"]["cross_entropy"], 0.0)
+        self.assertEqual(set(result["ngram_controls"]), {"2", "4", "8"})
+        for baseline in result["ngram_controls"].values():
+            self.assertGreater(baseline["evaluated_bytes"], 0)
+            self.assertGreaterEqual(baseline["accuracy"], 0.0)
+            self.assertLessEqual(baseline["accuracy"], 1.0)
 
 
 if __name__ == "__main__":
