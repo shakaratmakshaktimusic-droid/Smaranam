@@ -128,8 +128,15 @@ def evaluate(model: nn.Module, task: str, length: int, examples: int, seed: int)
     with torch.no_grad():
         logits = model(bits)
         loss = F.cross_entropy(logits.reshape(-1, 2), targets.reshape(-1)).item()
-        accuracy = (logits.argmax(-1) == targets).float().mean().item()
-    return {"length": length, "loss": loss, "accuracy": accuracy}
+        correct = (logits.argmax(-1) == targets)
+        accuracy = correct.float().mean().item()
+        active_start = int(task.rsplit("_", 1)[1]) if task.startswith("delayed_copy_") else 0
+        active_logits = logits[:, active_start:, :]
+        active_targets = targets[:, active_start:]
+        active_loss = F.cross_entropy(active_logits.reshape(-1, 2), active_targets.reshape(-1)).item()
+        active_accuracy = (active_logits.argmax(-1) == active_targets).float().mean().item()
+    return {"length": length, "loss": loss, "accuracy": accuracy,
+            "active_loss": active_loss, "active_accuracy": active_accuracy}
 
 
 def run_one(mechanism: str, task: str, seed: int, settings: Settings) -> dict:
@@ -177,6 +184,7 @@ def benchmark(settings: Settings = Settings()) -> dict:
                     "length": length,
                     "median_loss": statistics.median(v["loss"] for v in vals),
                     "median_accuracy": statistics.median(v["accuracy"] for v in vals),
+                    "median_active_accuracy": statistics.median(v["active_accuracy"] for v in vals),
                 })
             rows.append({
                 "task": task, "mechanism": mechanism, "parameter_count": trials[0]["parameter_count"],
