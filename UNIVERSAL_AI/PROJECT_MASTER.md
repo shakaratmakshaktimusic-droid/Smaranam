@@ -251,6 +251,11 @@ The long-term target is our own model family and intelligence system, not adopti
 
 ## 9. First-priority spiritual knowledge foundation
 
+### Efficiency is part of the spiritual foundation itself
+
+The knowledge layer must remain small and responsive on constrained Android hardware. Keep original sources in a provenance-preserving archive, but use compact partitioned indexes and selective retrieval at runtime. Start with exact/lexical retrieval and a curated concept graph; add semantic indexing only if measured quality gains justify its full storage, RAM, CPU and battery cost. Keep complete verse/translation/purport records linked, fetch only the relevant passages and context, and never truncate a purport in a way that changes its meaning. Large audio/video files are not loaded into the active knowledge index. Measure retrieval quality and resource cost together. See [SPIRITUAL_FOUNDATION_AND_KNOWLEDGE_CORPUS.md](SPIRITUAL_FOUNDATION_AND_KNOWLEDGE_CORPUS.md) and [spiritual/SOURCE_REGISTER.md](spiritual/SOURCE_REGISTER.md).
+
+
 The assistant's first domain-specific principles and source-grounded reasoning layer must be built from Gaudiya Vaishnava siddhanta, with Srila Prabhupada's authenticated teachings and relevant scriptures as the primary project reference framework. This means first building a verified, attributed, searchable knowledge corpus—not indiscriminately training on raw internet material.
 
 See [SPIRITUAL_FOUNDATION_AND_KNOWLEDGE_CORPUS.md](SPIRITUAL_FOUNDATION_AND_KNOWLEDGE_CORPUS.md) for the source hierarchy, metadata, video/audio policy, rights safeguards, reasoning method and acceptance tests.
