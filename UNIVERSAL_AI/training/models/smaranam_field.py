@@ -1,7 +1,7 @@
-"""Smaranam Adaptive Associative Field (SAAF) v0.2.
+"""Smaranam Adaptive Associative Field (SAAF) v0.3.
 
-Project-defined predictive state plus explicit dynamic key/value associative
-memory. This is an experimental architecture, not a claim of globally unique
+Project-defined predictive state with dynamic key/value associative memory and
+a learned retrieval gate. Experimental, not a claim of globally unique
 mathematics or general intelligence.
 """
 from __future__ import annotations
@@ -22,12 +22,11 @@ class AssociativeFieldState:
     normalized_address_keys: torch.Tensor
 
 class SmaranamAdaptiveAssociativeField(nn.Module):
-    """Predictive field with explicit event-to-event associative storage."""
-    architecture_version = "SAAF-v0.2"
+    architecture_version = "SAAF-v0.3"
 
     def __init__(self, context_length: int = 32, width: int = 32,
                  memory_slots: int = 8, use_associative_memory: bool = True,
-                 use_novelty_gate: bool = True):
+                 use_novelty_gate: bool = True, use_read_gate: bool = True):
         super().__init__()
         if min(context_length, width, memory_slots) < 1:
             raise ValueError("context_length, width and memory_slots must be positive")
@@ -36,6 +35,7 @@ class SmaranamAdaptiveAssociativeField(nn.Module):
         self.memory_slots = memory_slots
         self.use_associative_memory = use_associative_memory
         self.use_novelty_gate = use_novelty_gate
+        self.use_read_gate = use_read_gate
         self.byte_codes = nn.Parameter(torch.empty(256, width))
         self.address_keys = nn.Parameter(torch.empty(memory_slots, width))
         self.state_field = nn.Parameter(torch.empty(width, width))
@@ -46,6 +46,8 @@ class SmaranamAdaptiveAssociativeField(nn.Module):
         self.write_rate_logit = nn.Parameter(torch.tensor(-1.5))
         self.novelty_gain = nn.Parameter(torch.tensor(1.0))
         self.novelty_bias = nn.Parameter(torch.tensor(0.0))
+        self.read_gain = nn.Parameter(torch.tensor(1.0))
+        self.read_bias = nn.Parameter(torch.tensor(-4.0))
         self.reset_parameters()
 
     def reset_parameters(self) -> None:
@@ -97,26 +99,24 @@ class SmaranamAdaptiveAssociativeField(nn.Module):
         recalled = torch.zeros_like(previous)
 
         if self.use_associative_memory:
-            # Read the value associated with the current event before writing
-            # the association between the previous event and this event.
             query_key = F.normalize(event, dim=-1).unsqueeze(1)
             stored_keys = F.normalize(memory_keys, dim=-1)
             read_scores = torch.matmul(query_key, stored_keys.transpose(1, 2)).squeeze(1) * 8.0
             read_scores = read_scores + torch.log(occupancy.squeeze(-1) + 1e-6)
             read_weights = torch.softmax(read_scores, dim=-1)
-            recalled = torch.sum(memory_values * read_weights.unsqueeze(-1), dim=1)
+            read_confidence = read_scores.max(dim=-1, keepdim=True).values
+            read_gate = (torch.sigmoid(self.read_gain * read_confidence + self.read_bias)
+                         if self.use_read_gate else torch.ones_like(read_confidence))
+            recalled = torch.sum(memory_values * read_weights.unsqueeze(-1), dim=1) * read_gate
 
-            # Store (previous event -> current event) in a learned address slot.
             write_query = F.normalize(carry.pending_event, dim=-1)
             write_scores = torch.matmul(write_query,
                                          carry.normalized_address_keys.transpose(0, 1)) * 4.0
             write_weights = torch.softmax(write_scores, dim=-1).unsqueeze(-1)
             prior_match = torch.sum(memory_keys * write_weights, dim=1)
             novelty = (carry.pending_event - prior_match).square().mean(dim=-1, keepdim=True)
-            if self.use_novelty_gate:
-                write_gate = torch.sigmoid(self.novelty_gain * novelty + self.novelty_bias)
-            else:
-                write_gate = torch.ones_like(novelty)
+            write_gate = (torch.sigmoid(self.novelty_gain * novelty + self.novelty_bias)
+                          if self.use_novelty_gate else torch.ones_like(novelty))
             write_strength = (torch.sigmoid(self.write_rate_logit) * write_weights
                               * write_gate.unsqueeze(-1) * carry.pending_valid.unsqueeze(-1))
             memory_keys = memory_keys + write_strength * (carry.pending_event.unsqueeze(1) - memory_keys)

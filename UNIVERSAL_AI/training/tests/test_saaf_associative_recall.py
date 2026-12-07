@@ -5,9 +5,9 @@ class SAAFAssociativeRecallTests(unittest.TestCase):
     def test_random_episode_task_evaluates_memory_and_control_models(self):
         result = run(steps=2, pairs=3, seed=17)
         self.assertEqual(result["status"], "algorithmic_memory_diagnostic_not_language_understanding")
-        self.assertEqual(len(result["results"]), 3)
+        self.assertEqual(len(result["results"]), 4)
         self.assertEqual({item["candidate"] for item in result["results"]},
-                         {"SAAF_full_memory", "SAAF_without_memory", "MLP_reference_control"})
+                         {"SAAF_full_memory", "SAAF_without_memory", "SAAF_without_read_gate", "MLP_reference_control"})
         for item in result["results"]:
             self.assertGreater(item["parameter_count"], 0)
             self.assertEqual(item["validation"]["episodes"], 2048)

@@ -60,6 +60,8 @@ def run(steps: int = 600, pairs: int = 4, seed: int = 211) -> dict[str, Any]:
             context_length=context, width=32, memory_slots=16, use_associative_memory=True), 0.005),
         ("SAAF_without_memory", lambda: SmaranamAdaptiveAssociativeField(
             context_length=context, width=32, memory_slots=16, use_associative_memory=False), 0.005),
+        ("SAAF_without_read_gate", lambda: SmaranamAdaptiveAssociativeField(
+            context_length=context, width=32, memory_slots=16, use_read_gate=False), 0.005),
         ("MLP_reference_control", lambda: ByteContextMLP(
             context_length=context, embedding_dim=8, hidden_dim=64), 0.003),
     ]

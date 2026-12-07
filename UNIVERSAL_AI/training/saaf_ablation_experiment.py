@@ -20,13 +20,13 @@ def run(steps: int = 300) -> dict[str, Any]:
         sha256=hashlib.sha256(train_raw + b"\0HELDOUT\0" + validation_raw).hexdigest(),
         byte_count=len(train_raw) + len(validation_raw),
     )
-    variants = [("fullsaaf", True, True), ("without_associative_memory", False, True),
-                ("without_novelty_gate", True, False)]
+    variants = [("fullsaaf", True, True, True), ("without_associative_memory", False, True, True),
+                ("without_novelty_gate", True, False, True), ("without_read_gate", True, True, False)]
     results = []
-    for name, memory_enabled, novelty_enabled in variants:
+    for name, memory_enabled, novelty_enabled, read_enabled in variants:
         torch.manual_seed(20261215)
         model = SmaranamAdaptiveAssociativeField(context_length=context, width=32, memory_slots=8,
-            use_associative_memory=memory_enabled, use_novelty_gate=novelty_enabled)
+            use_associative_memory=memory_enabled, use_novelty_gate=novelty_enabled, use_read_gate=read_enabled)
         config = TrainingConfig(steps=steps, batch_size=32, context_length=context,
             learning_rate=0.005, evaluation_batches=24, seed=109, device="cpu")
         with tempfile.TemporaryDirectory(prefix="smaranam-saaf-ablation-") as directory:
@@ -34,7 +34,7 @@ def run(steps: int = 300) -> dict[str, Any]:
             metrics = train_model(model, splits, config, Path(directory) / "model.pt")
             elapsed = time.perf_counter() - start
         results.append({**metrics, "variant": name,
-            "associative_memory_enabled": memory_enabled, "novelty_gate_enabled": novelty_enabled,
+            "associative_memory_enabled": memory_enabled, "novelty_gate_enabled": novelty_enabled, "read_gate_enabled": read_enabled,
             "learning_rate": config.learning_rate,
             "training_seconds": elapsed,
             "full_window_validation": _full_window_metrics(model, splits.validation, context)})

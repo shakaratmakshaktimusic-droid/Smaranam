@@ -604,3 +604,11 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - Best width/LR sweep: width 32, 8 slots, LR 0.005 achieved CE **1.1623 / 64.04%** after 400 updates. Width 16, 4 slots, LR 0.005 reached **1.6793 / 52.77%**. Default remains width 32 / 8 slots.
 - Hosted CPU cost at context 32: SAAF forward **6.31 ms** and stateful 32-byte generation **8.45 ms**; MLP forward **0.0518 ms** and generation **2.62 ms**. SAAF is still too slow for the low-end target without major runtime optimisation. Linux host only, not Android.
 - SAAF is now versioned **v0.2** with explicit dynamic key/value memory. Checkpoints record architecture version; resume rejects incompatible model versions. Version-safety tests are running in the next CI job.
+
+
+### 2026-12-08 — SAAF v0.3 confidence-gated retrieval
+- v0.2 proved useful on random key/value recall but still showed memory interference on byte-language prediction.
+- Added a learned read-confidence gate based on best content-match score plus occupancy. This lets the model suppress weak/irrelevant retrieval while retaining strong associative recall.
+- Added a separate read-gate ablation to both the memory-recall task and language-task ablation suite.
+- Bumped architecture version to SAAF-v0.3; the checkpoint version guard will prevent v0.2 state from loading as v0.3.
+- CI and direct recall results are pending. No improvement is assumed.

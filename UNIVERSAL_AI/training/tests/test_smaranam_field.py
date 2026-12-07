@@ -98,10 +98,15 @@ class SmaranamAdaptiveAssociativeFieldTests(unittest.TestCase):
         full = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=3).eval()
         no_memory = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=3,
                                                        use_associative_memory=False).eval()
+        no_read_gate = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=3,
+                                                        use_read_gate=False).eval()
         no_memory.load_state_dict(full.state_dict())
+        no_read_gate.load_state_dict(full.state_dict())
         sample = torch.randint(0, 256, (1, 8), dtype=torch.long)
         with torch.inference_mode():
-            self.assertFalse(torch.allclose(full(sample), no_memory(sample)))
+            full_logits = full(sample)
+            self.assertFalse(torch.allclose(full_logits, no_memory(sample)))
+            self.assertFalse(torch.allclose(full_logits, no_read_gate(sample)))
 
     def test_all_architecture_parameters_receive_gradients(self):
         model = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=3)
