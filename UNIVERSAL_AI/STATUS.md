@@ -178,3 +178,9 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Research suggests useful hypotheses: combine bounded precise short-term context with efficient recurrent state and explicit retrieval; investigate coarse-to-fine memory; test shared multimodal representations while retaining conditional modality pathways. These are hypotheses only.
 - Next implementation target: a tiny byte-level next-token learner from random initialisation, followed by matched-budget architecture ablations. This validates our own training pipeline before attempting useful capability.
 - Honest constraint: from-scratch training of a genuinely capable general-purpose model requires much more lawful data and accelerator compute than has yet been established. We will build and measure progressively and never describe a toy proof as the finished assistant.
+
+
+### 2026-12-07 — Canonical project memory and workspace
+- Created CANONICAL_DECISIONS_AND_HANDOFF.md as the durable project memory covering the complete vision, own-from-scratch model rule, permanent lightweight constraint, privacy, spiritual grounding, research method, development stages, working location and reporting rules.
+- Linked the canonical record from PROJECT_MASTER.md.
+- Current work location remains this repository's isolated research branch under UNIVERSAL_AI/. Nothing in this phase is being integrated into production Android app code; main remains protected.
