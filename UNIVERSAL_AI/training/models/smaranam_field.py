@@ -58,10 +58,11 @@ class SmaranamAdaptiveAssociativeField(nn.Module):
         predictive = torch.zeros((batch_size, self.width), device=target_device, dtype=self.byte_codes.dtype)
         memory = torch.zeros((batch_size, self.memory_slots, self.width),
                              device=target_device, dtype=self.byte_codes.dtype)
-        return AssociativeFieldState(predictive=predictive, memory=memory,
-                                    normalized_address_keys=F.normalize(self.address_keys, dim=-1))
+        normalized_keys = F.normalize(self.address_keys, dim=-1)
+        return AssociativeFieldState(predictive, memory, normalized_keys)
 
-    def step(self, byte_ids: torch.Tensor, carry: AssociativeFieldState) -> tuple[torch.Tensor, AssociativeFieldState]:
+    def step(self, byte_ids: torch.Tensor, carry: AssociativeFieldState,
+             compute_logits: bool = True) -> tuple[torch.Tensor | None, AssociativeFieldState]:
         if byte_ids.ndim != 1:
             raise ValueError("step expects byte_ids with shape [batch]")
         if byte_ids.dtype != torch.long:
@@ -79,25 +80,23 @@ class SmaranamAdaptiveAssociativeField(nn.Module):
             address_scores = torch.matmul(address_query, carry.normalized_address_keys.transpose(0, 1)) / math.sqrt(self.width)
             address_weights = torch.softmax(address_scores, dim=-1)
             recalled = torch.sum(memory * address_weights.unsqueeze(-1), dim=1)
-            novelty = torch.linalg.vector_norm(event - recalled, dim=-1, keepdim=True)
+            novelty = (event - recalled).square().mean(dim=-1, keepdim=True)
             write_gate = (torch.sigmoid(self.novelty_gain * novelty + self.novelty_bias)
                           if self.use_novelty_gate else torch.ones_like(novelty))
-            candidate = torch.tanh(event + torch.matmul(previous, self.state_field)
-                                   + torch.matmul(recalled, self.read_field))
-            write_weights = address_weights.unsqueeze(-1) * write_gate.unsqueeze(-1)
-            write_rate = torch.sigmoid(self.write_rate_logit)
-            memory = memory * (1.0 - write_rate * write_weights) + (
-                write_rate * write_weights * candidate.unsqueeze(1))
+            read_contribution = torch.matmul(recalled, self.read_field)
+            candidate = torch.tanh(event + torch.matmul(previous, self.state_field) + read_contribution)
+            write_strength = torch.sigmoid(self.write_rate_logit) * address_weights.unsqueeze(-1) * write_gate.unsqueeze(-1)
+            memory = memory + write_strength * (candidate.unsqueeze(1) - memory)
         else:
-            recalled = torch.zeros_like(previous)
+            read_contribution = torch.zeros_like(previous)
             candidate = torch.tanh(event + torch.matmul(previous, self.state_field))
-        retention = torch.sigmoid(self.retention_logit)
         predictive = torch.tanh(
-            retention * previous + event + torch.matmul(recalled, self.read_field)
-            + torch.matmul(candidate, self.write_field)
+            torch.sigmoid(self.retention_logit) * previous + event
+            + read_contribution + torch.matmul(candidate, self.write_field)
         )
-        logits = torch.matmul(predictive, self.output_field)
-        return logits, AssociativeFieldState(predictive=predictive, memory=memory,\n                                            normalized_address_keys=carry.normalized_address_keys)
+        logits = torch.matmul(predictive, self.output_field) if compute_logits else None
+        next_state = AssociativeFieldState(predictive, memory, carry.normalized_address_keys)
+        return logits, next_state
 
     def forward(self, token_ids: torch.Tensor) -> torch.Tensor:
         if token_ids.ndim != 2 or token_ids.shape[1] != self.context_length:
@@ -107,7 +106,8 @@ class SmaranamAdaptiveAssociativeField(nn.Module):
         carry = self.initial_state(token_ids.shape[0], token_ids.device)
         logits = None
         for position in range(self.context_length):
-            logits, carry = self.step(token_ids[:, position], carry)
+            logits, carry = self.step(token_ids[:, position], carry,
+                                      compute_logits=(position == self.context_length - 1))
         assert logits is not None
         return logits
 
