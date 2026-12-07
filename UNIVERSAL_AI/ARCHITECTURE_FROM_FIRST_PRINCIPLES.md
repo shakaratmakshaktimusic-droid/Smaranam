@@ -142,3 +142,28 @@ Sources:
 - Do not let a stronger device silently load a larger expert bank. The same fixed lightweight design and budgets apply across tiers.
 
 This research strengthens the requirement to measure both active compute and total footprint. It does not justify making the system larger.
+
+
+## 11. Further 2026 research: latency-guided mobile design and nested experts
+
+### MobileLLM-Flash (ACL Industry 2026)
+The paper describes hardware-in-the-loop architecture search under mobile latency constraints, targeting near-real-time response and broad hardware compatibility. It emphasizes models deployable without custom kernels and compatible with standard mobile runtimes such as ExecuTorch.
+
+**Project implication:** do not select a model from parameter count or desktop FLOPs alone. Search and benchmark with actual mobile latency constraints, and prefer architectures that map to standard runtime operators rather than requiring fragile custom kernels. Reproduce the paper's methodology where possible; do not assume its reported result transfers to our target devices.
+
+Source: https://aclanthology.org/2026.acl-industry.51.pdf
+
+### MoSE: Mixture of Slimmable Experts (ICML 2026)
+MoSE explores experts that can execute at nested widths, allowing more continuous compute-quality trade-offs than selecting whole experts alone.
+
+**Project implication:** interesting research for future fixed-budget optimization, but we must not use hardware availability as a reason to expand model width or resource consumption. If ever tested, select one declared deployment width/budget per release and keep that fixed; no automatic runtime growth. Also verify total parameter storage and actual phone latency.
+
+Source: https://proceedings.mlr.press/v306/tastan26a.html
+
+### Research conclusion
+Three ideas now merit controlled comparisons:
+1. Native compact dense baseline (MobileLLM-style architecture principles).
+2. Moderate-sparsity shared/fine-grained experts (MobileMoE), only if total storage and memory residency fit strict limits.
+3. Hardware-in-the-loop latency-guided architecture search (MobileLLM-Flash methodology), constrained to standard mobile runtime support.
+
+MoSE is a later optional experiment, not part of the initial architecture. The project does not need a dynamically expanding or hardware-scaled model.
