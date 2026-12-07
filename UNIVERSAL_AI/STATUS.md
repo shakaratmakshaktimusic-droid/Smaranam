@@ -255,3 +255,13 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - No corpus has yet been acquired or indexed. No rights clearance, model training or phone benchmark is claimed.
 - Next implementation: create schema validation tests and a tiny synthetic scripture-like fixture (no copyrighted text) to prove verse/purport linking, exact source retrieval, staged retrieval and resource measurement before adding real source material.
 
+
+
+### 2026-12-07 — First-principles research programme reopened
+- User clarified that the central unknown is not the goal or efficiency target, but the method: the underlying way intelligence is represented, learned, remembered, reasoned and computed must be researched from the foundations rather than derived from conventional AI templates.
+- Added [FIRST_PRINCIPLES_INTELLIGENCE_RESEARCH.md](FIRST_PRINCIPLES_INTELLIGENCE_RESEARCH.md), defining cross-disciplinary research domains, falsifiable hypotheses, a staged experimental method, total-lifetime resource accounting, mandatory counterexamples and architecture-selection gates.
+- The programme explicitly does not select a Transformer, SSM, spiking, neuromorphic, hyperdimensional, symbolic, biological or hybrid design in advance.
+- Initial literature scan identified computational reuse/memory, learning/update energy, alternative representations and hardware overhead as important lines of inquiry. These are research leads, not conclusions.
+- Important caution: brain-inspired/event-driven designs are not automatically efficient on conventional mobile hardware; implementation memory, routing and event-processing overhead must be measured.
+- No architecture decision, new model, training result or physical-device performance claim has been made.
+- Next: build a primary-source research matrix and mechanism-level experiments that can falsify candidate principles before integrating them.
