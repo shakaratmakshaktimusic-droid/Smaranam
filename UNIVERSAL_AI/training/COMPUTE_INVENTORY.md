@@ -1,6 +1,6 @@
 # Training Compute Inventory
 
-**Status:** not yet inventoried. No training machine or accelerator is assumed.
+**Status:** user-confirmed inventory recorded. The user has ChatGPT and connected tools/plugins, GitHub repository access, and a Vivo T4x phone previously described as 8 GB RAM / 128 GB storage. The user has no separate computer or GPU available. GitHub-hosted CPU runners are the only currently identified remote execution option; exact repo visibility and remaining Actions allowance still need verification.
 
 Before a run larger than the CPU smoke test, record:
 
