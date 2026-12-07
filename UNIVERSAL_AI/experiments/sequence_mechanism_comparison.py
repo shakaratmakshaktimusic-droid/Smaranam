@@ -255,6 +255,35 @@ def run_one(mechanism: str, task: str, seed: int, settings: Settings) -> dict:
     }
 
 
+def compare_attention_kernel_latency(length: int = 64, batch_size: int = 32,
+                                   repeats: int = 25, seed: int = 701) -> dict:
+    """Same-process forward latency comparison using identical weights and inputs."""
+    if length < 1 or batch_size < 1 or repeats < 3:
+        raise ValueError("length and batch_size must be positive; repeats must be at least 3")
+    torch.manual_seed(seed)
+    model = LocalWindowAttentionModel(width=6, window=8).eval()
+    generator = torch.Generator().manual_seed(seed + 1)
+    bits = torch.randint(0, 2, (batch_size, length), generator=generator)
+    with torch.no_grad():
+        for _ in range(5):
+            model.forward_dense_reference(bits)
+            model.forward_local_window(bits)
+        dense_times, local_times = [], []
+        for _ in range(repeats):
+            started = time.perf_counter()
+            model.forward_dense_reference(bits)
+            dense_times.append(time.perf_counter() - started)
+            started = time.perf_counter()
+            model.forward_local_window(bits)
+            local_times.append(time.perf_counter() - started)
+    def summary(values: list[float]) -> dict:
+        ordered = sorted(values)
+        return {"median_seconds": statistics.median(ordered),
+                "p95_seconds": ordered[min(len(ordered) - 1, int(0.95 * len(ordered)))]}
+    return {"length": length, "batch_size": batch_size, "repeats": repeats,
+            "dense_reference": summary(dense_times), "local_window": summary(local_times)}
+
+
 def benchmark(settings: Settings = Settings()) -> dict:
     rows = []
     for task in ("local_xor", "running_parity", "delayed_copy_4", "delayed_copy_12"):
@@ -287,6 +316,7 @@ def benchmark(settings: Settings = Settings()) -> dict:
         "evidence_level": "host_measured_synthetic",
         "environment": {"torch": str(torch.__version__), "device": "cpu"},
         "settings": asdict(settings), "results": rows,
+        "attention_kernel_latency": compare_attention_kernel_latency(),
         "limitations": [
             "Two deliberately small synthetic tasks; not natural language or general intelligence.",
             "Exactly matched trainable parameter count (178), data exposure, steps and optimiser; runtime operations differ by design.",
