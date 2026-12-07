@@ -1,6 +1,6 @@
 # Matched-Parameter Sequence Mechanism Comparison
 
-**Status:** expanded four-task CI benchmark and active-region metric correction passed (run 47866777597). Synthetic CPU mechanism study only. No architecture decision.
+**Status:** three-mechanism, four-task CI benchmark passed (run 47868290125). Synthetic CPU mechanism study only. No architecture decision.
 
 ## Question
 Under the same trainable parameter count, data exposure, optimiser and number of updates, how do compact recurrent state updates and a fixed-window content-attention mechanism compare on tasks with different temporal dependency structure?
@@ -118,3 +118,29 @@ The corrected delayed-copy result shows that the plain tanh recurrent cell solve
 A third randomly initialised mechanism has now been added: an 8-unit gated recurrent state update. Its gate interpolates between the previous state and a candidate state. The gate and candidate projections together with the output head total exactly 178 trainable parameters, matching the 11-unit plain recurrence and the local-attention control.
 
 The next CI run tests all three mechanisms on all four tasks with the same three seeds and 600-update budget. The hypothesis is that an explicit retention gate may improve delayed recall without increasing parameter count. It is not assumed to work; report the measured quality and runtime before deciding whether it merits further study.
+
+
+## Gated-state result — CI run 47868290125
+
+The gated recurrent model also had exactly 178 trainable parameters. It was evaluated on the same four tasks, three seeds and 600 updates as the plain recurrent and local-attention controls.
+
+| Task | Mechanism | Train seconds | Active accuracy L24 | Active accuracy L64 |
+|---|---|---:|---:|---:|
+| Local XOR | Plain recurrent | 0.915 | 1.0000 | 1.0000 |
+| Local XOR | Gated recurrent | 1.590 | 1.0000 | 1.0000 |
+| Local XOR | Local attention | 0.427 | 0.9736 | 0.9896 |
+| Running parity | Plain recurrent | 0.909 | 1.0000 | 1.0000 |
+| Running parity | Gated recurrent | 1.562 | 1.0000 | 0.9997 |
+| Running parity | Local attention | 0.433 | 0.5387 | 0.5139 |
+| Delayed copy (4) | Plain recurrent | 0.891 | 1.0000 | 1.0000 |
+| Delayed copy (4) | Gated recurrent | 1.564 | 1.0000 | 1.0000 |
+| Delayed copy (4) | Local attention | 0.420 | 0.9940 | 0.9953 |
+| Delayed copy (12) | Plain recurrent | 0.933 | 0.8260 | 0.6445 |
+| Delayed copy (12) | Gated recurrent | 1.565 | 0.6466 | 0.5331 |
+| Delayed copy (12) | Local attention | 0.421 | 0.5081 | 0.4989 |
+
+### Finding
+
+The gated update did not improve any task over the plain recurrence at this budget. It matched parity and short-delay recall, but was substantially slower in this Python/PyTorch CPU implementation and worse on 12-step recall. **Do not carry this gated cell forward as a preferred mechanism.** Retain it as a negative control.
+
+The attention implementation currently forms dense sequence-wide score matrices and masks positions outside its local window. Its nominally local information flow therefore does not yet translate into a genuinely local compute kernel. The next engineering experiment should implement a true sliding-window attention kernel and verify numerical equivalence against the dense reference, then measure the latency trade-off. This tests whether local attention's observed host-speed advantage can be improved without changing its mathematical result.
