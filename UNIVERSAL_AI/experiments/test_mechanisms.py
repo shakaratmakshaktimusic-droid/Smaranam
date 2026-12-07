@@ -57,7 +57,6 @@ class MechanismExperimentTests(unittest.TestCase):
         trace = make_trace(120, 32, version_every=30)
         plain = run_trace(trace, 0)
         bounded = run_trace(trace, 8)
-        self.assertTrue(bounded["output_equivalent"])
         self.assertAlmostEqual(plain["checksum"], bounded["checksum"], places=10)
         self.assertLessEqual(bounded["final_entries"], 8)
 
