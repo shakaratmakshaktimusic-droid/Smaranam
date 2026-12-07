@@ -223,3 +223,10 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Added AI_DIRECTED_CLOUD_TRAINING_LOOP.md with planner/builder/reviewer/executor/analyst/archivist/gatekeeper roles, cloud resource tiers, safety controls, artifact/experiment records and implementation sequence.
 - Research confirms free Colab may offer GPU/TPU but availability and limits are dynamic and not guaranteed; GitHub standard runners are CPU. Therefore opportunistic Colab acceleration may be tested if available, but cannot be treated as reliable guaranteed compute. No paid account or billing without user approval.
 - Next work: first fix and verify training CI, then build a structured experiment specification and bounded cloud job runner. Keep own-model-from-scratch and permanent-lightweight decisions unchanged.
+
+
+### 2026-12-07 — Training CI verified; AI-directed experiment specifications started
+- GitHub Actions run 47850532425 completed successfully after fixing checkpoint persistence. The benchmark validator and all four from-scratch training engine tests passed on GitHub-hosted CPU. This is CI infrastructure validation, not evidence of a capable model.
+- Added the first bounded experiment specification schema, strict Python validator, example tiny-model experiment and tests. AI-generated experiment requests are limited to a reviewed entrypoint allowlist, bounded runtime/steps/RAM/disk, approved metrics, no network access and mandatory human approval.
+- Expanded CI to test these experiment specifications. A general autonomous job executor is deliberately not enabled yet; it requires sandboxing, timeout enforcement and artifact integrity controls first.
+- Next: add a deterministic toy experiment entrypoint and bounded runner, then have the planner create a spec, validator approve it, GitHub Actions execute it, and analyst summarize the result. Free GPU/TPU sessions remain optional experiments only.
