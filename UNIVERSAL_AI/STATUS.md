@@ -152,3 +152,11 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - Added CI coverage for contract schema syntax. A first validation pass caught malformed JSON in the manifest schema; it was corrected and syntax tests were added. CI rerun pending.
 - The initial schema checks are structural JSON parsing tests, not full JSON Schema Draft 2020-12 semantic validation. Full schema validator integration remains a follow-up.
 - No model implementation, weights, or device benchmark has been claimed.
+
+
+### 2026-12-07 — Request/result contracts and CI validation
+- Added versioned JSON contracts for task requests and results, so model/runtime replacements can communicate without changing app-facing behaviour.
+- Added contract-schema syntax tests to the existing GitHub Actions job. CI run **47847105773** passed after the first contract-schema implementation.
+- Subsequent work added explicit request/result schemas and expanded tests; the module-manifest schema was checked and a missing object closure corrected. A fresh CI run for the latest commit is pending.
+- JSON syntax checks are not full semantic JSON Schema validation; that is still required before relying on manifests for installation/security decisions.
+- Current work remains architecture and engineering preparation. No model has been trained, selected for production, or physically benchmarked.
