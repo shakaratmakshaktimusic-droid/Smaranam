@@ -1061,6 +1061,9 @@ The first 180-update, three-seed CI run passed:
 - local-window attention reached about 76% accuracy on local XOR;
 - neither mechanism learned running parity reliably (about 52% accuracy at length 64).
 
-This is an initial undertrained result, not a final architecture comparison. The recurrent mechanism's parity result is not evidence of an inherent limitation; the cell/optimiser/training budget may be insufficient. The training budget has therefore been increased to 600 updates, with all other matched conditions preserved. The longer run is in CI.
+This is an initial undertrained result, not a final architecture comparison. The recurrent mechanism's parity result is not evidence of an inherent limitation; the cell/optimiser/training budget may be insufficient. The training budget was increased to 600 updates, with all other matched conditions preserved. CI run **47861279339** passed. Recurrent state reached 100% accuracy on both tasks at lengths 24 and 64; local-window attention reached 97–99% on local XOR but stayed near chance on running parity. In this specific CPU implementation attention trained about twice as fast. This is a trade-off between local parallel processing and persistent sequential state, not a universal winner.
 
 Do not select either mechanism from this small benchmark. If parity remains unresolved, investigate task curriculum, alternative recurrent state parameterisations and explicit state diagnostics, while retaining a hard local-attention control. Extend task-generator families and seeds before any conclusion. The experiment is synthetic and does not demonstrate language ability, reasoning, Android efficiency or general intelligence.
+
+
+The full 600-step results, parameter matching, limitations and next falsification tasks are documented in `experiments/SEQUENCE_MECHANISM_COMPARISON.md`. Keep both mechanisms as research controls; do not select a core architecture yet.
