@@ -1,0 +1,87 @@
+# Research Log — 2026-12-07
+
+## Scope
+First targeted scan of on-device language model optimization, efficient multimodal models, continual learning, Android inference runtimes, Android agent permissions, and offline speech.
+
+## Findings
+
+### 1. On-device language intelligence is an active, mature research area
+The 2026 *Artificial Intelligence Review* survey organizes the on-device stack around quantization, pruning, knowledge distillation, low-rank adaptation, inference runtimes, compiler/kernel optimization, memory management, hardware acceleration and KV-cache management. It proposes an Accuracy/Latency/Energy/Memory evaluation protocol and highlights memory bandwidth and KV-cache behaviour as important constraints.
+
+**Decision:** Do not select a model based on parameter count or quantization label alone. Benchmark the complete model + runtime + device system. Treat KV cache and memory bandwidth as first-class design variables.
+
+Source: Chen et al. (2026), https://doi.org/10.1007/s10462-026-11538-1
+
+### 2. Efficient multimodal models already exist, but coverage and deployment remain challenging
+The 2025 efficient MLLM survey describes compact vision encoders, small language backbones, projectors, token compression and MoE approaches. It notes that many efficient MLLMs still focus on image-plus-text input and text output, with limitations in long multimodal context, video, richer input/output modalities and real-device deployment evidence.
+
+**Decision:** The research gap cannot simply be “combine image and text.” Investigate temporal/video understanding, audio, streaming, generative output, cross-modal sharing, and the gap between paper benchmarks and actual Android deployment.
+
+Source: *Efficient multimodal large language models: a survey* (2025), https://doi.org/10.1007/s44267-025-00099-6
+
+### 3. Continual learning must be separated from external knowledge updates
+The 2025 ACM Computing Surveys review identifies catastrophic forgetting as a central issue when LLMs adapt to changing data. It distinguishes internal parameter updates from external knowledge resources.
+
+**Decision:** The system will have separate stores and policies for working context, user memory, public knowledge and model weights. Daily knowledge acquisition should first be evaluated through provenance-aware local retrieval. Parameter updates are a separate governed process with retention tests and rollback.
+
+Source: Shi et al. (2025), https://doi.org/10.1145/3735633
+
+### 4. LiteRT is a credible runtime candidate, not yet the selected runtime
+Google's current LiteRT documentation describes on-device inference across Android and other platforms, including CPU/GPU/NPU acceleration pathways and a recommended CompiledModel API for newer use cases. Its ecosystem also documents LiteRT-LM for generative models.
+
+**Decision:** Add LiteRT/LiteRT-LM to the candidate matrix alongside ExecuTorch, llama.cpp and MLC-LLM. Compare actual operator coverage, model formats, cold start, memory, latency, energy, Android integration complexity and fallback behaviour before choosing.
+
+Sources:
+- https://developers.google.com/edge/litert/overview
+- https://developers.google.com/edge/litert
+
+### 5. Android agentic operation is permission- and lifecycle-bounded
+Android AccessibilityService can inspect selected UI events and, when explicitly configured, retrieve active-window content and dispatch gestures. The user enables the service in Settings; broad event monitoring can be resource intensive. MediaProjection requires system-mediated consent; Android 14+ requires consent for each capture session. Background execution and foreground-service starts are constrained, and foreground services must be noticeable to the user.
+
+**Decision:** The product vision remains Android-wide agentic operation, but no unrestricted-control claim. Design a permission-aware planner/executor with visible active state, user confirmation, stop controls, local processing, least privilege and API-first actions.
+
+Sources:
+- https://developer.android.com/guide/topics/ui/accessibility/service
+- https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
+- https://developer.android.com/reference/android/media/projection/MediaProjection
+- https://developer.android.com/about/versions/14/behavior-changes-14
+- https://developer.android.com/develop/background-work/services/fgs
+- https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start
+
+### 6. Speech generation can be surprisingly large even when on-device
+Google AI Edge's current MediaPipe TTS documentation lists a Kokoro-82M INT8/GPU bundle at roughly 295 MB and a PocketTTS 100M INT8 bundle at roughly 760 MB, with different locale coverage and hardware requirements. This is an instructive warning that parameter count alone does not describe installed footprint.
+
+**Decision:** Audio model size, locale coverage, runtime and vocoder costs must be tracked separately. Evaluate smaller streaming speech models and Android system speech APIs as baselines, but do not assume their quality/offline/multilingual behaviour meets the final requirement.
+
+Sources:
+- https://developers.google.com/edge/mediapipe/solutions/audio/text_to_speech/index
+- https://developers.googleblog.com/en/on-device-speech-recognition-and-text-to-speech-in-google-ai-edge-gallery/
+
+## Preliminary architecture hypotheses (not decisions)
+
+H1. A compact shared semantic/reasoning core with conditional modality encoders/decoders may give better total efficiency than multiple fully independent general-purpose models.
+
+H2. A local retrieval and structured-memory subsystem may provide most day-to-day knowledge freshness at much lower cost and risk than continuous parameter updates.
+
+H3. An adaptive scheduler that chooses among CPU/GPU/NPU and model pathways based on task, thermal state, memory headroom and latency target may improve practical performance.
+
+H4. Video should be processed hierarchically (event/scene sampling and temporal memory) rather than treating every frame as an independent high-resolution image.
+
+H5. The agent should prefer deterministic Android APIs/intents and structured UI state, using accessibility and screen capture only when necessary and user-approved.
+
+These hypotheses require experiments. They are not claims of novelty or proven improvements.
+
+## Critical gaps still to research
+- Comparative benchmarks for sub-1B/1B-class reasoning and multilingual models on real Android phones.
+- SSM/recurrent/hybrid architectures vs compact Transformer baselines under mobile decode and long-context workloads.
+- Efficient speech recognition/TTS for the required language coverage, model footprint and streaming latency.
+- Efficient video temporal reasoning on low-end devices.
+- Local image generation/editing feasibility and quality by hardware tier.
+- Cross-modal parameter/representation sharing vs modular specialist pathways.
+- Android NPU operator support and runtime fragmentation across target SoCs.
+- Continual-learning methods with robust anti-forgetting and safe update governance.
+- Dataset licenses and evaluation contamination for each modality.
+- Prior patents and publications before asserting any unique invention.
+
+## Next experiment/research action
+Build a candidate matrix with at least 3 alternatives per workstream, including quality evidence, parameter/model size, actual downloadable artifact size, runtime, physical device results, supported languages/modalities, license, and known limitations. No winner is chosen until the matrix and baseline tests exist.
