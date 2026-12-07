@@ -32,6 +32,10 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - [x] Added first candidate matrix for language models, multimodal pathways, runtimes and architecture hypotheses.
 
 ## In progress — P0
+- [ ] Verify rights and authoritative editions for scripture text, every purport, Prabhupada archives and recorded material before ingestion.
+- [ ] Build a compact verse–translation–purport source catalogue and staged lexical/concept retrieval prototype.
+- [ ] Benchmark retrieval latency, RAM, index size, context size, attribution accuracy and battery cost before adding semantic/vector search.
+
 - [ ] Build the first-priority Gaudiya Vaishnava spiritual knowledge corpus with authenticated Prabhupada sources, scriptures, lineage-aware Vaishnava materials and citation/provenance tests.
 - [ ] Catalogue Premanand Maharaj's teachings separately in their Radhavallabh Sampradaya context; preserve comparisons without conflating traditions.
 - [ ] Expand prior-art survey across efficient language, multimodal, audio/video, generation, agentic Android and continual learning.
