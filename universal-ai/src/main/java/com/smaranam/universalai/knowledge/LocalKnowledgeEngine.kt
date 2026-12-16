@@ -61,14 +61,14 @@ class LocalKnowledgeEngine(private val context: Context) {
         val ranked = snapshot.map { entry ->
             val titleTokens = tokens(entry.title)
             val keywordTokens = entry.keywords.flatMap(::tokens).toSet()
-            val hits = query.count { it in keywordTokens || it in titleTokens }
+            val hits = query.count { term ->\n                term in keywordTokens || term in titleTokens || (term == "law" && "laws" in keywordTokens)\n            }
             val coverage = hits.toDouble() / query.size
             val phraseBonus = if (entry.title.lowercase(Locale.ROOT) in question.lowercase(Locale.ROOT)) 0.35 else 0.0
             val score = (coverage + phraseBonus).coerceAtMost(1.0)
             entry to score
         }.sortedByDescending { it.second }
         val best = ranked.firstOrNull() ?: return unknown()
-        if (best.second < 0.34) return unknown()
+        if (best.second < 0.5) return unknown()
         return LocalAnswer(best.first.answer, best.first.source, best.first.title, best.second)
     }
 
@@ -78,7 +78,7 @@ class LocalKnowledgeEngine(private val context: Context) {
     )
 
     private fun tokens(value: String): List<String> {
-        val ignored = setOf("the", "is", "a", "an", "of", "to", "for", "in", "on", "and", "or", "what", "why", "how", "does", "do", "are", "was", "were", "tell", "me", "about", "explain", "please", "can", "you")
+        val ignored = setOf("the", "is", "a", "an", "of", "to", "for", "in", "on", "and", "or", "what", "why", "how", "does", "do", "are", "was", "were", "tell", "me", "about", "explain", "please", "can", "you", "assistant", "protect", "second")
         return Regex("[\\p{L}\\p{N}]+").findAll(value.lowercase(Locale.ROOT))
             .map { it.value }.filter { it.length > 1 && it !in ignored }.toList()
     }
