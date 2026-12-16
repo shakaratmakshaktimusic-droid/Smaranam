@@ -14,13 +14,13 @@ Optional modules provide specialised perception or action. They must not create 
 | Module | Purpose | Initial target |
 |---|---|---|
 | Voice I/O | Speech recognition, speech output and streaming | 4 GB+ after benchmark |
-| Image understanding | Images, screenshots and visual questions | 6 GB+ after benchmark |
-| Video understanding | Temporal sampling, event and motion understanding | 8 GB+ after benchmark |
-| Android agent | Plan and execute user-approved Android actions | 6 GB+ after benchmark |
+| Image understanding | Compact quantised image/screenshot understanding | 4 GB+ after benchmark; larger variants scale up |
+| Video understanding | Sparse-frame, sequential clip/event understanding | 4 GB+ for short/offline sampled clips; real-time/high-resolution variants need stronger devices |
+| Android agent | Plan and execute user-approved Android actions | 4 GB+ for compact task planning and deterministic tools; complex models scale up |
 | Image generation | Local image creation and editing research | 8 GB+ after benchmark |
 | Learning tools | Controlled feedback, evaluation and model updates | Core-managed, opt-in |
 
-These are provisional admission floors, not promises. RAM alone does not determine capability. CPU, NPU/GPU, memory class, current free RAM, storage, thermal behaviour and Android version matter.
+These are provisional admission floors, not promises. RAM alone does not determine capability. CPU, NPU/GPU, memory class, current free RAM, storage, thermal behaviour and Android version matter. A capable compact CPU/GPU fallback is mandatory; an NPU is an accelerator, never a prerequisite for core vision.
 
 ## Install and activation semantics
 
@@ -59,9 +59,9 @@ Modules never receive broad accessibility trees, notification content or screen 
 
 ## Hardware and runtime policy
 
-- 4 GB: small core, bounded memory, basic voice only where benchmarks pass; no expectation of continuous video or heavy vision.
-- 6 GB: optional vision and Android-agent modules after measured tests.
-- 8 GB+: optional temporal video and more demanding generation experiments after measured tests.
+- 4 GB: first-class target for the compact core, compact quantised image understanding, basic voice, a lightweight Android agent, and short clips analysed sequentially with sparse frames when benchmarks pass. Do not promise continuous real-time video or high-resolution multi-frame analysis.
+- 6 GB: higher-quality/larger vision models, richer agent planning and denser/longer sampled video, subject to measured tests.
+- 8 GB+: larger vision models, longer/more detailed temporal video analysis, and more demanding generation experiments after measured tests. This is a quality/speed upgrade, not an exclusive feature unlock.
 - Higher RAM never automatically selects a larger model or keeps more specialists resident.
 - Heavy specialists are serialised by default; only one heavy vision/video/generation workload runs at a time unless concurrent benchmarks prove safe.
 - Modules load just in time, reuse shared buffers/context, and unload on idle, memory pressure or thermal warning.
@@ -103,6 +103,7 @@ It does not yet install APKs, bind services, load models, inspect thermal state,
 ## Next steps
 
 1. Validate the pure planner with unit tests and Android CI.
+2. Benchmark a 4 GB Dimensity 6300-class CPU/GPU-only device and a Dimensity 7300/NPU-equipped device using the same compact vision and sampled-video tasks; publish latency, peak PSS, energy, thermal and accuracy results.
 2. Add persistent user capability preferences and device diagnostics.
 3. Define the signed module manifest and IPC request/result schemas.
 4. Prototype one lightweight voice or image module behind the interface.
