@@ -56,9 +56,12 @@ object CapabilityCatalog {
     val all: List<CapabilitySpec> = listOf(
         CapabilitySpec(CapabilityId.LANGUAGE_CORE, 4096, 700, 192, 250, true, false),
         CapabilitySpec(CapabilityId.VOICE_IO, 4096, 350, 192, 150, true, false),
-        CapabilitySpec(CapabilityId.IMAGE_UNDERSTANDING, 6144, 900, 256, 500, true, true),
-        CapabilitySpec(CapabilityId.VIDEO_UNDERSTANDING, 8192, 1400, 384, 900, true, true),
-        CapabilitySpec(CapabilityId.ANDROID_AGENT, 6144, 500, 256, 250, true, false),
+        // Small quantised image models must be viable on 4 GB devices; NPU is optional.
+        CapabilitySpec(CapabilityId.IMAGE_UNDERSTANDING, 4096, 450, 192, 250, true, true),
+        // Video support begins with sequential, sparse-frame analysis, not continuous real-time video.
+        CapabilitySpec(CapabilityId.VIDEO_UNDERSTANDING, 4096, 650, 192, 350, true, true),
+        // Agent orchestration is lightweight; complex tasks may still require more capable models.
+        CapabilitySpec(CapabilityId.ANDROID_AGENT, 4096, 350, 192, 200, true, false),
         CapabilitySpec(CapabilityId.IMAGE_GENERATION, 8192, 1800, 384, 1500, true, true)
     )
 
