@@ -41,7 +41,7 @@ class KnowledgeStore:
             CREATE INDEX IF NOT EXISTS idx_passages_teacher ON passages(teacher);
             CREATE INDEX IF NOT EXISTS idx_passages_source ON passages(source_id);
             CREATE VIRTUAL TABLE IF NOT EXISTS passage_fts USING fts5(
-                passage_id UNINDEXED, teacher, work_title, text, content='',
+                passage_id UNINDEXED, teacher, work_title, text,
                 tokenize='unicode61 remove_diacritics 2'
             );
         """)
