@@ -225,3 +225,41 @@ Use identical question sets and source collections. Measure answer quality and s
 - These works are prior-art references only. We must independently verify methods, licences and reproducibility, and implement our own minimal design or justify any library use. Their reported performance is not our performance.
 
 
+
+
+## 11. User-confirmed first source priorities — 16 December 2026
+
+The first source-acquisition and knowledge-grounding work must prioritise:
+1. **Vedabase / Srila Prabhupada:** Bhagavad-gita, Srimad-Bhagavatam, Sri Caitanya-caritamrta, other books and purports, then authenticated lectures, conversations and letters. Preserve exact edition, verse/section and recording locators.
+2. **Amarendra Prabhu (Amarendra Dasa):** catalogue his own audio/video classes and articles. ISKCON Boston's profile identifies him as a diksha disciple of HH Radha Govinda Dasa Goswami Maharaj and links his own website. Treat this as biographical provenance, not permission to copy or a reason to merge his words with his guru's.
+3. **Srila Gour Govinda Swami Maharaj:** use Taptajivanam and the Ananda Sambada archive project as discovery/provenance leads for original lectures, videos, books and transcripts. Keep the recording as primary evidence and transcript version linked to it.
+4. **HH Radha Govind Das Goswami Maharaj:** catalogue the channel and any authorised archive, retaining full video ID, title, date, language and timestamp locators.
+5. **Other Vaishnava acharyas and speakers:** expand in a controlled teacher-by-teacher manner, retaining each person's tradition, lineage, institution, source authority and doctrinal distinctions.
+
+### 11.1 Two separate outcomes: knowledge access and model training
+
+- **Knowledge corpus first:** build the source catalogue, rights register, compact structured passage records, verse/purport parent-child links, lecture transcript timestamp links, and staged retrieval. This makes sources usable as cited information without requiring the entire corpus in model weights.
+- **Training second:** use only documents/recordings for which the rights holder has explicitly permitted the intended training use, or material verified as public domain/open-licensed for that use. rights_verified=true must mean that model-training rights—not merely permission to view, quote, download, personally study or index—were checked.
+- Do not use public webpages, YouTube videos, transcripts, Vedabase pages or freely downloadable archives as a training dataset merely because they are accessible. Vedabase's live page states that its content is used with permission of BBT International and that all rights are reserved. Obtain explicit BBT/rights-holder permission for any extraction, storage, indexing, transformation or model-training use not already granted.
+- Where training permission is not available, retain bibliographic metadata, source URLs, exact locators and permitted short notes; retrieve from the source under its allowed terms rather than copying the protected content into training files.
+- Do not train SAAF or another model on raw text before source identity, edition, rights, language, transcript accuracy and document-level train/validation/test splits are recorded.
+- Never train the model to impersonate any named speaker. Train source attribution, doctrinal distinction, faithful summarisation and citation behaviour instead.
+
+### 11.2 First acceptance gate
+
+Before the first spiritual-text training run:
+- a rights-reviewed manifest exists for every document and explicitly lists train among permitted operations;
+- every record has an author/speaker, tradition, work/event, language, exact locator, canonical source and content hash;
+- Prabhupada's verse, translation and complete purport remain linked but separately addressable;
+- lecture transcript segments map to audio/video timestamps and unverified ASR is labelled unverified;
+- the dataset split is by whole work/recording, not random chunks from the same lecture across train/test;
+- test questions and answer keys are held out from training;
+- source attribution, false-quotation, teacher-conflation and uncertainty tests pass.
+
+### 11.3 Initial source discovery findings
+
+- Vedabase's own landing page identifies it as a research tool for Prabhupada's teachings and states that content is used with permission of BBT International, all rights reserved. This is a high-priority canonical source lead, but not a training licence.
+- Taptajivanam describes itself as an archive of Srila Gour Govinda Swami and lists books, more than 1,000 audio lectures, videos and transcripts in progress.
+- Ananda Sambada documents the archive project and its stewardship history, and points to Taptajivanam as an archive collection.
+- ISKCON Boston's Amarendra Dasa profile identifies his stated disciplic relationship and links his own website containing recordings and articles.
+- The HH Radha Govind Das Goswami Maharaj YouTube channel is a discovery lead for Hindi/English kathas and recordings; video availability alone is not a transcript or training licence.

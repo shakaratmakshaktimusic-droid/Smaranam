@@ -1,6 +1,6 @@
 # Universal On-Device Intelligence — Project Dashboard
 
-**Current phase:** P2 — Early from-scratch model prototypes (P0/P1 evidence and device validation continue)  
+**Current phase:** P0 — Spiritual source acquisition, provenance and rights-cleared knowledge corpus first; model research continues in parallel  
 **Current status:** Three own-model candidates implemented; matched-budget quality comparison and isolated CPU inference benchmark are under CI  
 **Last updated:** 2026-12-07  
 **Development branch:** `research/universal-on-device-intelligence`
@@ -33,6 +33,12 @@ A genuinely capable, unified, privacy-preserving, offline-capable on-device inte
 - [x] Implemented controlled mechanism pilots: exact-result reuse versus recomputation; sparse/top-k versus dense updates; bounded LRU reuse with version invalidation; structured sparse-gradient tile computation. Synthetic results and limitations are recorded.
 
 ## In progress — P0
+- [ ] Catalogue Vedabase/BBT works and purports by edition and verse; obtain explicit permissions for storage, indexing, transformation and training.
+- [ ] Catalogue Amarendra Prabhu's verified classes, articles and archive recordings; preserve his attribution and relationship to HH Radha Govinda Dasa Goswami Maharaj.
+- [ ] Catalogue Srila Gour Govinda Swami's Taptajivanam/Ananda Sambada audio, video, books and transcripts with recording-level provenance.
+- [ ] Catalogue HH Radha Govind Das Goswami Maharaj's verified lectures with video IDs and timestamp-level references.
+- [ ] Expand to other Vaishnava teachers one lineage/source collection at a time; do not flatten traditions.
+- [ ] Build the first rights-reviewed source manifest and a source-aware retrieval prototype before any spiritual-corpus model training.
 - [ ] Verify rights and authoritative editions for scripture text, every purport, Prabhupada archives and recorded material before ingestion.
 - [ ] Build a compact verse–translation–purport source catalogue and staged lexical/concept retrieval prototype.
 - [ ] Benchmark retrieval latency, RAM, index size, context size, attribution accuracy and battery cost before adding semantic/vector search.
@@ -629,3 +635,10 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - The experiment compares full SAAF inference with the same randomly initialised model's associative-memory-disabled ablation, measuring forward latency, single-step latency, full-context streaming latency and explicit recurrent-state tensor bytes.
 - The experiment is designed to isolate the cost attributable to associative memory before changing the architecture. Results are pending; no speedup or Android performance claim is made.
 - The GitHub connector confirmed the source commit and file. A matching Actions run has not yet appeared, so execution remains unverified.
+
+
+### 2026-12-16 — User confirms spiritual-source-first priority
+- User explicitly prioritised Vedabase and teachings/lectures of Srila Prabhupada, Amarendra Prabhu, Srila Gour Govinda Swami Maharaj, HH Radha Govind Das Goswami Maharaj and other Vaishnavas as the first knowledge/training source families.
+- Expanded spiritual/SOURCE_REGISTER.md with source leads and distinct provenance for these collections; updated the corpus plan with a rights-gated acquisition and training sequence.
+- Verified source discovery leads: Vedabase states its content is used with BBT International permission and all rights reserved; Taptajivanam describes its Gour Govinda Swami archive; Ananda Sambada documents archive stewardship; ISKCON Boston links Amarendra Dasa's archive and describes his disciplic relationship; Radha Govind Das Goswami Maharaj's channel provides a discovery catalogue.
+- No protected content has been copied or used to train weights. No source grants blanket training rights by being public or downloadable. Next gate is explicit item/collection permission, followed by a source-aware retrieval corpus and document-separated training data.

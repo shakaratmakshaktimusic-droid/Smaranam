@@ -1,7 +1,7 @@
 # Spiritual Corpus — Source Register
 
 **Status:** Initial source discovery only. No source is yet approved for bulk copying or model training.  
-**Last reviewed:** 2026-12-07
+**Last reviewed:** 2026-12-16
 
 This register separates a source's usefulness and provenance from permission to copy, index, redistribute or train on its contents. A public webpage is not automatically a licensed dataset. Verify current terms with the rights holder before ingestion.
 
@@ -18,6 +18,14 @@ This register separates a source's usefulness and provenance from permission to 
 | SP-ISKCON-GBC | ISKCON governance | https://gbc.iskcon.org/ | GBC resolutions and institutional decisions | Primary source for formal GBC resolutions only | Per-document rights review required | Capture resolution number, date, status and scope |
 | SP-ISKCON-CONST | ISKCON constitution | https://constitution.iskcon.org/ | Institutional constitution and governance context | Official institutional source lead | Check current version and reuse terms | Record version/date and relevant clauses |
 | SP-PREMANAND-VIDEO | Premanand Maharaj satsangs | https://www.youtube.com/@BhajanMarg | Channel identifies itself as Bhajan Marg and publishes Maharaj's satsangs / ekantik vartalaap | Official-channel lead; verify each video and attribution | YouTube availability is not permission to download, transcribe in bulk, train or redistribute | Catalogue metadata/timestamps; use permitted transcripts or obtain permission |
+| SP-VEDABASE-PRIMARY | Bhaktivedanta VedaBase | https://vedabase.io/en/ | Primary research portal for Prabhupada's teachings and books; its own page states content is used with permission of BBT International and all rights reserved | Strong primary research portal; exact book/edition/locator must be retained | Metadata/link only until BBT and archive rights explicitly permit storage, indexing, transformation and model training | Catalogue books and verse locators; request written permission for each intended operation |
+| SP-PRABHUPADA-MAYAPUR-LECTURES | ISKCON Mayapur Prabhupada lecture archive | https://srimayapurdhama.com/srilaprabhupada/lectures-mayapur/ | Archive lists 128 lectures from 1972–1977 with audio, transcripts and dates | Institutional/temple archive lead; verify each recording/transcript and its edition | Rights not established by availability; no bulk copying/training | Catalogue IDs, dates, transcripts, audio links and rights contact |
+| SP-AMARENDRA-DASA | Amarendra Dasa / Amarendra Prabhu | https://amarendradasa.com/ | Speaker's own site is described by ISKCON Boston as containing audio/video recordings and articles | ISKCON Boston profile identifies Amarendra Prabhu as a diksha disciple of HH Radha Govinda Dasa Goswami Maharaj; preserve as reported institutional bio | No blanket reuse or training permission identified | Catalogue individual talks and request speaker/rights-holder permission; verify exact speaker and recording |
+| SP-AMARENDRA-ISKCON-BOSTON | ISKCON Boston Amarendra profile and lecture catalogue | https://iskconboston.org/people/amarendra-dasa | Institutional biographical source and historical lecture listings | Useful corroboration for speaker identity and stated disciplic relationship; not itself the source of every talk | Metadata and links only pending item-specific terms | Link profile to exact audio/video entries; avoid conflating similarly named Amarnath/Amarendra entries |
+| SP-GOUR-GOVINDA-TAPTAJIVANAM | Srila Gour Govinda Swami archive — Taptajivanam | https://taptajivanam.com/ | Archive describes itself as dedicated to Gour Govinda Swami and lists 1,000+ audio lectures, books, videos and growing transcripts | Archive states he was a disciple of Srila Prabhupada; verify each talk, date, transcript and edition | No general training licence found; permission required for downloading/storing/transcribing/training | Catalogue audio IDs, titles, language, timestamps and available transcripts; contact archive |
+| SP-GOUR-GOVINDA-ANANDA | GourGovindaSwami.org / Ananda Sambada archive project | https://www.gourgovindaswami.org/the-archives-project | Archive project history and links to collections preserving recordings and materials | Archive describes stewardship by devotees and ISKCON Bhubaneswar; useful provenance lead, but inspect individual items | Metadata/link only pending rights-holder confirmation | Cross-check recordings and item provenance with Taptajivanam/archive custodians |
+| SP-RADHA-GOVINDA-DAS-YOUTUBE | HH Radha Govind Das Goswami Maharaj — channel | https://www.youtube.com/@HHRadhaGovindDasGoswami | Channel presents katha, Bhagavatam, Harinam and Krishna-lila teachings in Hindi and English | Channel description identifies Maharaj as a direct disciple of Srila Prabhupada; treat as channel-supplied claim until independently confirmed per source | Public YouTube access is not permission to download, transcribe in bulk or train | Catalogue video IDs, dates, playlists, language and timestamps; seek channel/rights-holder permission |
+| SP-OTHER-VAISHNAVA-ARCHIVES | Additional Vaishnava teacher archives (discovery queue) | https://harikatha.com/ ; https://new.jayapatakaswamiarchives.net/ | Examples of dedicated archives for other Vaishnava teachers, including audio/transcript collections | Keep each teacher, sampradaya, institution and archive authority distinct; this is a discovery queue, not an approved blended corpus | Metadata/link only pending item-level rights review | Add sources one teacher/lineage at a time with verified attribution and permissions |
 | SP-RADHAVALLABH-SECONDARY | Radhavallabh context | https://radhavallabhtimes.com/c/satsang | Secondary collection links to Bhajan Marg videos and identifies itself as non-official | Explicitly secondary, not an institutional authority | Per-item rights; no blanket reuse | Use only as discovery aid, verify with primary/official source |
 
 ## Rules for approving a source
@@ -32,6 +40,17 @@ A source is not ingestion-approved until the record includes:
 7. Reviewer and review date.
 
 ## First acquisition order
+
+**Priority update (2026-12-16):** the user's first training-information priority is Vedabase and authenticated/attributed teachings from Srila Prabhupada, Amarendra Prabhu, Srila Gour Govinda Swami Maharaj, HH Radha Govind Das Goswami Maharaj, and other Vaishnava teachers. This updates the acquisition order below. It does not waive rights clearance or allow indiscriminate scraping. Begin with a complete source/recording catalogue and permission requests, then acquire only material whose licence or written permission explicitly allows the intended operation, including model training.
+
+0. Vedabase / BBT Prabhupada books, translations and purports: preserve edition and verse locators; request explicit rights for local storage, indexing, transformations and training. The live Vedabase site states its content is used with permission of BBT International and all rights reserved; reading access is not a training licence.
+1. Authenticated Prabhupada lectures, letters and conversations from authorised archives, including the Mayapur archive; retain recording IDs and transcript-to-audio timestamp alignment.
+2. Amarendra Prabhu's own archive and verified lecture records; record his stated relationship to HH Radha Govinda Dasa Goswami Maharaj as provenance, not as an assumption that every talk is authored by Maharaj.
+3. Srila Gour Govinda Swami's Taptajivanam and Ananda Sambada archives; prioritise original audio, verified transcripts and book/edition metadata.
+4. HH Radha Govind Das Goswami Maharaj's channel and other verified recordings; keep each talk timestamped and separately attributed.
+5. Expand teacher-by-teacher to other Vaishnava acharyas and speakers. Each sampradaya and teacher receives separate provenance and doctrinal context.
+
+
 
 1. Build a complete bibliography of core scriptures and Prabhupada works, including all purports and edition information.
 2. Verify authoritative text access and reuse permissions before bulk ingestion.
