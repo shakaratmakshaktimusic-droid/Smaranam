@@ -174,5 +174,5 @@ def main() -> None:
     print(f"saved={args.output} parameters={sum(p.numel() for p in model.parameters())}")
 
 
-if ___name__ == "__main__":
+if __name__ == "__main__":
     main()
