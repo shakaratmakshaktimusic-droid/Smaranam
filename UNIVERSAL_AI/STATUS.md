@@ -675,3 +675,9 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - Added `spiritual/context.py`, a bounded context formatter that preserves speaker/work/locator citations and instructs a downstream local model not to merge teachers or invent unsupported claims. Added five synthetic tests.
 - No inference engine has been called and no Android integration is claimed. The context adapter is ready for a local inference interface.
 - Universal AI workflow run **49810519322** is executing the source-catalogue permission tests. The context adapter tests were committed after that run started and need a subsequent CI run.
+
+
+### 2026-12-16 — CI failure diagnosed and test corrected
+- Workflow **49810519322** ran 85 unit tests; 84 passed and one permission-gate test failed because the test edited its source-catalogue file after the store had already loaded an in-memory permission snapshot.
+- The implementation intentionally snapshots catalogue permissions at store initialisation. Corrected the test to reopen the store after changing the catalogue, so it tests the intended security boundary rather than mutating a file behind a live instance.
+- Fix commit: `9b28c619acd43e7e8ef79523059d9c38d88b7864`. A new CI result is still required. The model-context adapter's tests were added separately and also await CI.
