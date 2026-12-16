@@ -11,8 +11,9 @@ class CapabilityPlannerTest {
         availableMb: Int = 2048,
         memoryClassMb: Int = 256,
         storageMb: Long = 8000,
-        lowRam: Boolean = false
-    ) = DeviceResources(ramMb, availableMb, memoryClassMb, storageMb, lowRam)
+        lowRam: Boolean = false,
+        hasNpu: Boolean = false
+    ) = DeviceResources(ramMb, availableMb, memoryClassMb, storageMb, lowRam, hasNpu)
 
     @Test fun fourGbCanQualifyForCompactVisionSampledVideoAndBasicAgentAfterBenchmark() {
         val all = CapabilityId.values().toSet()
@@ -24,15 +25,28 @@ class CapabilityPlannerTest {
         assertEquals(CapabilityAvailability.READY, result.getValue(CapabilityId.ANDROID_AGENT).availability)
     }
 
-    @Test fun sixGbCanQualifyForVisionAndAgentAfterBenchmark() {
+    @Test fun sixGbCanQualifyForCompactVisionVideoAndAgentAfterBenchmark() {
         val all = CapabilityId.values().toSet()
         val result = CapabilityPlanner.plan(
             device(6144, 3072, 384),
             CapabilityRequest(all, all, all)
         ).associateBy { it.id }
         assertEquals(CapabilityAvailability.READY, result.getValue(CapabilityId.IMAGE_UNDERSTANDING).availability)
+        assertEquals(CapabilityAvailability.READY, result.getValue(CapabilityId.VIDEO_UNDERSTANDING).availability)
         assertEquals(CapabilityAvailability.READY, result.getValue(CapabilityId.ANDROID_AGENT).availability)
-        assertEquals(CapabilityAvailability.DEVICE_BELOW_MINIMUM, result.getValue(CapabilityId.VIDEO_UNDERSTANDING).availability)
+    }
+
+    @Test fun eightGbCpuGpuOnlyDeviceCanQualifyWithoutNpu() {
+        val all = CapabilityId.values().toSet()
+        val result = CapabilityPlanner.plan(
+            device(8192, 3072, 256, lowRam = true, hasNpu = false),
+            CapabilityRequest(all, all, all)
+        ).associateBy { it.id }
+        assertEquals(CapabilityAvailability.READY, result.getValue(CapabilityId.IMAGE_UNDERSTANDING).availability)
+        assertEquals(CapabilityAvailability.READY, result.getValue(CapabilityId.VIDEO_UNDERSTANDING).availability)
+        assertEquals(CapabilityAvailability.READY, result.getValue(CapabilityId.ANDROID_AGENT).availability)
+        // The experimental image-generation tier has a higher app-memory-class requirement.
+        assertEquals(CapabilityAvailability.DEVICE_BELOW_MINIMUM, result.getValue(CapabilityId.IMAGE_GENERATION).availability)
     }
 
     @Test fun eightGbStillRequiresBenchmarkForVideo() {
@@ -63,14 +77,16 @@ class CapabilityPlannerTest {
         ))
     }
 
-    @Test fun lowRamDeviceIsRejectedEvenWithLargeReportedRam() {
+    @Test fun lowRamClassificationIsATuningSignalNotABlanketRejection() {
         val request = CapabilityRequest(
             setOf(CapabilityId.LANGUAGE_CORE),
             setOf(CapabilityId.LANGUAGE_CORE),
             setOf(CapabilityId.LANGUAGE_CORE)
         )
-        val result = CapabilityPlanner.plan(device(ramMb = 8192, lowRam = true), request).first()
-        assertEquals(CapabilityAvailability.DEVICE_BELOW_MINIMUM, result.availability)
+        val result = CapabilityPlanner.plan(
+            device(ramMb = 8192, availableMb = 2048, lowRam = true), request
+        ).first()
+        assertEquals(CapabilityAvailability.READY, result.availability)
     }
 
     @Test fun insufficientMemoryHeadroomPreventsActivation() {
