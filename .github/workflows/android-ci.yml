@@ -2,7 +2,7 @@ name: Smaranam Android Debug CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, research/universal-on-device-intelligence]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -43,11 +43,19 @@ jobs:
         run: |
           keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
       - name: Run unit tests and build debug APK
-        run: gradle :app:testDebugUnitTest :app:assembleDebug --no-daemon
+        run: gradle :app:testDebugUnitTest :app:assembleDebug :universal-ai:assembleDebug --no-daemon
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: smaranam-2.1.4-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Universal AI prototype APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: universal-ai-prototype-debug-apk
+          path: universal-ai/build/outputs/apk/debug/universal-ai-debug.apk
           if-no-files-found: error
           retention-days: 30
