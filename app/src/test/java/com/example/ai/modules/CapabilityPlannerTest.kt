@@ -45,7 +45,6 @@ class CapabilityPlannerTest {
         assertEquals(CapabilityAvailability.READY, result.getValue(CapabilityId.IMAGE_UNDERSTANDING).availability)
         assertEquals(CapabilityAvailability.READY, result.getValue(CapabilityId.VIDEO_UNDERSTANDING).availability)
         assertEquals(CapabilityAvailability.READY, result.getValue(CapabilityId.ANDROID_AGENT).availability)
-        // The experimental image-generation tier has a higher app-memory-class requirement.
         assertEquals(CapabilityAvailability.DEVICE_BELOW_MINIMUM, result.getValue(CapabilityId.IMAGE_GENERATION).availability)
     }
 
@@ -64,7 +63,8 @@ class CapabilityPlannerTest {
             enabled = emptySet(),
             benchmarkPassed = setOf(CapabilityId.IMAGE_UNDERSTANDING)
         )
-        val result = CapabilityPlanner.plan(device(6144, 3072, 384), request).first()
+        val result = CapabilityPlanner.plan(device(6144, 3072, 384), request)
+            .associateBy { it.id }.getValue(CapabilityId.IMAGE_UNDERSTANDING)
         assertEquals(CapabilityAvailability.DISABLED_BY_USER, result.availability)
     }
 
@@ -85,7 +85,7 @@ class CapabilityPlannerTest {
         )
         val result = CapabilityPlanner.plan(
             device(ramMb = 8192, availableMb = 2048, lowRam = true), request
-        ).first()
+        ).associateBy { it.id }.getValue(CapabilityId.LANGUAGE_CORE)
         assertEquals(CapabilityAvailability.READY, result.availability)
     }
 
@@ -95,7 +95,8 @@ class CapabilityPlannerTest {
             setOf(CapabilityId.IMAGE_UNDERSTANDING),
             setOf(CapabilityId.IMAGE_UNDERSTANDING)
         )
-        val result = CapabilityPlanner.plan(device(6144, 1000, 384), request).first()
+        val result = CapabilityPlanner.plan(device(6144, 1000, 384), request)
+            .associateBy { it.id }.getValue(CapabilityId.IMAGE_UNDERSTANDING)
         assertEquals(CapabilityAvailability.INSUFFICIENT_MEMORY_HEADROOM, result.availability)
     }
 }
