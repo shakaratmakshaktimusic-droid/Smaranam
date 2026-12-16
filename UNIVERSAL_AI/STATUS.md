@@ -43,3 +43,11 @@ Use a staged, local-first Android assistant. Deliver a useful limited applicatio
 4. Train a compact project-owned model on permitted material; evaluate real conversational quality and held-out generalisation.
 5. Complete LiteRT conversion/parity and add model update support only after runtime/device gates pass.
 6. Measure RAM, latency, storage, thermal behaviour and battery on the target 4 GB Android device before claiming it is efficient.
+
+## Persistent release-signing preparation — 2026-12-16
+
+- Gradle now supports a release APK signed with a persistent keystore supplied at build time; no signing key or password is stored in the repository.
+- CI accepts four protected GitHub Actions secrets: `UNIVERSAL_AI_KEYSTORE_BASE64`, `UNIVERSAL_AI_STORE_PASSWORD`, `UNIVERSAL_AI_KEY_ALIAS`, and `UNIVERSAL_AI_KEY_PASSWORD`.
+- When all four secrets are configured, CI decodes the keystore only into the ephemeral runner, builds the release APK, and uploads it as a separate artifact. Without them, CI continues to build/test and upload only the debug APK; no unsigned release is presented as an update.
+- These changes are committed on the research branch. The GitHub connector has not yet returned a workflow run for the latest workflow commit, so this signing-ready CI change is not yet validated by a fresh run.
+- The user must configure the four secrets in repository Settings → Secrets and variables → Actions before persistent-signed upgrades can be produced. Never commit the keystore itself.
