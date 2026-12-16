@@ -6,6 +6,8 @@ Android/NNAPI/LiteRT/CPU backend must enforce the declared limits itself.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
+from pathlib import Path
 from typing import Callable, Protocol
 
 
@@ -86,8 +88,11 @@ def validate_descriptor(descriptor: RuntimeDescriptor) -> None:
     )
     if any(not isinstance(value, str) or not value.strip() for value in required_strings):
         raise ValueError("Runtime descriptor identity, local artifact and licence fields are required")
-    if descriptor.artifact_path.startswith(("http://", "https://")):
-        raise ValueError("Model artifacts must be local; remote artifact URLs are forbidden")
+    artifact = Path(descriptor.artifact_path)
+    if not artifact.is_absolute():
+        raise ValueError("Model artifact path must be an absolute local path")
+    if len(descriptor.artifact_sha256) != 64 or any(ch not in "0123456789abcdefABCDEF" for ch in descriptor.artifact_sha256):
+        raise ValueError("artifact_sha256 must be a 64-character hexadecimal SHA-256")
     if descriptor.network_access:
         raise ValueError("Network-enabled inference runtimes are not accepted")
     if not descriptor.supported_tasks or any(not task.strip() for task in descriptor.supported_tasks):
@@ -103,7 +108,7 @@ def validate_descriptor(descriptor: RuntimeDescriptor) -> None:
 
 def validate_request(request: InferenceRequest, descriptor: RuntimeDescriptor) -> None:
     validate_descriptor(descriptor)
-    if not request.request_id.strip():
+    if not isinstance(request.request_id, str) or not request.request_id.strip():
         raise ValueError("request_id must be non-empty")
     if request.task not in descriptor.supported_tasks:
         raise ValueError(f"Unsupported task: {request.task}")
@@ -113,8 +118,8 @@ def validate_request(request: InferenceRequest, descriptor: RuntimeDescriptor) -
         raise ValueError("Requested output tokens exceed the runtime limit")
     if not 1 <= request.context_tokens <= descriptor.max_context_tokens:
         raise ValueError("Requested context tokens exceed the runtime limit")
-    if not 0.0 <= request.temperature <= 2.0:
-        raise ValueError("temperature must be between 0 and 2")
+    if not isinstance(request.temperature, (int, float)) or isinstance(request.temperature, bool) or not isfinite(request.temperature) or not 0.0 <= request.temperature <= 2.0:
+        raise ValueError("temperature must be a finite number between 0 and 2")
     if request.seed is not None and (not isinstance(request.seed, int) or isinstance(request.seed, bool)):
         raise ValueError("seed must be an integer or None")
 
@@ -135,9 +140,9 @@ def validate_result(result: InferenceResult, request: InferenceRequest, descript
         raise ValueError("Runtime generated more tokens than requested")
     if result.peak_memory_bytes > descriptor.max_resident_memory_bytes:
         raise ValueError("Runtime exceeded its declared resident-memory ceiling")
-    if result.latency_ms < 0:
-        raise ValueError("latency_ms must be non-negative")
-    if not result.finish_reason.strip():
+    if not isinstance(result.latency_ms, (int, float)) or isinstance(result.latency_ms, bool) or not isfinite(result.latency_ms) or result.latency_ms < 0:
+        raise ValueError("latency_ms must be a finite non-negative number")
+    if not isinstance(result.finish_reason, str) or not result.finish_reason.strip():
         raise ValueError("finish_reason must be non-empty")
 
 
