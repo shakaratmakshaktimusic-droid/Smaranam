@@ -642,3 +642,10 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - Expanded spiritual/SOURCE_REGISTER.md with source leads and distinct provenance for these collections; updated the corpus plan with a rights-gated acquisition and training sequence.
 - Verified source discovery leads: Vedabase states its content is used with BBT International permission and all rights reserved; Taptajivanam describes its Gour Govinda Swami archive; Ananda Sambada documents archive stewardship; ISKCON Boston links Amarendra Dasa's archive and describes his disciplic relationship; Radha Govind Das Goswami Maharaj's channel provides a discovery catalogue.
 - No protected content has been copied or used to train weights. No source grants blanket training rights by being public or downloadable. Next gate is explicit item/collection permission, followed by a source-aware retrieval corpus and document-separated training data.
+
+### 2026-12-16 — Source catalogue validator and CI fixture repair
+- Added a machine-readable metadata-only catalogue for Vedabase, Prabhupada's Mayapur lectures, Amarendra Dasa, Gour Govinda Swami, Radha Govind Das Goswami Maharaj and additional teacher-specific archive leads.
+- Added a catalogue schema and a standard-library Python validator. It rejects duplicate source IDs, malformed source URLs, missing attribution metadata and inconsistent training-rights declarations.
+- All currently catalogued records are explicitly metadata/link-only, allow view only, and have `training_cleared=false`. No source text, audio or video was copied.
+- Diagnosed the latest failed Universal AI CI run: the new corpus training-permission gate correctly rejected an older synthetic unit-test manifest that omitted `permitted_operations`. Updated that test fixture to explicitly mark its own project-authored synthetic text as train-permitted.
+- The CI run triggered by the fixture repair is still running; the source-catalogue validator was added after that run started, so it still needs a CI run that includes the newest commit. No passing result is claimed yet.
