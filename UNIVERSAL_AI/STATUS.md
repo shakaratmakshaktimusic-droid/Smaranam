@@ -657,3 +657,13 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - Added synthetic-only tests for ranking, citation provenance, teacher separation, permission rejection, invalid inputs and no-match behaviour. No copyrighted source material was added.
 - Universal AI workflow run **49808052564** was triggered by the retrieval test commit. Its benchmark validator, training/specification tests, byte-model candidates, SAAF experiments, ablations, sweeps and inference/profile steps have all completed successfully; the job's final status is still being polled.
 - Android release workflow **49808052847** failed on this commit. This is not an APK build success; Android build failure still needs separate diagnosis.
+
+
+### 2026-12-16 — Persistent local spiritual knowledge index
+- Added `spiritual/knowledge_store.py`: SQLite persistence plus FTS5 full-text search, local JSONL ingestion, exact teacher filtering, upsert-by-passage-ID, index statistics and deterministic result ordering.
+- Search results retain source ID, speaker, work title, locator, language, source URL and SHA-256 of indexed passage text. No network access or remote fetch is performed.
+- Index ingestion validates the complete batch before writing and requires explicit `view` + `index` permissions. This does not grant or imply model-training permission.
+- Added seven synthetic-only tests covering persistence across reopen, attribution, teacher separation, permission rejection without partial writes, updates, duplicate IDs, query handling and malformed JSONL.
+- Added `spiritual/KNOWLEDGE_INDEX.md` with local JSONL format and CLI usage. The source catalogue remains metadata-only; no teacher material has been downloaded or indexed.
+- CI workflow now includes the spiritual Python path for push and pull-request events and checks the knowledge-store CLI. The new run must finish before the implementation is called CI-verified.
+- This component is not yet wired to a generative model or Android app.
