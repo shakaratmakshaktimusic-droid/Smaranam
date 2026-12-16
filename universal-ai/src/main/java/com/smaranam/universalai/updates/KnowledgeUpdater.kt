@@ -65,7 +65,7 @@ class KnowledgeUpdater(private val context: Context) {
         val connection = URL(address).openConnection() as HttpURLConnection
         connection.connectTimeout = 10_000
         connection.readTimeout = 15_000
-        connection.instanceFollowRedirects = false
+        connection.instanceFollowRedirects = true
         connection.setRequestProperty("User-Agent", "UniversalAI-Android/0.1")
         return try {
             require(connection.responseCode == HttpURLConnection.HTTP_OK) { "Update server returned HTTP ${connection.responseCode}" }
