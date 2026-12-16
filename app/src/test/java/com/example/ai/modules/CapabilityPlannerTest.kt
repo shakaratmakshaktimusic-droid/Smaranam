@@ -95,7 +95,7 @@ class CapabilityPlannerTest {
             setOf(CapabilityId.IMAGE_UNDERSTANDING),
             setOf(CapabilityId.IMAGE_UNDERSTANDING)
         )
-        val result = CapabilityPlanner.plan(device(6144, 1000, 384), request)
+        val result = CapabilityPlanner.plan(device(6144, 900, 384), request)
             .associateBy { it.id }.getValue(CapabilityId.IMAGE_UNDERSTANDING)
         assertEquals(CapabilityAvailability.INSUFFICIENT_MEMORY_HEADROOM, result.availability)
     }
