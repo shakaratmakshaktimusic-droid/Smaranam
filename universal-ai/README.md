@@ -1,30 +1,35 @@
 # Universal AI Android prototype
 
-This is a separate Android application module. It does not modify or replace the existing Smaranam protection app.
+A separate Android application module. It does not replace or modify the existing Smaranam protection app.
 
-## Privacy and current scope
+## What works in this first usable stage
 
-- The manifest intentionally declares no INTERNET permission.
-- No Firebase AI, Gemini API, cloud inference, account sign-in or analytics is included.
-- Model discovery fails closed. The UI never claims that a local model is ready when it has not passed validation.
-- The first screen is an installable application foundation, **not yet the usable AI prototype**. Chat remains disabled until a verified on-device model runtime is integrated.
+- Offline, on-device question answering over a bundled, source-attributed knowledge pack.
+- Retrieval returns an explicit answer and source, or says when the local pack does not contain a reliable answer.
+- A manual update control downloads a new knowledge pack over HTTPS, checks its SHA-256 digest, validates the schema, and atomically activates it while preserving a backup.
+- The question itself is never sent to the update server. Network access is used only when the user taps **Check for updates**.
+- The app requests no microphone, accessibility, overlay, or other agent permissions.
+
+## Honest limitations
+
+This is a small retrieval assistant, **not yet a generative language model**. It answers questions represented in its knowledge pack; it cannot reason broadly or write arbitrary new explanations. The initial pack is a starter collection, not an authoritative encyclopedia. Source labels identify the material to verify; they do not replace checking the original source.
+
+The update manifest and pack currently use HTTPS plus a SHA-256 digest. Because the digest is served by the same repository as the pack, this is an integrity check against accidental corruption, not an independent publisher signature. Before general release, updates must also be signed with a separately pinned public key, and rollback protection must be strengthened.
 
 ## Build
 
-`./gradlew :universal-ai:assembleDebug`
+`./gradlew :universal-ai:testDebugUnitTest :universal-ai:assembleDebug`
 
-Expected output:
+APK:
 
 `universal-ai/build/outputs/apk/debug/universal-ai-debug.apk`
 
-## First-prototype gates still open
+## Next stages
 
-1. Select and license-check a model architecture and tokenizer suitable for the 4 GB RAM tier.
-2. Convert the project-owned checkpoint to a supported mobile format and prove numerical parity.
-3. Implement tokenizer, streaming generation, cancellation and memory-bounded inference.
-4. Connect the grounded local knowledge retrieval adapter with source citations.
-5. Add persistent local conversation history and model lifecycle controls.
-6. Run unit/instrumentation tests and build the APK.
-7. Measure cold/warm latency, peak PSS, storage, thermal behaviour and battery on a physical low-end device.
-
-Do not bundle a model until these gates pass. The synthetic byte-level benchmark models are not conversational models.
+1. Expand and review the knowledge corpus with source provenance and rights records.
+2. Train a compact project-owned language model on permitted data; evaluate held-out quality rather than synthetic benchmark accuracy alone.
+3. Convert the model to a supported Android runtime, prove numerical parity, then add verified model-artifact updates.
+4. Integrate model generation with retrieval, citations, bounded memory and cancellation.
+5. Add on-device voice input/output.
+6. Add permission-controlled Android actions with confirmation for sensitive operations.
+7. Measure latency, peak PSS, storage, thermals and battery on a physical low-end device.
