@@ -124,3 +124,7 @@ Work begun on branch feature/modular-capability-runtime:
 - Signed release workflow failed at the secret-validation step before compilation because release signing secrets are unavailable in this branch. CodeQL PR job was still running at the last check. Android unit-test/debug-build status is not yet verified.
 
 Continue from the branch and run/test actual code. The planner is only an admission prototype; external APK installation, signature verification, IPC, model loading, thermal-aware scheduling and physical-device benchmarks remain unimplemented. Do not describe the optional capabilities as already working.
+
+
+## 2026-12-16 correction — low-end AI vision is a core requirement
+Do not impose a 6 GB minimum for image understanding or an 8 GB minimum for all video understanding. The user explicitly requires compact vision and useful multimodal AI on low-end devices. The planner now admits compact image understanding, sequential sparse-frame short-video analysis, and basic agent planning on 4 GB devices after real device benchmarks. CPU/GPU fallback is mandatory; NPU acceleration is optional. Dimensity 6300 with 8 GB is a target CPU/GPU fallback device; Dimensity 7300 is a stronger NPU-equipped comparison device. 6/8 GB tiers should improve quality, resolution, context length, speed and concurrency—not unlock the only implementation. Low-end video is not promised to be real-time. Latest Android Debug CI for 7e8ed8ce was still running at the last check.
