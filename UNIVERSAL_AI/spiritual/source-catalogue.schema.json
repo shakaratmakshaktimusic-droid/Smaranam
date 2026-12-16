@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Smaranam metadata-only spiritual source catalogue",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["catalogue_version", "reviewed_at", "purpose", "records"],
+  "properties": {
+    "catalogue_version": {"const": 1},
+    "reviewed_at": {"type": "string", "format": "date"},
+    "purpose": {"type": "string", "minLength": 1},
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source_id", "teacher", "collection", "tradition", "source_class", "url", "attribution_status", "rights_status", "permitted_operations", "training_cleared", "notes"],
+        "properties": {
+          "source_id": {"type": "string", "pattern": "^[A-Z0-9-]+$"},
+          "teacher": {"type": "string", "minLength": 1},
+          "collection": {"type": "string", "minLength": 1},
+          "tradition": {"type": "string", "minLength": 1},
+          "source_class": {"type": "string", "minLength": 1},
+          "url": {"type": "string", "format": "uri"},
+          "attribution_status": {"type": "string", "minLength": 1},
+          "rights_status": {"enum": ["metadata_link_only", "unknown", "restricted", "public_domain_verified", "open_licence_verified", "permission_granted"]},
+          "permitted_operations": {"type": "array", "uniqueItems": true, "items": {"enum": ["view", "quote", "download", "store", "index", "transform", "train", "redistribute"]}},
+          "training_cleared": {"type": "boolean"},
+          "notes": {"type": "string"}
+        },
+        "allOf": [
+          {
+            "if": {"properties": {"training_cleared": {"const": false}}, "required": ["training_cleared"]},
+            "then": {"properties": {"permitted_operations": {"not": {"contains": {"const": "train"}}}}}
+          },
+          {
+            "if": {"properties": {"training_cleared": {"const": true}}, "required": ["training_cleared"]},
+            "then": {"properties": {"permitted_operations": {"contains": {"const": "train"}}, "rights_status": {"enum": ["public_domain_verified", "open_licence_verified", "permission_granted"]}}}
+          }
+        ]
+      }
+    }
+  }
+}
