@@ -667,3 +667,11 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - Added `spiritual/KNOWLEDGE_INDEX.md` with local JSONL format and CLI usage. The source catalogue remains metadata-only; no teacher material has been downloaded or indexed.
 - CI workflow now includes the spiritual Python path for push and pull-request events and checks the knowledge-store CLI. The new run must finish before the implementation is called CI-verified.
 - This component is not yet wired to a generative model or Android app.
+
+
+### 2026-12-16 — Catalogue-enforced indexing and grounded model context
+- Hardened `KnowledgeStore`: every imported passage must reference a known source ID in the selected source catalogue, and both the passage and authoritative catalogue must permit `view` and `index`. A passage cannot grant itself indexing rights. The checked-in real-source catalogue remains view-only, so imports are correctly blocked until explicit rights review.
+- Added tests for unknown source IDs and source-catalogue denial, in addition to persistence and FTS behaviour.
+- Added `spiritual/context.py`, a bounded context formatter that preserves speaker/work/locator citations and instructs a downstream local model not to merge teachers or invent unsupported claims. Added five synthetic tests.
+- No inference engine has been called and no Android integration is claimed. The context adapter is ready for a local inference interface.
+- Universal AI workflow run **49810519322** is executing the source-catalogue permission tests. The context adapter tests were committed after that run started and need a subsequent CI run.
