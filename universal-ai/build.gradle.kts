@@ -3,6 +3,17 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val releaseKeystorePath = System.getenv("UNIVERSAL_AI_KEYSTORE_PATH")
+val releaseStorePassword = System.getenv("UNIVERSAL_AI_STORE_PASSWORD")
+val releaseKeyAlias = System.getenv("UNIVERSAL_AI_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("UNIVERSAL_AI_KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    releaseKeystorePath,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.smaranam.universalai"
     compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -14,6 +25,26 @@ android {
         versionCode = 1
         versionName = "0.1.0-prototype"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    if (hasReleaseSigning) {
+        signingConfigs {
+            create("persistentRelease") {
+                storeFile = file(requireNotNull(releaseKeystorePath))
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("persistentRelease")
+            }
+        }
     }
 
     compileOptions {
