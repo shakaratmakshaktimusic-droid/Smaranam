@@ -43,3 +43,8 @@ python -m spiritual.knowledge_store stats ./data/knowledge.sqlite3
 ## Current boundary
 
 This is a persistent local retrieval component, not yet connected to an Android app or a generative model. The current source catalogue remains metadata-only; no Vedabase or lecture content has been downloaded, copied, indexed or used for training. Use project-authored synthetic fixtures to test the pipeline until the relevant rights holders grant the required permissions.
+
+
+## Model-context adapter
+
+`spiritual/context.py` provides `build_grounded_context(results, max_characters=6000)`. Pass it the list returned by `KnowledgeStore.search()`. It produces a bounded context string, citation records and instructions that require the model to keep speakers distinct, cite claims, and acknowledge insufficient evidence. It does not invoke a model. The calling inference layer must pass `system_instructions` and `context` to its local model and display the returned citation IDs to the user.
