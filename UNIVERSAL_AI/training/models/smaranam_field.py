@@ -77,8 +77,11 @@ class SmaranamAdaptiveAssociativeField(nn.Module):
     def _validate_byte_ids(self, byte_ids: torch.Tensor) -> None:
         if byte_ids.device != self.byte_codes.device:
             raise ValueError("byte IDs and model parameters must be on the same device")
-        if byte_ids.numel() and (bool((byte_ids < 0).any()) or bool((byte_ids > 255).any())):
-            raise ValueError("byte IDs must be in the inclusive range 0..255")
+        # Python bool() over a tensor is data-dependent and breaks torch.export tracing.
+        # Exported embedding ops still enforce index bounds at execution time.
+        if not torch.compiler.is_compiling() and byte_ids.numel():
+            if bool((byte_ids < 0).any()) or bool((byte_ids > 255).any()):
+                raise ValueError("byte IDs must be in the inclusive range 0..255")
 
     def step(self, byte_ids: torch.Tensor, carry: AssociativeFieldState,
              compute_logits: bool = True, validate_byte_ids: bool = True) -> tuple[torch.Tensor | None, AssociativeFieldState]:
