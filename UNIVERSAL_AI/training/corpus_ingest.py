@@ -42,6 +42,13 @@ def load_local_corpus(manifest_path: str | Path, validation_fraction: float = 0.
         seen_ids.add(doc_id)
         if rights not in ALLOWED_RIGHTS or entry.get("rights_verified") is not True:
             raise ValueError(f"Document {doc_id!r} lacks verified permitted rights")
+        permitted_operations = entry.get("permitted_operations")
+        if (not isinstance(permitted_operations, list)
+                or any(not isinstance(operation, str) for operation in permitted_operations)
+                or "train" not in permitted_operations):
+            raise ValueError(
+                f"Document {doc_id!r} is not explicitly cleared for model training"
+            )
         if not isinstance(source, str) or not source.strip():
             raise ValueError(f"Document {doc_id!r} needs source provenance")
         if not isinstance(rel_path, str) or not rel_path.strip():
@@ -59,7 +66,7 @@ def load_local_corpus(manifest_path: str | Path, validation_fraction: float = 0.
         raw.decode("utf-8", errors="strict")
         split_key = int.from_bytes(hashlib.sha256(doc_id.encode("utf-8")).digest(), "big")
         (validation_docs if split_key <= validation_threshold else train_docs).append(raw)
-        accepted.append({"id": doc_id, "path": rel_path, "rights": rights, "source": source})
+        accepted.append({"id": doc_id, "path": rel_path, "rights": rights, "permitted_operations": permitted_operations, "source": source})
     if not train_docs or not validation_docs:
         raise ValueError("Stable document split produced an empty partition; add documents or adjust validation_fraction")
     splits = split_document_corpus(train_docs, validation_docs)

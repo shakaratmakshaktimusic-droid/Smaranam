@@ -10,12 +10,13 @@
       "minItems": 3,
       "items": {
         "type": "object",
-        "required": ["id", "path", "rights", "rights_verified", "source"],
+        "required": ["id", "path", "rights", "rights_verified", "permitted_operations", "source"],
         "properties": {
           "id": {"type": "string", "minLength": 1},
           "path": {"type": "string", "minLength": 1},
           "rights": {"enum": ["public_domain", "permission_granted", "project_authored"]},
           "rights_verified": {"const": true},
+          "permitted_operations": {"type": "array", "uniqueItems": true, "contains": {"const": "train"}, "items": {"enum": ["view", "quote", "download", "store", "index", "transform", "train", "redistribute"]}},
           "source": {"type": "string", "minLength": 1}
         },
         "additionalProperties": true

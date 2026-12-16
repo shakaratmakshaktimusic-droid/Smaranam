@@ -11,7 +11,7 @@ class CorpusIngestTests(unittest.TestCase):
             name = f"doc-{index}.txt"
             (root / name).write_text(f"Unique source document number {index}. " * 12, encoding="utf-8")
             docs.append({"id": f"stable-document-{index}", "path": name, "rights": rights,
-                         "rights_verified": verified, "source": f"Source catalogue record {index}"})
+                         "rights_verified": verified, "permitted_operations": ["view", "store", "train"], "source": f"Source catalogue record {index}"})
         manifest = root / "manifest.json"
         manifest.write_text(json.dumps({"version": 1, "documents": docs}), encoding="utf-8")
         return manifest
@@ -29,6 +29,16 @@ class CorpusIngestTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(ValueError):
                 load_local_corpus(self._fixture(Path(directory), rights="unknown", verified=False))
+
+    def test_rejects_documents_without_explicit_training_permission(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = self._fixture(root)
+            data = json.loads(manifest.read_text())
+            data["documents"][0]["permitted_operations"] = ["view", "store"]
+            manifest.write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError, "not explicitly cleared for model training"):
+                load_local_corpus(manifest)
 
     def test_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as directory:
