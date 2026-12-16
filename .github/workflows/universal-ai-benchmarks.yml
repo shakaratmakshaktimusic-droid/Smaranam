@@ -6,6 +6,7 @@ on:
       - "UNIVERSAL_AI/benchmarks/**/*.py"
       - "UNIVERSAL_AI/contracts/**"
       - "UNIVERSAL_AI/training/**/*.py"
+      - "UNIVERSAL_AI/spiritual/**/*.py"
       - "UNIVERSAL_AI/training/requirements.txt"
       - "UNIVERSAL_AI/experiments/**/*.py"
       - ".github/workflows/universal-ai-benchmarks.yml"
