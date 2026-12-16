@@ -649,3 +649,11 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - All currently catalogued records are explicitly metadata/link-only, allow view only, and have `training_cleared=false`. No source text, audio or video was copied.
 - Diagnosed the latest failed Universal AI CI run: the new corpus training-permission gate correctly rejected an older synthetic unit-test manifest that omitted `permitted_operations`. Updated that test fixture to explicitly mark its own project-authored synthetic text as train-permitted.
 - The CI run triggered by the fixture repair is still running; the source-catalogue validator was added after that run started, so it still needs a CI run that includes the newest commit. No passing result is claimed yet.
+
+
+### 2026-12-16 — Offline spiritual retrieval prototype
+- Added `spiritual/retrieval.py`: a local-only BM25 retrieval function over caller-supplied passage records. It performs no network access and preserves source ID, teacher, work title and exact locator in every result citation.
+- Retrieval refuses records unless their metadata explicitly permits both `view` and `index`; teacher filtering keeps different speakers' material separate.
+- Added synthetic-only tests for ranking, citation provenance, teacher separation, permission rejection, invalid inputs and no-match behaviour. No copyrighted source material was added.
+- Universal AI workflow run **49808052564** was triggered by the retrieval test commit. Its benchmark validator, training/specification tests, byte-model candidates, SAAF experiments, ablations, sweeps and inference/profile steps have all completed successfully; the job's final status is still being polled.
+- Android release workflow **49808052847** failed on this commit. This is not an APK build success; Android build failure still needs separate diagnosis.
