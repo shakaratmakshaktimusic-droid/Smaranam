@@ -1,0 +1,142 @@
+{
+  "catalogue_version": 1,
+  "reviewed_at": "2026-12-16",
+  "purpose": "Metadata-only discovery catalogue. Contains public source names and catalogue URLs, not copied scripture, lecture transcripts, audio or video.",
+  "records": [
+    {
+      "source_id": "SP-VEDABASE-PRIMARY",
+      "teacher": "A.C. Bhaktivedanta Swami Prabhupada",
+      "collection": "Bhaktivedanta VedaBase",
+      "tradition": "Gaudiya Vaishnava",
+      "source_class": "primary_text_portal",
+      "url": "https://vedabase.io/en/",
+      "attribution_status": "publisher/archive attribution; verify each edition",
+      "rights_status": "metadata_link_only",
+      "permitted_operations": [
+        "view"
+      ],
+      "training_cleared": false,
+      "notes": "The site states content is used with permission of BBT International and all rights reserved. No training permission inferred."
+    },
+    {
+      "source_id": "SP-PRABHUPADA-MAYAPUR-LECTURES",
+      "teacher": "A.C. Bhaktivedanta Swami Prabhupada",
+      "collection": "Mayapur lecture archive",
+      "tradition": "Gaudiya Vaishnava",
+      "source_class": "institutional_archive",
+      "url": "https://srimayapurdhama.com/srilaprabhupada/lectures-mayapur/",
+      "attribution_status": "archive metadata; verify each recording",
+      "rights_status": "metadata_link_only",
+      "permitted_operations": [
+        "view"
+      ],
+      "training_cleared": false,
+      "notes": "Catalogue audio/transcript records individually; no blanket download or training permission."
+    },
+    {
+      "source_id": "SP-AMARENDRA-DASA",
+      "teacher": "Amarendra Dasa (Amarendra Prabhu)",
+      "collection": "Amarendra Dasa archive",
+      "tradition": "Gaudiya Vaishnava",
+      "source_class": "speaker_site",
+      "url": "https://amarendradasa.com/",
+      "attribution_status": "verify each item; biographical relationship separately attributed",
+      "rights_status": "metadata_link_only",
+      "permitted_operations": [
+        "view"
+      ],
+      "training_cleared": false,
+      "notes": "Do not conflate similarly named speakers or attribute his words to his spiritual authorities."
+    },
+    {
+      "source_id": "SP-AMARENDRA-ISKCON-BOSTON",
+      "teacher": "Amarendra Dasa (Amarendra Prabhu)",
+      "collection": "ISKCON Boston profile and lecture listings",
+      "tradition": "Gaudiya Vaishnava",
+      "source_class": "institutional_profile",
+      "url": "https://iskconboston.org/people/amarendra-dasa",
+      "attribution_status": "institutional biographical claim; verify per item",
+      "rights_status": "metadata_link_only",
+      "permitted_operations": [
+        "view"
+      ],
+      "training_cleared": false,
+      "notes": "Discovery and identity corroboration only; not permission to train on talks."
+    },
+    {
+      "source_id": "SP-GOUR-GOVINDA-TAPTAJIVANAM",
+      "teacher": "Srila Gour Govinda Swami Maharaj",
+      "collection": "Taptajivanam archive",
+      "tradition": "Gaudiya Vaishnava",
+      "source_class": "dedicated_archive",
+      "url": "https://taptajivanam.com/",
+      "attribution_status": "archive identity; verify individual recordings and editions",
+      "rights_status": "metadata_link_only",
+      "permitted_operations": [
+        "view"
+      ],
+      "training_cleared": false,
+      "notes": "Preserve original audio, transcript version, language and timestamp alignment as separate metadata."
+    },
+    {
+      "source_id": "SP-GOUR-GOVINDA-ANANDA",
+      "teacher": "Srila Gour Govinda Swami Maharaj",
+      "collection": "Ananda Sambada archive project",
+      "tradition": "Gaudiya Vaishnava",
+      "source_class": "archive_project",
+      "url": "https://www.gourgovindaswami.org/the-archives-project",
+      "attribution_status": "archive stewardship description; verify individual items",
+      "rights_status": "metadata_link_only",
+      "permitted_operations": [
+        "view"
+      ],
+      "training_cleared": false,
+      "notes": "Cross-check catalogue items with archive custodians and Taptajivanam."
+    },
+    {
+      "source_id": "SP-RADHA-GOVINDA-DAS-YOUTUBE",
+      "teacher": "HH Radha Govind Das Goswami Maharaj",
+      "collection": "Official YouTube channel",
+      "tradition": "Gaudiya Vaishnava",
+      "source_class": "official_channel",
+      "url": "https://www.youtube.com/@HHRadhaGovindDasGoswami",
+      "attribution_status": "channel-supplied biographical claim; verify per item",
+      "rights_status": "metadata_link_only",
+      "permitted_operations": [
+        "view"
+      ],
+      "training_cleared": false,
+      "notes": "Public availability is not permission to download, transcribe in bulk or train."
+    },
+    {
+      "source_id": "SP-OTHER-VAISHNAVA-ARCHIVES",
+      "teacher": "Multiple teachers; create one record per teacher",
+      "collection": "Additional Vaishnava archives discovery queue",
+      "tradition": "Do not assume a single tradition or lineage",
+      "source_class": "discovery_queue",
+      "url": "https://harikatha.com/",
+      "attribution_status": "verify each teacher, lineage and archive authority",
+      "rights_status": "metadata_link_only",
+      "permitted_operations": [
+        "view"
+      ],
+      "training_cleared": false,
+      "notes": "Add other collections as distinct source records; never merge teachers into an anonymous corpus."
+    },
+    {
+      "source_id": "SP-JAYAPATAKA-ARCHIVE",
+      "teacher": "HH Jayapataka Swami",
+      "collection": "Jayapataka Swami archives",
+      "tradition": "Gaudiya Vaishnava; verify institutional context",
+      "source_class": "dedicated_archive",
+      "url": "https://new.jayapatakaswamiarchives.net/",
+      "attribution_status": "archive identity; verify individual items",
+      "rights_status": "metadata_link_only",
+      "permitted_operations": [
+        "view"
+      ],
+      "training_cleared": false,
+      "notes": "Separate speaker-specific collection and rights review."
+    }
+  ]
+}
