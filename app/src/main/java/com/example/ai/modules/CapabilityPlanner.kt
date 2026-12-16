@@ -10,6 +10,7 @@ data class DeviceResources(
     val availableRamMb: Int,
     val appMemoryClassMb: Int,
     val freeStorageMb: Long,
+    /** Android's low-RAM classification is a tuning signal, never a blanket capability ban. */
     val isLowRamDevice: Boolean,
     val hasNeuralAccelerator: Boolean = false
 ) {
@@ -76,7 +77,7 @@ object CapabilityPlanner {
             val status = when {
                 spec.id !in request.installed -> CapabilityAvailability.NOT_INSTALLED
                 spec.id !in request.enabled -> CapabilityAvailability.DISABLED_BY_USER
-                device.isLowRamDevice || device.totalRamMb < spec.minimumRamMb ||
+                device.totalRamMb < spec.minimumRamMb ||
                     device.appMemoryClassMb < spec.minimumAppMemoryClassMb ||
                     device.freeStorageMb < spec.minimumFreeStorageMb ->
                     CapabilityAvailability.DEVICE_BELOW_MINIMUM
