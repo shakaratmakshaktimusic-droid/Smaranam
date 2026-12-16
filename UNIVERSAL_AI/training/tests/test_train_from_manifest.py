@@ -14,6 +14,7 @@ class TrainFromManifestTests(unittest.TestCase):
                 (root / filename).write_text((f"Document {index} contains a distinct phrase. " * 30), encoding="utf-8")
                 entries.append({"id": f"stable-document-{index}", "path": filename,
                                 "rights": "project_authored", "rights_verified": True,
+                                "permitted_operations": ["view", "store", "train"],
                                 "source": "Original test fixture written for this unit test"})
             manifest = root / "manifest.json"
             manifest.write_text(json.dumps({"version": 1, "documents": entries}), encoding="utf-8")
