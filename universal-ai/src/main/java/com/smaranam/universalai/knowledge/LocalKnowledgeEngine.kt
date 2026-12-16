@@ -62,7 +62,8 @@ class LocalKnowledgeEngine(private val context: Context) {
             val titleTokens = tokens(entry.title)
             val keywordTokens = entry.keywords.flatMap(::tokens).toSet()
             val hits = query.count { term ->
-                term in keywordTokens || term in titleTokens || (term == "law" && "laws" in keywordTokens)\n            }
+                term in keywordTokens || term in titleTokens || (term == "law" && "laws" in keywordTokens)
+            }
             val coverage = hits.toDouble() / query.size
             val phraseBonus = if (entry.title.lowercase(Locale.ROOT) in question.lowercase(Locale.ROOT)) 0.35 else 0.0
             val score = (coverage + phraseBonus).coerceAtMost(1.0)
