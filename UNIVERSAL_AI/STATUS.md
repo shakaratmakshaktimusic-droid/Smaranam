@@ -637,3 +637,6 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - Follow-up implementation: added AndroidDeviceResourceProbe to read actual total/available RAM, app memory class, low-RAM status and free storage; added CapabilityPreferencesStore so optional modules are disabled by default and explicit user choices persist locally. The shared core cannot be disabled independently.
 - Added three Robolectric tests for preference persistence, unknown IDs and the non-disableable core invariant.
 - Updated android-ci.yml so debug unit tests and debug APK builds also run on feature/** pushes; latest debug CI run is queued/in progress. Signed release CI remains expected to stop at missing release signing secrets and is not the relevant validation path for this prototype.
+
+- CI visibility: updated android-ci.yml to run the debug unit-test/APK workflow on feature/** pushes. Current run **49778989928** is executing the Android unit-test + debug APK step; final result pending. The signed-release workflow stops at its required-secret validation before compilation, so no release APK was produced.
+- Closed draft PR #9 deliberately: its comparison against main included the research branch's pre-existing history and was not a safe/clean merge candidate. Nothing was merged to main. Continue on feature/modular-capability-runtime.
