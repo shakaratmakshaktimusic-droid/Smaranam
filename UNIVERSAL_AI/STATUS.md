@@ -8,7 +8,7 @@ Use a staged, local-first Android assistant. Deliver a useful limited applicatio
 
 - Separate Gradle application module: `:universal-ai`, application ID `com.smaranam.universalai`.
 - No cloud inference or conversation upload. The app has INTERNET permission solely for user-initiated HTTPS update checks.
-- Bundled version-1 knowledge pack with 21 starter entries.
+- Bundled version-1 knowledge pack with 22 starter entries.
 - On-device lexical retrieval with source attribution and a low-confidence abstention response.
 - User-triggered knowledge update download, host/path allowlisting, SHA-256 check, JSON/schema validation, size limit, and backup/replace activation.
 - Robolectric tests for known answers, source return and unknown-question abstention.
