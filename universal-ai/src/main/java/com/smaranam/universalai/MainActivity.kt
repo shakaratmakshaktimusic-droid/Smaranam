@@ -1,6 +1,7 @@
 package com.smaranam.universalai
 
 import android.os.Bundle
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -29,6 +30,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -39,16 +44,18 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val runtimeStatus = LocalRuntimeStatus.inspect(assets)
-        setContent { UniversalAiScreen(runtimeStatus) }
+        setContent { UniversalAiScreen(runtimeStatus, applicationContext) }
     }
 }
 
 private data class ChatLine(val text: String, val fromUser: Boolean)
 
 @Composable
-private fun UniversalAiScreen(runtimeStatus: LocalRuntimeStatus.State) {
+private fun UniversalAiScreen(runtimeStatus: LocalRuntimeStatus.State, context: Context) {
     val messages = remember { mutableStateListOf<ChatLine>() }
     var prompt by remember { mutableStateOf("") }
+    var updateStatus by remember { mutableStateOf("Model updates can be checked when you are online.") }
+    var checkingUpdates by remember { mutableStateOf(false) }
 
     MaterialTheme {
         Surface(
@@ -78,10 +85,34 @@ private fun UniversalAiScreen(runtimeStatus: LocalRuntimeStatus.State) {
                             style = MaterialTheme.typography.bodySmall
                         )
                         Text(
-                            "Network access is not requested by this app.",
+                            "Internet is used only for explicit model/knowledge updates. AI inference is designed to stay on this phone.",
                             color = Color(0xFF9DB5A4),
                             style = MaterialTheme.typography.labelSmall
                         )
+                        Button(
+                            onClick = {
+                                checkingUpdates = true
+                                updateStatus = "Checking the model update manifest…"
+                                androidx.lifecycle.ProcessLifecycleOwner.get()
+                                kotlinx.coroutines.MainScope().launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        ModelUpdateRepository(context).checkForUpdate(installedVersion = 0)
+                                    }
+                                    updateStatus = when (result) {
+                                        is ModelUpdateRepository.CheckResult.Available ->
+                                            "Model version ${result.release.version} is available. Download and runtime validation will be enabled next."
+                                        is ModelUpdateRepository.CheckResult.NoRelease -> result.message
+                                        is ModelUpdateRepository.CheckResult.Failed -> "Update check failed: ${result.reason}"
+                                    }
+                                    checkingUpdates = false
+                                }
+                            },
+                            enabled = !checkingUpdates,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (checkingUpdates) "Checking…" else "Check model updates")
+                        }
+                        Text(updateStatus, color = Color(0xFFB6C9BA), style = MaterialTheme.typography.bodySmall)
                     }
                 }
 
