@@ -16,10 +16,10 @@ jobs:
   build-test:
     runs-on: ubuntu-latest
     env:
-      UNIVERSAL_AI_KEYSTORE_BASE64: ${{ secrets.UNIVERSAL_AI_KEYSTORE_BASE64 }}
-      UNIVERSAL_AI_STORE_PASSWORD: ${{ secrets.UNIVERSAL_AI_STORE_PASSWORD }}
-      UNIVERSAL_AI_KEY_ALIAS: ${{ secrets.UNIVERSAL_AI_KEY_ALIAS }}
-      UNIVERSAL_AI_KEY_PASSWORD: ${{ secrets.UNIVERSAL_AI_KEY_PASSWORD }}
+      UNIVERSAL_AI_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+      UNIVERSAL_AI_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+      UNIVERSAL_AI_KEY_ALIAS: upload
+      UNIVERSAL_AI_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK 21
