@@ -1,0 +1,16 @@
+{"text":"Universal AI is an independent research project. Its first language model is initialised with random weights and trained by this project's own training code."}
+{"text":"A language model learns patterns in sequences of tokens. During causal language modelling, the model predicts the next token using only earlier tokens."}
+{"text":"A tokenizer converts text into a sequence of token identifiers. The V1 tokenizer represents UTF-8 bytes and can reconstruct the original text."}
+{"text":"A transformer block contains attention, residual connections, normalisation, and a feed-forward network. Causal attention prevents a position from reading future positions."}
+{"text":"Training data must have clear provenance. Use original writing or material whose licence and permission allow the intended training use."}
+{"text":"A training example is a sequence of tokens. The input contains earlier tokens and the target contains the same sequence shifted one position to the left."}
+{"text":"The optimiser updates model parameters to reduce prediction loss. A lower training loss alone does not prove that a model understands facts or generalises."}
+{"text":"A held-out evaluation set must not be used for gradient updates. It measures whether the model can predict examples it did not train on."}
+{"text":"Universal AI is designed for private offline operation. The long-term engineering goal is a compact model that can run on modest Android hardware."}
+{"text":"A small model has limited capacity. It should answer cautiously when its training has not provided enough evidence for a reliable answer."}
+{"text":"Krishna smaranam means remembering Krishna. The project's stated purpose is to make technology serve spiritual practice rather than encourage attachment to a device."}
+{"text":"Gaudiya Vaishnava teachings and source material must be represented carefully. Do not invent quotations, references, or scriptural claims."}
+{"text":"A model checkpoint stores the model configuration and learned parameter values. A checkpoint can be evaluated and converted into a deployment format."}
+{"text":"Reproducible training records the random seed, data version, model configuration, optimiser settings, and training steps."}
+{"text":"The first version is an experiment. It must pass unit tests, held-out tests, and device measurements before it is described as a capable assistant."}
+{"text":"Efficiency is measured by memory use, response latency, energy use, model size, and output quality on the target hardware."}
