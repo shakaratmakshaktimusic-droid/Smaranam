@@ -14,14 +14,14 @@ class CapabilityPlannerTest {
         lowRam: Boolean = false
     ) = DeviceResources(ramMb, availableMb, memoryClassMb, storageMb, lowRam)
 
-    @Test fun fourGbKeepsAdvancedModulesUnavailable() {
+    @Test fun fourGbCanQualifyForCompactVisionSampledVideoAndBasicAgentAfterBenchmark() {
         val all = CapabilityId.values().toSet()
         val request = CapabilityRequest(all, all, all)
         val result = CapabilityPlanner.plan(device(), request).associateBy { it.id }
         assertEquals(CapabilityAvailability.READY, result.getValue(CapabilityId.LANGUAGE_CORE).availability)
-        assertEquals(CapabilityAvailability.DEVICE_BELOW_MINIMUM, result.getValue(CapabilityId.IMAGE_UNDERSTANDING).availability)
-        assertEquals(CapabilityAvailability.DEVICE_BELOW_MINIMUM, result.getValue(CapabilityId.VIDEO_UNDERSTANDING).availability)
-        assertEquals(CapabilityAvailability.DEVICE_BELOW_MINIMUM, result.getValue(CapabilityId.ANDROID_AGENT).availability)
+        assertEquals(CapabilityAvailability.READY, result.getValue(CapabilityId.IMAGE_UNDERSTANDING).availability)
+        assertEquals(CapabilityAvailability.READY, result.getValue(CapabilityId.VIDEO_UNDERSTANDING).availability)
+        assertEquals(CapabilityAvailability.READY, result.getValue(CapabilityId.ANDROID_AGENT).availability)
     }
 
     @Test fun sixGbCanQualifyForVisionAndAgentAfterBenchmark() {
