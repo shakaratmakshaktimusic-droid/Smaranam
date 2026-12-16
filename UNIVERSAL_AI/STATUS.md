@@ -688,3 +688,8 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - The adapter refuses to call the model when no indexed evidence matches or the context budget cannot include any complete citation header. It does not load weights or make network calls.
 - Added four synthetic tests for local generator invocation, source attribution, no-evidence refusal, context-budget refusal and adapter validation.
 - This creates a clean integration boundary, but the Android/on-device model runtime still needs to implement the generator callable. No cloud inference is used.
+
+
+### 2026-12-16 — Permission gate regression fixed and revalidated
+- Follow-up Universal AI run **49810709600** (run #127, commit `9b28c619...`) passed the full 85-test unit-test step, including persistent SQLite/FTS retrieval and source-catalogue permission enforcement. The benchmark/training stages then continued successfully through SAAF training; matched-model comparisons and remaining benchmark stages were still running at last check.
+- Run **49810897260** (run #130, commit `b9eb1e6570...`) includes the new grounded local-model adapter and its tests; the unit-test step is currently executing.
