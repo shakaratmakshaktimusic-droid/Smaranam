@@ -23,12 +23,20 @@ Use a staged, local-first Android assistant. Deliver a useful limited applicatio
 - No voice or Android agent actions are included yet.
 - Physical-device RAM, latency, battery and thermal behaviour are not yet measured.
 
+## First APK milestone — 2026-12-16
+
+- Dedicated Universal AI CI run **49836844888** completed successfully.
+- `:universal-ai:testDebugUnitTest` and `:universal-ai:assembleDebug` both passed.
+- APK artifact uploaded as `universal-ai-prototype-debug-apk` (9,567,339-byte APK).
+- Build source commit: `5f5d80592ab444884a72c883e0ca68a7a1cf26da`.
+- The manifest SHA-256 was recomputed from the exact published knowledge-pack bytes and matched.
+- This confirms a CI-built debug APK and passing unit-test task, not physical-device performance or broad language-model capability.
+
 ## Next gates
 
-1. Get a clean CI test/build and inspect the APK artifact.
-2. Validate update manifest hash against the exact published pack bytes.
-3. Add a separately pinned signing key for production updates.
-4. Expand reviewed knowledge coverage and add regression questions.
-5. Train a compact own model on permitted material; test real conversational quality and held-out generalisation.
-6. Complete LiteRT conversion/parity and add model update support only after runtime/device gates pass.
-7. Test on the target 4 GB Android device before claiming it is efficient.
+1. Install and exercise the APK on a real Android device; record crashes, answer quality and update behaviour.
+2. Add a separately pinned signing key for production knowledge updates.
+3. Expand reviewed knowledge coverage and regression questions with clear source rights.
+4. Train a compact project-owned model on permitted material; evaluate real conversational quality and held-out generalisation.
+5. Complete LiteRT conversion/parity and add model update support only after runtime/device gates pass.
+6. Measure RAM, latency, storage, thermal behaviour and battery on the target 4 GB Android device before claiming it is efficient.
