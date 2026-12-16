@@ -29,6 +29,20 @@ class LocalKnowledgeEngineTest {
     }
 
     @Test
+    fun retrievesNewtonLawsFromSpecificParaphrase() {
+        val result = engine.answer("How does force affect motion according to Newton's laws?")
+        assertEquals("Newton's laws of motion", result.matchedTitle)
+        assertNotNull(result.source)
+    }
+
+    @Test
+    fun abstainsWhenGenericQuestionMatchesMultipleTopics() {
+        val result = engine.answer("Explain force")
+        assertTrue(result.source == null)
+        assertTrue(result.text.contains("don't have a sufficiently reliable"))
+    }
+
+    @Test
     fun doesNotInventAnswerWhenKnowledgeIsMissing() {
         val result = engine.answer("What is the capital of Atlantis?")
         assertTrue(result.source == null)
