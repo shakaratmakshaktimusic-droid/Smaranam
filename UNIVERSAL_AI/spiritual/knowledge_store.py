@@ -15,8 +15,23 @@ from .retrieval import _validate_passage
 
 
 class KnowledgeStore:
-    def __init__(self, database: str | Path):
+    def __init__(self, database: str | Path, source_catalogue: str | Path | None = None):
         self.database = str(database)
+        default_catalogue = Path(__file__).with_name("source-catalogue.json")
+        self.source_catalogue = Path(source_catalogue) if source_catalogue else default_catalogue
+        catalogue_data = json.loads(self.source_catalogue.read_text(encoding="utf-8"))
+        records = catalogue_data.get("records")
+        if not isinstance(records, list):
+            raise ValueError("Source catalogue must contain a records list")
+        self.source_permissions = {}
+        for source in records:
+            source_id = source.get("source_id")
+            operations = source.get("permitted_operations")
+            if not isinstance(source_id, str) or not isinstance(operations, list):
+                raise ValueError("Every source catalogue record needs source_id and permitted_operations")
+            if source_id in self.source_permissions:
+                raise ValueError(f"Duplicate source catalogue ID: {source_id}")
+            self.source_permissions[source_id] = set(operations)
         self.connection = sqlite3.connect(self.database)
         self.connection.row_factory = sqlite3.Row
         self._initialise()
@@ -68,15 +83,21 @@ class KnowledgeStore:
             if pid in seen:
                 raise ValueError(f"Duplicate passage_id in import batch: {pid}")
             seen.add(pid)
-            operations = item["permitted_operations"]
-            if "index" not in operations or "view" not in operations:
-                raise ValueError(f"Passage {pid!r} is not cleared for indexing")
+            operations = set(item["permitted_operations"])
+            source_id = item["source_id"]
+            approved = self.source_permissions.get(source_id)
+            if approved is None:
+                raise ValueError(f"Passage {pid!r} references unknown source ID {source_id!r}")
+            if not {"view", "index"}.issubset(approved):
+                raise ValueError(f"Source {source_id!r} is not cleared for viewing and indexing")
+            if not operations.issubset(approved):
+                raise ValueError(f"Passage {pid!r} claims operations not approved by its source catalogue")
             content = item["text"]
             prepared.append((
                 pid, item["source_id"], item["teacher"], item["work_title"], content,
                 item["locator"], item.get("language", "und"), item.get("source_url", ""),
                 hashlib.sha256(content.encode("utf-8")).hexdigest(),
-                json.dumps(sorted(set(operations))),
+                json.dumps(sorted(operations)),
             ))
         with self.connection:
             for row in prepared:
@@ -165,6 +186,7 @@ def main() -> None:
     ingest = sub.add_parser("ingest", help="Index a local JSONL file")
     ingest.add_argument("database")
     ingest.add_argument("jsonl")
+    ingest.add_argument("--source-catalogue", help="Rights-reviewed source catalogue JSON; defaults to spiritual/source-catalogue.json")
     search = sub.add_parser("search", help="Search the local index")
     search.add_argument("database")
     search.add_argument("query")
@@ -173,7 +195,7 @@ def main() -> None:
     stats = sub.add_parser("stats", help="Show local index counts")
     stats.add_argument("database")
     args = parser.parse_args()
-    with KnowledgeStore(args.database) as store:
+    with KnowledgeStore(args.database, getattr(args, "source_catalogue", None)) as store:
         if args.command == "ingest":
             print(json.dumps({"indexed": store.ingest(read_jsonl(args.jsonl)), **store.stats()}))
         elif args.command == "search":
