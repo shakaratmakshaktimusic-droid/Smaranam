@@ -21,7 +21,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
-    buildFeatures { compose = true }\n\n    testOptions { unitTests.isIncludeAndroidResources = true }
+    buildFeatures { compose = true }
+
+    testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
 dependencies {
