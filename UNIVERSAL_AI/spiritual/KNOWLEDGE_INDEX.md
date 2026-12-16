@@ -7,7 +7,8 @@
 - Exact teacher filtering is supported; speakers are never merged by default.
 - Re-importing a passage ID updates its record and search entry.
 - SQLite uses a local database file with WAL journaling. The module has no network client and never fetches URLs.
-- Import requires explicit `view` and `index` permissions. This is separate from model-training permission: indexing does not authorise training.
+- Import requires explicit `view` and `index` permissions in **both** the passage record and the source catalogue. The source catalogue is authoritative: a passage cannot grant itself rights. This is separate from model-training permission: indexing does not authorise training.
+- The checked-in source catalogue currently grants only `view` to all real source records, so imports from those sources are intentionally rejected until a rights-reviewed catalogue update explicitly grants `index` for the relevant source/items.
 
 ## Passage JSONL format
 
@@ -17,14 +18,14 @@ One JSON object per line:
 {"passage_id":"local-0001","source_id":"YOUR-CLEARED-SOURCE-ID","teacher":"Exact attributed speaker","work_title":"Work or lecture title","text":"Locally held passage text","locator":"book/chapter/verse or recording timestamp","language":"en","source_url":"https://example.org/item","permitted_operations":["view","index"]}
 ```
 
-Use only material you are authorised to store and index. Preserve the archive's own title, language and locator. Do not fill in uncertain speaker attribution. Do not set `train` unless the separate rights review explicitly permits model training.
+The separately reviewed catalogue must contain a record with the same `source_id` and `permitted_operations` including `view` and `index`. Use only material you are authorised to store and index. Preserve the archive's own title, language and locator. Do not fill in uncertain speaker attribution. Do not set `train` unless the separate rights review explicitly permits model training.
 
 ## Run from the UNIVERSAL_AI directory
 
 Index local JSONL:
 
 ```sh
-python -m spiritual.knowledge_store ingest ./data/knowledge.sqlite3 ./data/cleared-passages.jsonl
+python -m spiritual.knowledge_store ingest ./data/knowledge.sqlite3 ./data/cleared-passages.jsonl --source-catalogue ./data/rights-cleared-catalogue.json
 ```
 
 Search:
