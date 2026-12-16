@@ -30,7 +30,7 @@ class KnowledgeUpdater(private val context: Context) {
 
         val bytes = fetch(remote.toString())
         val expected = manifest.getString("sha256").lowercase()
-        val actual = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        val actual = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 0xff) }
         require(actual == expected) { "Update checksum verification failed" }
 
         val pack = JSONObject(String(bytes, Charsets.UTF_8))
