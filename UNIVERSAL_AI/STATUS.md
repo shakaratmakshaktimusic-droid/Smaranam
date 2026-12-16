@@ -693,3 +693,11 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 ### 2026-12-16 — Permission gate regression fixed and revalidated
 - Follow-up Universal AI run **49810709600** (run #127, commit `9b28c619...`) passed the full 85-test unit-test step, including persistent SQLite/FTS retrieval and source-catalogue permission enforcement. The benchmark/training stages then continued successfully through SAAF training; matched-model comparisons and remaining benchmark stages were still running at last check.
 - Run **49810897260** (run #130, commit `b9eb1e6570...`) includes the new grounded local-model adapter and its tests; the unit-test step is currently executing.
+
+
+### 2026-12-16 — Portable local inference boundary
+- Universal AI workflow **49810897260** completed successfully: all 21 workflow steps passed, including the full unit-test suite, from-scratch byte-model training, recurrent and causal-convolution candidates, SAAF training, matched-budget comparisons, associative-memory experiments, inference/generation comparison, and compute/memory profiling. This is CI-host evidence, not physical Android-device evidence.
+- Added `spiritual/runtime_protocol.py`: a backend-neutral contract for local model identity, artifact path/hash/licence, supported tasks, context/output budgets, declared network policy, streaming, cooperative cancellation and measured inference results.
+- The reference wrapper rejects remote artifact URLs, network-enabled descriptors, unsupported tasks, over-budget requests, unsupported streaming, pre-cancelled work, mismatched request IDs and reported memory overruns.
+- Added 11 synthetic protocol tests and `spiritual/LOCAL_RUNTIME_CONTRACT.md`. The network-disabled descriptor is a declaration, not a sandbox; a concrete Android backend must enforce isolation and actual resource ceilings.
+- The new runtime protocol has been committed to the research branch; its CI run is pending. No concrete Android inference backend, model loading, voice pipeline or multimodal runtime is complete.
