@@ -633,3 +633,7 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - Current CI: signed-release workflow was blocked before compilation because permanent signing secrets are not configured for this branch. Draft PR #9 opened to request validation; its CodeQL job is running. Android unit-test/debug-build result is not yet confirmed.
 - Important boundary: this is an admission planner and architecture foundation, not yet an actual APK plugin installer, IPC host, model loader, or working multimodal/agent capability. No device performance claims. No changes to production main.
 - Next: obtain Android unit-test/debug-build evidence; fix any compile/test failures; add persistent capability preferences and diagnostics; then implement signed module manifest verification and isolated IPC before adding specialist models.
+
+- Follow-up implementation: added AndroidDeviceResourceProbe to read actual total/available RAM, app memory class, low-RAM status and free storage; added CapabilityPreferencesStore so optional modules are disabled by default and explicit user choices persist locally. The shared core cannot be disabled independently.
+- Added three Robolectric tests for preference persistence, unknown IDs and the non-disableable core invariant.
+- Updated android-ci.yml so debug unit tests and debug APK builds also run on feature/** pushes; latest debug CI run is queued/in progress. Signed release CI remains expected to stop at missing release signing secrets and is not the relevant validation path for this prototype.
