@@ -622,3 +622,14 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - Width/LR sweep best tested configuration remained width 32 / 8 slots / LR 0.005, CE **1.1687 / 63.52%** at 400 updates.
 - Hosted CPU context-32 timing: SAAF forward **4.049 ms**, streaming 32-byte generation **5.572 ms**. MLP forward **0.0281 ms**. SAAF remains too slow for low-end Android until its inference path is substantially optimised. These are host-only figures.
 - Decision: retain SAAF v0.3 as the original research architecture because it demonstrates algorithmic associative recall. Next focus is reducing memory-read/write compute and improving byte-language integration without sacrificing key/value recall. No Android APK integration or device performance claim.
+
+
+### 2026-12-16 — Modular capability architecture and admission prototype
+- User approved a single lightweight Smaranam core with optional, independently installable and switchable capability modules. The capability set includes voice I/O, image understanding, video understanding, Android agent, image generation and controlled learning tools.
+- Added UNIVERSAL_AI/MODULAR_CAPABILITY_ARCHITECTURE.md defining module packaging, stable IPC/contracts, explicit install/enable/suspend/uninstall states, privacy boundaries, permission brokering, resource governance, rollback and acceptance gates.
+- Added app/src/main/java/com/example/ai/modules/CapabilityPlanner.kt. Admission checks include total RAM, Android app memory class, current available RAM, free storage, explicit installation/enabled state, device benchmark and a 512 MB initial safety reserve. Heavy modules are mutually exclusive by default.
+- Added seven unit tests for 4 GB/6 GB/8 GB admission, user-disabled state, benchmark gating, low-RAM rejection, memory headroom and heavy-module exclusion.
+- Initial proposed floors: 4 GB for lightweight language core/voice; 6 GB for optional image understanding and Android agent; 8 GB for video understanding and image-generation experiments. These are provisional test gates, not device guarantees. RAM alone is insufficient.
+- Current CI: signed-release workflow was blocked before compilation because permanent signing secrets are not configured for this branch. Draft PR #9 opened to request validation; its CodeQL job is running. Android unit-test/debug-build result is not yet confirmed.
+- Important boundary: this is an admission planner and architecture foundation, not yet an actual APK plugin installer, IPC host, model loader, or working multimodal/agent capability. No device performance claims. No changes to production main.
+- Next: obtain Android unit-test/debug-build evidence; fix any compile/test failures; add persistent capability preferences and diagnostics; then implement signed module manifest verification and isolated IPC before adding specialist models.
