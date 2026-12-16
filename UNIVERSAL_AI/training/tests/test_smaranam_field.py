@@ -17,6 +17,15 @@ class SmaranamAdaptiveAssociativeFieldTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             model(torch.ones((1, 8), dtype=torch.int32))
 
+    def test_rejects_out_of_range_byte_ids_at_forward_and_streaming_boundaries(self):
+        model = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=3)
+        invalid = torch.tensor([[0, 1, 2, 3, 4, 5, 6, 256]], dtype=torch.long)
+        with self.assertRaises(ValueError):
+            model(invalid)
+        state = model.initial_state(1)
+        with self.assertRaises(ValueError):
+            model.step(torch.tensor([-1], dtype=torch.long), state)
+
     def test_memory_is_local_to_each_forward_call(self):
         torch.manual_seed(8)
         model = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=3).eval()
