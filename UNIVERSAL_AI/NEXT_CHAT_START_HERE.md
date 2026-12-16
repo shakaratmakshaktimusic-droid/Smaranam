@@ -104,3 +104,23 @@ The first major domain-specific knowledge milestone remains a source-aware Gaudi
 ## Communication
 
 Keep user-facing responses brief and direct. Do the substantive work in the repository. Ask only when a genuinely essential decision or permission is missing. Do not overwhelm the user with forms, speculative plans or long progress narration.
+
+
+## 2026-12-16 continuation — modular capability decision
+
+The user approved the following direction for the universal Smaranam project:
+- One lightweight shared intelligence core, with optional capability modules.
+- Image understanding, video understanding and general-purpose Android agent must be independently switchable and preferably independently installable.
+- Device tiers are practical starting points: 4 GB devices receive the lightweight core and only basic capabilities that pass tests; 6 GB devices may qualify for image understanding and more capable agent operations; 8 GB+ devices may qualify for video and heavier specialist modules.
+- These are provisional admission floors, never promises based on RAM alone. Check app memory class, actual free RAM, CPU/NPU/GPU, storage, thermals and measured quality/latency.
+- Installing a module must not automatically enable it. Enabling must not automatically load every model. Heavy specialists should load on demand, unload safely and be mutually exclusive by default.
+- The user wants the project pursued comprehensively, but no claim of human-level universal intelligence is permitted. It remains an open research problem; focus on measurable, useful capabilities.
+
+Work begun on branch feature/modular-capability-runtime:
+- Added UNIVERSAL_AI/MODULAR_CAPABILITY_ARCHITECTURE.md.
+- Added app/src/main/java/com/example/ai/modules/CapabilityPlanner.kt and seven unit tests.
+- Added a STATUS.md progress entry.
+- Draft PR #9 was opened for CI visibility; it is not approved for merge. The branch contains the existing research history as well as this work. Do not merge into main.
+- Signed release workflow failed at the secret-validation step before compilation because release signing secrets are unavailable in this branch. CodeQL PR job was still running at the last check. Android unit-test/debug-build status is not yet verified.
+
+Continue from the branch and run/test actual code. The planner is only an admission prototype; external APK installation, signature verification, IPC, model loading, thermal-aware scheduling and physical-device benchmarks remain unimplemented. Do not describe the optional capabilities as already working.
