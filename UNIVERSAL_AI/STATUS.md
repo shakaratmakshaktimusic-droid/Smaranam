@@ -640,3 +640,13 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 
 - CI visibility: updated android-ci.yml to run the debug unit-test/APK workflow on feature/** pushes. Current run **49778989928** is executing the Android unit-test + debug APK step; final result pending. The signed-release workflow stops at its required-secret validation before compilation, so no release APK was produced.
 - Closed draft PR #9 deliberately: its comparison against main included the research branch's pre-existing history and was not a safe/clean merge candidate. Nothing was merged to main. Continue on feature/modular-capability-runtime.
+
+
+### 2026-12-16 — Low-end multimodal target reaffirmed
+- User clarified the original non-negotiable vision: Smaranam must target low-end Android hardware, not reserve vision/video/agent features for 6–8 GB phones.
+- Corrected the provisional capability planner: compact image understanding, sparse-frame sequential video analysis, and a lightweight Android agent now have a 4 GB admission floor, always gated by actual available RAM, Android memory class, storage and on-device benchmark. Larger variants scale with hardware.
+- Updated the 4 GB unit test to require those compact capabilities to be eligible after benchmarks pass.
+- Architecture docs now state CPU/GPU fallback is mandatory and an NPU is an accelerator, not a prerequisite for core vision.
+- Dimensity 6300 (8 GB RAM device) is a key CPU/GPU-fallback target; Dimensity 7300 is a stronger NPU-accelerated comparison target. Test same models/tasks on both.
+- Video at the low-end tier means short clips, sequential sparse-frame sampling and lower throughput, not a promise of real-time/high-resolution continuous understanding.
+- Latest Android Debug CI run for commit 7e8ed8ce is still in progress; no test/build result yet. Signed-release workflow failure is not evidence of Kotlin compilation failure; prior run failed at permanent signing-secret validation.
