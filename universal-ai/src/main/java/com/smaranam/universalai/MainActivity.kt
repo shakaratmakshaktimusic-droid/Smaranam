@@ -5,11 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -91,7 +88,7 @@ private fun UniversalAiScreen(
     var downloadProgress by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(modelInstalled) {
+    LaunchedEffect(Unit) {
         if (modelInstalled && !modelReady && !modelBusy) {
             modelBusy = true
             modelStatus = "Loading local AI model…"
@@ -124,16 +121,16 @@ private fun UniversalAiScreen(
                             Text("Downloading: $downloadProgress%", color = Color(0xFFB6C9BA), style = MaterialTheme.typography.labelSmall)
                         }
                         Button(
-                            enabled = !modelBusy && !modelReady,
+                            enabled = !modelBusy,
                             onClick = {
                                 modelBusy = true
                                 downloadProgress = 0
-                                modelStatus = "Downloading verified model… keep the app open."
+                                modelStatus = if (modelInstalled) "Checking for a newer AI model…" else "Downloading verified model… keep the app open."
                                 scope.launch {
                                     try {
                                         var lastReported = 0L
-                                        val file = withContext(Dispatchers.IO) {
-                                            modelDownloader.download { downloaded, total ->
+                                        val result = withContext(Dispatchers.IO) {
+                                            modelDownloader.checkAndInstall { downloaded, total ->
                                                 if (downloaded - lastReported >= 2L * 1024L * 1024L || downloaded == total) {
                                                     lastReported = downloaded
                                                     val percent = ((downloaded * 100L) / total).toInt()
@@ -142,12 +139,12 @@ private fun UniversalAiScreen(
                                             }
                                         }
                                         modelInstalled = true
-                                        modelStatus = "Download verified • loading model…"
-                                        aiRuntime.initialize(file)
+                                        modelStatus = result.message + " • loading…"
+                                        aiRuntime.initialize(result.file, forceReload = result.updated)
                                         modelReady = true
-                                        modelStatus = "AI ready • Qwen3 0.6B • CPU • offline"
+                                        modelStatus = "AI ready • model v${result.version} • CPU • offline"
                                     } catch (error: Exception) {
-                                        modelStatus = "Model setup failed: ${error.message ?: "download or verification error"}"
+                                        modelStatus = "Model update failed: ${error.message ?: "download or verification error"}"
                                     } finally {
                                         modelBusy = false
                                     }
@@ -157,15 +154,15 @@ private fun UniversalAiScreen(
                         ) {
                             Text(
                                 when {
-                                    modelReady -> "AI model ready"
                                     modelBusy -> "Please wait…"
-                                    modelInstalled -> "Load on-device AI"
-                                    else -> "Download AI model (614 MB)"
+                                    modelReady -> "Check AI model updates"
+                                    modelInstalled -> "Load / check AI updates"
+                                    else -> "Download AI model (about 586 MiB)"
                                 }
                             )
                         }
                         Text(
-                            "The model downloads once into private app storage. Model updates can be downloaded in-app without reinstalling the APK. This starter model is not yet a model trained by this project.",
+                            "The model downloads into private app storage. Tap Check AI model updates to install newer model weights inside the app without reinstalling the APK. This starter model is not yet trained by this project.",
                             color = Color(0xFF82988A),
                             style = MaterialTheme.typography.labelSmall
                         )
