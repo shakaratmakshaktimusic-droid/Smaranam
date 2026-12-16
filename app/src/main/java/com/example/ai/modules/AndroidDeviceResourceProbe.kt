@@ -4,7 +4,6 @@ import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import android.os.StatFs
-import java.io.File
 
 /** Reads device admission signals without starting or loading any model. */
 class AndroidDeviceResourceProbe(context: Context) {
