@@ -67,6 +67,10 @@ class RuntimeProtocolTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_descriptor(descriptor(max_resident_memory_bytes=0))
 
+    def test_rejects_malformed_artifact_hash(self):
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            validate_descriptor(descriptor(artifact_sha256="not-a-hash"))
+
     def test_rejects_unsupported_task(self):
         with self.assertRaisesRegex(ValueError, "Unsupported task"):
             validate_request(request(task="image-generation"), descriptor())
@@ -97,6 +101,21 @@ class RuntimeProtocolTests(unittest.TestCase):
         result = run_local_inference(runtime, request(), on_token=tokens.append)
         self.assertEqual("".join(tokens), result.text)
         self.assertEqual(result.request_id, "req-1")
+
+    def test_rejects_non_finite_latency(self):
+        desc = descriptor()
+        req = request()
+        result = InferenceResult(
+            request_id=req.request_id, text="answer", prompt_tokens=10,
+            generated_tokens=2, latency_ms=float("nan"),
+            peak_memory_bytes=100, finish_reason="stop",
+        )
+        with self.assertRaisesRegex(ValueError, "latency_ms"):
+            validate_result(result, req, desc)
+
+    def test_rejects_non_finite_temperature(self):
+        with self.assertRaisesRegex(ValueError, "temperature"):
+            validate_request(request(temperature=float("nan")), descriptor())
 
     def test_rejects_result_memory_overrun(self):
         desc = descriptor()
