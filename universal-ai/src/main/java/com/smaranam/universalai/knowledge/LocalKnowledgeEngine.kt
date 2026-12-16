@@ -26,6 +26,8 @@ class LocalKnowledgeEngine(private val context: Context) {
         val source: String
     )
 
+    private data class ScoredEntry(val entry: Entry, val score: Double)
+
     init { reload() }
 
     @Synchronized
@@ -55,23 +57,31 @@ class LocalKnowledgeEngine(private val context: Context) {
     }
 
     fun answer(question: String): LocalAnswer {
-        val query = tokens(question)
+        val query = tokens(question).distinct()
         if (query.isEmpty()) return LocalAnswer("Please enter a question with a little more detail.", null, null, 0.0)
-        val snapshot = entries
-        val ranked = snapshot.map { entry ->
-            val titleTokens = tokens(entry.title)
+
+        val ranked = entries.map { entry ->
+            val titleTokens = tokens(entry.title).toSet()
             val keywordTokens = entry.keywords.flatMap(::tokens).toSet()
-            val hits = query.count { term ->
+            val matched = query.count { term ->
                 term in keywordTokens || term in titleTokens || (term == "law" && "laws" in keywordTokens)
             }
-            val coverage = hits.toDouble() / query.size
-            val phraseBonus = if (entry.title.lowercase(Locale.ROOT) in question.lowercase(Locale.ROOT)) 0.35 else 0.0
-            val score = (coverage + phraseBonus).coerceAtMost(1.0)
-            entry to score
-        }.sortedByDescending { it.second }
+            val coverage = matched.toDouble() / query.size
+            val titleCoverage = query.count { it in titleTokens }.toDouble() / query.size
+            val normalizedQuery = query.joinToString(" ")
+            val normalizedTitle = tokens(entry.title).joinToString(" ")
+            val phraseBonus = if (normalizedQuery.isNotEmpty() && normalizedTitle.contains(normalizedQuery)) 0.20 else 0.0
+            val score = (coverage * 0.80 + titleCoverage * 0.20 + phraseBonus).coerceAtMost(1.0)
+            ScoredEntry(entry, score)
+        }.sortedByDescending { it.score }
+
         val best = ranked.firstOrNull() ?: return unknown()
-        if (best.second < 0.5) return unknown()
-        return LocalAnswer(best.first.answer, best.first.source, best.first.title, best.second)
+        if (best.score < 0.50) return unknown()
+        val runnerUp = ranked.getOrNull(1)
+        // A generic query that fits multiple entries is not safe to answer by list order.
+        if (runnerUp != null && runnerUp.score >= 0.50 && best.score - runnerUp.score < 0.08) return unknown()
+
+        return LocalAnswer(best.entry.answer, best.entry.source, best.entry.title, best.score)
     }
 
     private fun unknown() = LocalAnswer(
