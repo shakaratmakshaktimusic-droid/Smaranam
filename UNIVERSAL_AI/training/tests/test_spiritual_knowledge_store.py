@@ -19,7 +19,12 @@ class KnowledgeStoreTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.db = str(Path(self.tmp.name) / "knowledge.sqlite3")
-        self.store = KnowledgeStore(self.db)
+        self.catalogue = Path(self.tmp.name) / "catalogue.json"
+        self.catalogue.write_text(json.dumps({"records": [{
+            "source_id": "SYNTHETIC-1",
+            "permitted_operations": ["view", "index"],
+        }]}), encoding="utf-8")
+        self.store = KnowledgeStore(self.db, self.catalogue)
 
     def tearDown(self):
         self.store.close()
@@ -32,7 +37,7 @@ class KnowledgeStoreTests(unittest.TestCase):
         self.assertEqual(result[0]["citation"]["teacher"], "Teacher A")
         self.assertEqual(result[0]["citation"]["locator"], "fixture:1")
         self.store.close()
-        with KnowledgeStore(self.db) as reopened:
+        with KnowledgeStore(self.db, self.catalogue) as reopened:
             self.assertEqual(reopened.stats()["passage_count"], 1)
             self.assertEqual(reopened.search("devotion")[0]["passage_id"], "p1")
 
@@ -50,6 +55,20 @@ class KnowledgeStoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not explicitly cleared"):
             self.store.ingest([record("ok"), record("blocked", ops=["view"])])
         self.assertEqual(self.store.stats()["passage_count"], 0)
+
+    def test_rejects_source_not_cleared_by_catalogue(self):
+        self.catalogue.write_text(json.dumps({"records": [{
+            "source_id": "SYNTHETIC-1", "permitted_operations": ["view"]
+        }]}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "not cleared"):
+            self.store.ingest([record()])
+        self.assertEqual(self.store.stats()["passage_count"], 0)
+
+    def test_rejects_unknown_source_id(self):
+        item = record()
+        item["source_id"] = "NOT-IN-CATALOGUE"
+        with self.assertRaisesRegex(ValueError, "unknown source ID"):
+            self.store.ingest([item])
 
     def test_updates_existing_passage_without_duplicate(self):
         self.store.ingest([record(text="Krishna remembrance.")])
