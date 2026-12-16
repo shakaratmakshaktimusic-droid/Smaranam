@@ -53,7 +53,6 @@ android {
     }
 
     buildFeatures { compose = true }
-
     testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
@@ -64,7 +63,6 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.kotlinx.coroutines.android)
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0")
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     debugImplementation(libs.androidx.compose.ui.tooling)
