@@ -31,6 +31,16 @@ class GroundedContextTests(unittest.TestCase):
         built = build_grounded_context([result(text="x" * 1000)], max_characters=100)
         self.assertLessEqual(built["character_count"], 100)
 
+    def test_reported_character_count_matches_formatted_context(self):
+        built = build_grounded_context([result("Teacher A"), result("Teacher B")])
+        self.assertEqual(built["character_count"], len(built["context"]))
+        self.assertEqual(built["included_passage_count"], len(built["citations"]))
+
+    def test_tiny_budget_returns_no_partial_citation(self):
+        built = build_grounded_context([result()], max_characters=5)
+        self.assertEqual(built["context"], "")
+        self.assertEqual(built["citations"], [])
+
     def test_rejects_missing_provenance(self):
         with self.assertRaisesRegex(ValueError, "Citation is missing"):
             build_grounded_context([{"text": "text", "citation": {"teacher": "T"}}])
