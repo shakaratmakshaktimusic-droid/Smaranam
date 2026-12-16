@@ -681,3 +681,10 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - Workflow **49810519322** ran 85 unit tests; 84 passed and one permission-gate test failed because the test edited its source-catalogue file after the store had already loaded an in-memory permission snapshot.
 - The implementation intentionally snapshots catalogue permissions at store initialisation. Corrected the test to reopen the store after changing the catalogue, so it tests the intended security boundary rather than mutating a file behind a live instance.
 - Fix commit: `9b28c619acd43e7e8ef79523059d9c38d88b7864`. A new CI result is still required. The model-context adapter's tests were added separately and also await CI.
+
+
+### 2026-12-16 — Retrieval-to-local-model bridge
+- Added `spiritual/assistant.py`: an injectable local-generator adapter that retrieves evidence, builds bounded attributed context, calls the supplied local inference function, and returns a citation list with the answer.
+- The adapter refuses to call the model when no indexed evidence matches or the context budget cannot include any complete citation header. It does not load weights or make network calls.
+- Added four synthetic tests for local generator invocation, source attribution, no-evidence refusal, context-budget refusal and adapter validation.
+- This creates a clean integration boundary, but the Android/on-device model runtime still needs to implement the generator callable. No cloud inference is used.
