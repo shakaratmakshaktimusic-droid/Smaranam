@@ -60,6 +60,8 @@ class KnowledgeStoreTests(unittest.TestCase):
         self.catalogue.write_text(json.dumps({"records": [{
             "source_id": "SYNTHETIC-1", "permitted_operations": ["view"]
         }]}), encoding="utf-8")
+        self.store.close()
+        self.store = KnowledgeStore(self.db, self.catalogue)
         with self.assertRaisesRegex(ValueError, "not cleared"):
             self.store.ingest([record()])
         self.assertEqual(self.store.stats()["passage_count"], 0)
