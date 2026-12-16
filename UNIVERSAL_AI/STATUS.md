@@ -622,3 +622,10 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - Width/LR sweep best tested configuration remained width 32 / 8 slots / LR 0.005, CE **1.1687 / 63.52%** at 400 updates.
 - Hosted CPU context-32 timing: SAAF forward **4.049 ms**, streaming 32-byte generation **5.572 ms**. MLP forward **0.0281 ms**. SAAF remains too slow for low-end Android until its inference path is substantially optimised. These are host-only figures.
 - Decision: retain SAAF v0.3 as the original research architecture because it demonstrates algorithmic associative recall. Next focus is reducing memory-read/write compute and improving byte-language integration without sacrificing key/value recall. No Android APK integration or device performance claim.
+
+
+### 2026-12-16 — SAAF inference cost profiling added
+- Added `training/saaf_compute_profile.py` and wired it into the Universal AI benchmark workflow.
+- The experiment compares full SAAF inference with the same randomly initialised model's associative-memory-disabled ablation, measuring forward latency, single-step latency, full-context streaming latency and explicit recurrent-state tensor bytes.
+- The experiment is designed to isolate the cost attributable to associative memory before changing the architecture. Results are pending; no speedup or Android performance claim is made.
+- The GitHub connector confirmed the source commit and file. A matching Actions run has not yet appeared, so execution remains unverified.
