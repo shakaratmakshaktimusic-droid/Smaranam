@@ -163,10 +163,18 @@ class SmaranamAdaptiveAssociativeField(nn.Module):
         for position in range(prompt.shape[1]):
             logits, carry = self.step(prompt[:, position], carry)
         assert logits is not None
-        generated = prompt
-        for _ in range(max_new_bytes):
+        # Allocate the output once. Repeated torch.cat() in the token loop copies
+        # the full prefix on every step and creates avoidable temporary tensors.
+        prompt_length = prompt.shape[1]
+        generated = torch.empty(
+            (1, prompt_length + max_new_bytes),
+            dtype=prompt.dtype,
+            device=prompt.device,
+        )
+        generated[:, :prompt_length] = prompt
+        for offset in range(max_new_bytes):
             next_byte = logits.argmax(dim=-1)
-            generated = torch.cat((generated, next_byte[:, None]), dim=1)
+            generated[:, prompt_length + offset] = next_byte
             logits, carry = self.step(next_byte, carry)
         return generated
 
