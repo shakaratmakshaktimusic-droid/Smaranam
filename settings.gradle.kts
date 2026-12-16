@@ -24,4 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Smaranam"
 
-include(":app")
+include(":app", ":universal-ai")
