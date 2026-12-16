@@ -10,9 +10,10 @@ Use a staged, local-first Android assistant. Deliver a useful limited applicatio
 - No cloud inference or conversation upload. The app has INTERNET permission solely for user-initiated HTTPS update checks.
 - Bundled version-1 knowledge pack with 22 starter entries.
 - On-device lexical retrieval with source attribution and a low-confidence abstention response.
+- Retrieval scoring now gives title matches a separate weight and abstains when the top two results are too close, rather than choosing arbitrarily by list order.
 - User-triggered knowledge update download, host/path allowlisting, SHA-256 check, JSON/schema validation, size limit, and backup/replace activation.
-- Robolectric tests for known answers, source return and unknown-question abstention.
-- Android CI builds and uploads a separate debug APK artifact.
+- Robolectric regression tests cover known answers, source return, unknown-question abstention, paraphrase retrieval, and ambiguous generic queries.
+- Android CI builds and uploads a separate debug APK artifact after the tests pass.
 
 ## Important limits
 
@@ -22,20 +23,22 @@ Use a staged, local-first Android assistant. Deliver a useful limited applicatio
 - No model-weight update is available yet because no project-owned conversational model has passed Android conversion and device validation.
 - No voice or Android agent actions are included yet.
 - Physical-device RAM, latency, battery and thermal behaviour are not yet measured.
+- The current CI artifact is a debug APK. Reliable in-app APK installation updates require a persistent signing certificate shared by every build; CI must not generate a different signing key on each run. A protected signing key must be configured before enabling APK self-update. Android will always ask the user to approve installation.
 
 ## First APK milestone — 2026-12-16
 
-- Dedicated Universal AI CI run **49836844888** completed successfully.
-- `:universal-ai:testDebugUnitTest` and `:universal-ai:assembleDebug` both passed.
-- APK artifact uploaded as `universal-ai-prototype-debug-apk` (9,567,339-byte APK).
-- Build source commit: `5f5d80592ab444884a72c883e0ca68a7a1cf26da`.
-- The manifest SHA-256 was recomputed from the exact published knowledge-pack bytes and matched.
+- Dedicated Universal AI CI run **49836844888** completed successfully for the initial prototype.
+- Follow-up CI run **49838047790** completed successfully after retrieval and test improvements.
+- `:universal-ai:testDebugUnitTest` and `:universal-ai:assembleDebug` passed in the follow-up run.
+- Follow-up APK artifact: `universal-ai-prototype-debug-apk`, artifact ID `17018307139`, APK size 9,567,339 bytes.
+- Follow-up source commit: `294b93b14c336cbd3474b59907cf1eb62163d6f8`.
+- Follow-up APK SHA-256: `88a9e6ffbec78ba9826fca0dbda88971bde1af9ce0cb5f6d7779194779a8e724`.
 - This confirms a CI-built debug APK and passing unit-test task, not physical-device performance or broad language-model capability.
 
 ## Next gates
 
 1. Install and exercise the APK on a real Android device; record crashes, answer quality and update behaviour.
-2. Add a separately pinned signing key for production knowledge updates.
+2. Configure a protected, persistent APK signing key and release publishing before enabling in-app APK updates.
 3. Expand reviewed knowledge coverage and regression questions with clear source rights.
 4. Train a compact project-owned model on permitted material; evaluate real conversational quality and held-out generalisation.
 5. Complete LiteRT conversion/parity and add model update support only after runtime/device gates pass.
