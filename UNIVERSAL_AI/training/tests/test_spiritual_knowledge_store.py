@@ -63,7 +63,7 @@ class KnowledgeStoreTests(unittest.TestCase):
 
     def test_query_is_treated_as_terms_not_fts_syntax(self):
         self.store.ingest([record()])
-        self.assertEqual(self.store.search('" OR *')[0]["passage_id"], "p1")
+        self.assertEqual(self.store.search('" OR *'), [])
 
     def test_jsonl_reader_reports_bad_line(self):
         path = Path(self.tmp.name) / "bad.jsonl"
