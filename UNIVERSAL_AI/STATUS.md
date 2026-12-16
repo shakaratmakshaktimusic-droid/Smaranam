@@ -2,7 +2,7 @@
 
 **Current phase:** P2 — Early from-scratch model prototypes (P0/P1 evidence and device validation continue)  
 **Current status:** Three own-model candidates implemented; matched-budget quality comparison and isolated CPU inference benchmark are under CI  
-**Last updated:** 2026-12-07  
+**Last updated:** 2026-12-16  
 **Development branch:** `research/universal-on-device-intelligence`
 
 ## North-star
@@ -650,3 +650,12 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - Dimensity 6300 (8 GB RAM device) is a key CPU/GPU-fallback target; Dimensity 7300 is a stronger NPU-accelerated comparison target. Test same models/tasks on both.
 - Video at the low-end tier means short clips, sequential sparse-frame sampling and lower throughput, not a promise of real-time/high-resolution continuous understanding.
 - Latest Android Debug CI run for commit 7e8ed8ce is still in progress; no test/build result yet. Signed-release workflow failure is not evidence of Kotlin compilation failure; prior run failed at permanent signing-secret validation.
+
+
+### 2026-12-16 — Android capability admission and CI verification
+- Updated the Android capability planner to use total RAM, currently available RAM, app memory class, storage headroom and per-capability benchmark status. Android's low-RAM classification is a tuning signal rather than a blanket rejection; an NPU is optional.
+- Added/updated planner coverage for 4 GB, 6 GB and 8 GB resource profiles, CPU/GPU-only admission, user-disabled modules, and insufficient current memory headroom.
+- Corrected two planner tests that were accidentally asserting the first catalog entry (the language core) instead of the requested image capability. The memory-headroom fixture now falls below the actual 450 MB model estimate plus 512 MB safety reserve.
+- GitHub Actions run **49787226253** passed the Android unit-test suite and built the debug APK. Artifact: `smaranam-2.1.4-debug-apk` (39,903,923 bytes), retained until 2027-01-15. This is CI evidence only—not a physical-device benchmark or a permanent release.
+- The separate permanent-release workflow **49787226254** did not run the build because required release-signing secrets were missing. No production-signed APK is claimed.
+- Next: inspect the portable inference/training interfaces and benchmark actual model candidates under identical task traces; do not infer real 4 GB device capability from planner unit tests alone.
