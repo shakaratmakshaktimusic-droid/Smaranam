@@ -1,4 +1,8 @@
-"""Train Universal AI V1 from random initial weights on local JSONL text."""
+"""Train Universal AI V1 from random initial weights on local JSONL text.
+
+Documents are split before window sampling so validation text never leaks into
+training windows. Each JSONL record must contain a non-empty "text" field.
+"""
 from __future__ import annotations
 
 import argparse
@@ -11,8 +15,8 @@ import torch
 from model import ByteTokenizer, ModelConfig, UniversalLanguageModel
 
 
-def load_tokens(path: Path, tokenizer: ByteTokenizer) -> torch.Tensor:
-    chunks: list[int] = []
+def load_documents(path: Path, tokenizer: ByteTokenizer, context: int) -> list[torch.Tensor]:
+    documents: list[torch.Tensor] = []
     with path.open("r", encoding="utf-8") as source:
         for line_number, line in enumerate(source, 1):
             if not line.strip():
@@ -21,19 +25,72 @@ def load_tokens(path: Path, tokenizer: ByteTokenizer) -> torch.Tensor:
             text = record.get("text")
             if not isinstance(text, str) or not text.strip():
                 raise ValueError(f"{path}:{line_number}: expected non-empty text field")
-            chunks.extend(tokenizer.encode(text, add_bos=True, add_eos=True))
-    if len(chunks) < 16:
-        raise ValueError("Training corpus is too small; provide at least 16 tokens")
-    return torch.tensor(chunks, dtype=torch.long)
+            tokens = tokenizer.encode(text, add_bos=True, add_eos=True)
+            if len(tokens) > context + 1:
+                documents.append(torch.tensor(tokens, dtype=torch.long))
+    if len(documents) < 2:
+        raise ValueError(
+            f"Need at least two documents longer than context_length + 1 ({context + 1} tokens)"
+        )
+    return documents
 
 
-def sample_batch(tokens: torch.Tensor, batch_size: int, context: int, device: torch.device):
-    if tokens.numel() <= context + 1:
-        raise ValueError("Corpus must contain more tokens than context_length + 1")
-    starts = torch.randint(0, tokens.numel() - context - 1, (batch_size,))
-    x = torch.stack([tokens[i:i + context] for i in starts])
-    y = torch.stack([tokens[i + 1:i + context + 1] for i in starts])
-    return x.to(device), y.to(device)
+def split_documents(
+    documents: list[torch.Tensor], validation_fraction: float, seed: int
+) -> tuple[list[torch.Tensor], list[torch.Tensor]]:
+    if not 0.0 < validation_fraction < 1.0:
+        raise ValueError("validation_fraction must be between 0 and 1")
+    if len(documents) < 2:
+        raise ValueError("At least two documents are required for a document-level split")
+    indices = list(range(len(documents)))
+    random.Random(seed).shuffle(indices)
+    validation_count = max(1, min(len(indices) - 1, round(len(indices) * validation_fraction)))
+    validation_indices = set(indices[:validation_count])
+    train = [doc for index, doc in enumerate(documents) if index not in validation_indices]
+    validation = [doc for index, doc in enumerate(documents) if index in validation_indices]
+    return train, validation
+
+
+def sample_batch(
+    documents: list[torch.Tensor],
+    batch_size: int,
+    context: int,
+    device: torch.device,
+    generator: torch.Generator | None = None,
+):
+    if not documents or batch_size < 1:
+        raise ValueError("documents and batch_size must be non-empty/positive")
+    selected = torch.randint(len(documents), (batch_size,), generator=generator)
+    xs, ys = [], []
+    for index in selected.tolist():
+        tokens = documents[index]
+        if tokens.numel() <= context:
+            raise ValueError("Every document must contain more than context tokens")
+        start = int(torch.randint(tokens.numel() - context, (1,), generator=generator).item())
+        xs.append(tokens[start:start + context])
+        ys.append(tokens[start + 1:start + context + 1])
+    return torch.stack(xs).to(device), torch.stack(ys).to(device)
+
+
+@torch.no_grad()
+def estimate_loss(
+    model: UniversalLanguageModel,
+    documents: list[torch.Tensor],
+    batch_size: int,
+    context: int,
+    device: torch.device,
+    batches: int,
+    seed: int,
+) -> float:
+    model.eval()
+    generator = torch.Generator().manual_seed(seed)
+    losses = []
+    for _ in range(batches):
+        x, y = sample_batch(documents, batch_size, context, device, generator)
+        _, loss = model(x, y)
+        losses.append(float(loss.item()))
+    model.train()
+    return sum(losses) / len(losses)
 
 
 def main() -> None:
@@ -47,30 +104,53 @@ def main() -> None:
     parser.add_argument("--layers", type=int, default=4)
     parser.add_argument("--heads", type=int, default=4)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--validation-fraction", type=float, default=0.2)
+    parser.add_argument("--eval-batches", type=int, default=8)
+    parser.add_argument("--eval-interval", type=int, default=100)
     parser.add_argument("--seed", type=int, default=20261216)
     args = parser.parse_args()
 
-    if args.steps < 1 or args.batch_size < 1:
-        parser.error("--steps and --batch-size must be positive")
+    if args.steps < 1 or args.batch_size < 1 or args.eval_batches < 1 or args.eval_interval < 1:
+        parser.error("--steps, --batch-size, --eval-batches and --eval-interval must be positive")
+    if args.learning_rate <= 0:
+        parser.error("--learning-rate must be positive")
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     tokenizer = ByteTokenizer()
-    tokens = load_tokens(args.data, tokenizer)
-    config = ModelConfig(context_length=args.context, width=args.width, layers=args.layers, heads=args.heads)
+    documents = load_documents(args.data, tokenizer, args.context)
+    train_docs, validation_docs = split_documents(
+        documents, args.validation_fraction, args.seed
+    )
+    config = ModelConfig(
+        context_length=args.context, width=args.width, layers=args.layers, heads=args.heads
+    )
     model = UniversalLanguageModel(config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=0.1)
 
-    model.train()
+    last_loss = None
     for step in range(1, args.steps + 1):
-        x, y = sample_batch(tokens, args.batch_size, config.context_length, device)
+        model.train()
+        x, y = sample_batch(train_docs, args.batch_size, config.context_length, device)
         _, loss = model(x, y)
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
-        if step == 1 or step % 50 == 0 or step == args.steps:
-            print(f"step={step}/{args.steps} loss={loss.item():.4f} device={device}")
+        last_loss = float(loss.item())
+        if step == 1 or step % args.eval_interval == 0 or step == args.steps:
+            train_loss = estimate_loss(
+                model, train_docs, args.batch_size, config.context_length,
+                device, args.eval_batches, args.seed + step
+            )
+            validation_loss = estimate_loss(
+                model, validation_docs, args.batch_size, config.context_length,
+                device, args.eval_batches, args.seed + 100000 + step
+            )
+            print(
+                f"step={step}/{args.steps} train_loss={train_loss:.4f} "
+                f"validation_loss={validation_loss:.4f} device={device}"
+            )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     torch.save({
@@ -80,7 +160,12 @@ def main() -> None:
         "training": {
             "steps": args.steps,
             "seed": args.seed,
-            "final_batch_loss": float(loss.item()),
+            "final_batch_loss": last_loss,
+            "final_train_loss": train_loss,
+            "final_validation_loss": validation_loss,
+            "train_document_count": len(train_docs),
+            "validation_document_count": len(validation_docs),
+            "validation_fraction": args.validation_fraction,
             "corpus": str(args.data),
             "initialisation": "random",
             "pretrained_weights": False,
@@ -89,5 +174,5 @@ def main() -> None:
     print(f"saved={args.output} parameters={sum(p.numel() for p in model.parameters())}")
 
 
-if __name__ == "__main__":
+if ___name__ == "__main__":
     main()
