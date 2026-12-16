@@ -81,11 +81,11 @@ Modules never receive broad accessibility trees, notification content or screen 
 
 ## Current implementation
 
-The first pure-Kotlin capability planner is in app/src/main/java/com/example/ai/modules/CapabilityPlanner.kt.
+The first pure-Kotlin capability planner is in app/src/main/java/com/example/ai/modules/CapabilityPlanner.kt. AndroidDeviceResourceProbe.kt reads total/available RAM, Android app memory class, low-RAM classification and available storage without loading a model. CapabilityPreferencesStore.kt persists explicit optional-module choices locally; the shared language core cannot be disabled.
 
 It provides a capability catalog, provisional hardware floors, explicit installed/enabled/benchmark-passed inputs, RAM/app-memory/storage/current-headroom admission, user-disable precedence and a heavy-module mutual-exclusion guard.
 
-It does not yet install APKs, bind services, load models, inspect thermal state, or prove device compatibility. Those require later implementation and Android/device validation.
+It does not yet install APKs, bind services, load models, inspect thermal state, or prove device compatibility. Those require later implementation and Android/device validation. The local preference store and resource probe are foundations only; no settings UI is wired yet.
 
 ## Acceptance gates
 
