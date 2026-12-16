@@ -93,6 +93,30 @@ class SmaranamAdaptiveAssociativeFieldTests(unittest.TestCase):
         self.assertEqual(tuple(generated.shape), (1, 8))
         self.assertTrue(torch.equal(generated[:, :3], prompt))
 
+    def test_preallocated_generation_matches_original_token_loop(self):
+        torch.manual_seed(15)
+        model = SmaranamAdaptiveAssociativeField(
+            context_length=8, width=12, memory_slots=3
+        ).eval()
+        prompt = torch.tensor([[65, 66, 67, 68]], dtype=torch.long)
+        with torch.inference_mode():
+            carry = model.initial_state(1)
+            logits = None
+            for position in range(prompt.shape[1]):
+                logits, carry = model.step(prompt[:, position], carry)
+            expected = prompt
+            for _ in range(7):
+                next_byte = logits.argmax(dim=-1)
+                expected = torch.cat((expected, next_byte[:, None]), dim=1)
+                logits, carry = model.step(next_byte, carry)
+            actual = model.generate(prompt, max_new_bytes=7)
+        self.assertTrue(torch.equal(actual, expected))
+
+    def test_zero_length_generation_returns_prompt(self):
+        model = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=3)
+        prompt = torch.tensor([[65, 66, 67]], dtype=torch.long)
+        self.assertTrue(torch.equal(model.generate(prompt, max_new_bytes=0), prompt))
+
     def test_ablation_flags_are_operational(self):
         torch.manual_seed(11)
         full = SmaranamAdaptiveAssociativeField(context_length=8, width=12, memory_slots=3).eval()
