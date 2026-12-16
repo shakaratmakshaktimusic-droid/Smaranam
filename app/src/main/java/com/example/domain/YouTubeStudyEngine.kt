@@ -31,7 +31,7 @@ object YouTubeStudyEngine {
         RegexOption.IGNORE_CASE
     )
     private val PURE_COUNT_OR_TIME_REGEX = Regex(
-        "^(?:\\d+(?:[.,]\\d+)?\\s*(?:[kmb]|lakh|lakhs|crore|crores|views?|subscribers?|subs?|watching|likes?|comments?)?|\\d{1,2}:\\d{2}(?::\\d{2})?|\\d+\\s+(?:sec|secs|second|seconds|min|mins|minute|minutes|hr|hrs|hour|hours|day|days|week|weeks|month|months|year|years)\\s+ago)$",
+        "^(?:\\d+(?:[.,]\\d+)?\\s*(?:(?:[kmb]|lakh|lakhs|crore|crores)\\s*)?(?:views?|subscribers?|subs?|watching|likes?|comments?)?|\\d{1,2}:\\d{2}(?::\\d{2})?|\\d+\\s+(?:sec|secs|second|seconds|min|mins|minute|minutes|hr|hrs|hour|hours|day|days|week|weeks|month|months|year|years)\\s+ago)$",
         RegexOption.IGNORE_CASE
     )
 
