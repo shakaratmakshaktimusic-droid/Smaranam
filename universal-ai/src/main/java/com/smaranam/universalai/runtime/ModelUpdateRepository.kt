@@ -42,22 +42,25 @@ class ModelUpdateRepository(
         val root = JSONObject(readHttpsText(manifestUrl, MAX_MANIFEST_BYTES))
         require(root.optInt("schemaVersion") == 1) { "Unsupported model manifest schema" }
         val model = root.optJSONObject("latestModel")
-            ?: return CheckResult.NoRelease(root.optString("message", "No model release is published yet."))
-        val release = ModelRelease(
-            version = model.getInt("version"),
-            fileName = model.getString("fileName"),
-            downloadUrl = model.getString("downloadUrl"),
-            sha256 = model.getString("sha256").lowercase(),
-            sizeBytes = model.getLong("sizeBytes"),
-            minimumAppVersion = model.optInt("minimumAppVersion", 1)
-        )
-        require(release.version > 0) { "Invalid model version" }
-        require(release.version > installedVersion) { "No newer model version is available" }
-        require(release.fileName.matches(Regex("[A-Za-z0-9._-]{1,100}\\.gguf"))) { "Invalid model filename" }
-        require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "Invalid SHA-256 digest" }
-        require(release.sizeBytes in 1..MAX_MODEL_BYTES) { "Model package exceeds the allowed size" }
-        validateHttpsUrl(release.downloadUrl)
-        CheckResult.Available(release)
+        if (model == null) {
+            CheckResult.NoRelease(root.optString("message", "No model release is published yet."))
+        } else {
+            val release = ModelRelease(
+                version = model.getInt("version"),
+                fileName = model.getString("fileName"),
+                downloadUrl = model.getString("downloadUrl"),
+                sha256 = model.getString("sha256").lowercase(),
+                sizeBytes = model.getLong("sizeBytes"),
+                minimumAppVersion = model.optInt("minimumAppVersion", 1)
+            )
+            require(release.version > 0) { "Invalid model version" }
+            require(release.version > installedVersion) { "No newer model version is available" }
+            require(release.fileName.matches(Regex("[A-Za-z0-9._-]{1,100}\\.gguf"))) { "Invalid model filename" }
+            require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "Invalid SHA-256 digest" }
+            require(release.sizeBytes in 1..MAX_MODEL_BYTES) { "Model package exceeds the allowed size" }
+            validateHttpsUrl(release.downloadUrl)
+            CheckResult.Available(release)
+        }
     } catch (error: Exception) {
         CheckResult.Failed(error.message ?: "Could not check for model updates")
     }
