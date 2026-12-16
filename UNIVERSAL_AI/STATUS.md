@@ -51,3 +51,14 @@ Use a staged, local-first Android assistant. Deliver a useful limited applicatio
 - When all four secrets are configured, CI decodes the keystore only into the ephemeral runner, builds the release APK, and uploads it as a separate artifact. Without them, CI continues to build/test and upload only the debug APK; no unsigned release is presented as an update.
 - These changes are committed on the research branch. The GitHub connector has not yet returned a workflow run for the latest workflow commit, so this signing-ready CI change is not yet validated by a fresh run.
 - The user must configure the four secrets in repository Settings → Secrets and variables → Actions before persistent-signed upgrades can be produced. Never commit the keystore itself.
+
+## First generative on-device model integration — 2026-12-16
+
+- Added Google's LiteRT-LM Android runtime (Kotlin API) and a single-thread-owned CPU inference engine with one persistent multi-turn conversation.
+- Replaced the fixed-answer-only chat UI with streaming generative responses from a local model. The existing curated knowledge-pack updater remains a separate in-app data update path.
+- Added a versioned model manifest at `updates/model-manifest.json`. The app fetches this small manifest, downloads model weights directly into private app storage, checks size and SHA-256, and atomically activates the verified file. Later model versions can be published by updating the manifest; the app can check and hot-load them without APK reinstall.
+- Starter model: Qwen3 0.6B LiteRT-LM, pinned to an immutable Hugging Face revision and verified against its published SHA-256. The model is Apache-2.0 licensed. It is a third-party baseline to prove the offline runtime, not a model trained by this project.
+- The model is approximately 586 MiB and is downloaded only after the user taps the in-app model button. It is not bundled in the APK. CPU backend is used initially for broad compatibility.
+- Updated the knowledge updater to follow HTTPS redirects, which can otherwise cause the in-app check to fail on redirecting hosts.
+- Important: 4 GB device RAM, speed, heat and battery use are not yet validated. The model card reports roughly 1.5 GiB peak RSS for the INT8 artifact in its cited desktop/Pixel-class test setup; actual older-device behaviour may differ. Test before claiming 4 GB compatibility.
+- Future project-owned model training/distillation remains a separate milestone. Do not describe Qwen3 as our own model.
