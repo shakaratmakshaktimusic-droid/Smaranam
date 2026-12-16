@@ -74,13 +74,23 @@ class SmaranamAdaptiveAssociativeField(nn.Module):
         return AssociativeFieldState(predictive, memory_keys, memory_values, occupancy,
                                      pending_event, pending_valid, normalized_keys)
 
+    def _validate_byte_ids(self, byte_ids: torch.Tensor) -> None:
+        if byte_ids.device != self.byte_codes.device:
+            raise ValueError("byte IDs and model parameters must be on the same device")
+        if byte_ids.numel() and (bool((byte_ids < 0).any()) or bool((byte_ids > 255).any())):
+            raise ValueError("byte IDs must be in the inclusive range 0..255")
+
     def step(self, byte_ids: torch.Tensor, carry: AssociativeFieldState,
-             compute_logits: bool = True) -> tuple[torch.Tensor | None, AssociativeFieldState]:
+             compute_logits: bool = True, validate_byte_ids: bool = True) -> tuple[torch.Tensor | None, AssociativeFieldState]:
         if byte_ids.ndim != 1:
             raise ValueError("step expects byte_ids with shape [batch]")
         if byte_ids.dtype != torch.long:
             raise TypeError("byte IDs must use torch.long dtype")
         batch = byte_ids.shape[0]
+        if batch < 1:
+            raise ValueError("step requires a non-empty batch")
+        if validate_byte_ids:
+            self._validate_byte_ids(byte_ids)
         expected_memory = (batch, self.memory_slots, self.width)
         if carry.predictive.shape != (batch, self.width):
             raise ValueError("predictive state shape does not match batch and model width")
@@ -140,11 +150,13 @@ class SmaranamAdaptiveAssociativeField(nn.Module):
             raise ValueError(f"expected [batch, {self.context_length}] byte IDs")
         if token_ids.dtype != torch.long:
             raise TypeError("byte IDs must use torch.long dtype")
+        self._validate_byte_ids(token_ids)
         carry = self.initial_state(token_ids.shape[0], token_ids.device)
         logits = None
         for position in range(self.context_length):
             logits, carry = self.step(token_ids[:, position], carry,
-                                      compute_logits=(position == self.context_length - 1))
+                                      compute_logits=(position == self.context_length - 1),
+                                      validate_byte_ids=False)
         assert logits is not None
         return logits
 
@@ -154,6 +166,7 @@ class SmaranamAdaptiveAssociativeField(nn.Module):
             raise ValueError("generation expects a non-empty prompt with shape [1, length]")
         if prompt.dtype != torch.long:
             raise TypeError("prompt must use torch.long byte IDs")
+        self._validate_byte_ids(prompt)
         if not isinstance(max_new_bytes, int) or max_new_bytes < 0:
             raise ValueError("max_new_bytes must be a non-negative integer")
         self.eval()
@@ -161,13 +174,13 @@ class SmaranamAdaptiveAssociativeField(nn.Module):
         carry = self.initial_state(1, self.byte_codes.device)
         logits = None
         for position in range(prompt.shape[1]):
-            logits, carry = self.step(prompt[:, position], carry)
+            logits, carry = self.step(prompt[:, position], carry, validate_byte_ids=False)
         assert logits is not None
         generated = prompt
         for _ in range(max_new_bytes):
             next_byte = logits.argmax(dim=-1)
             generated = torch.cat((generated, next_byte[:, None]), dim=1)
-            logits, carry = self.step(next_byte, carry)
+            logits, carry = self.step(next_byte, carry, validate_byte_ids=False)
         return generated
 
     def parameter_report(self) -> dict[str, int | str]:
