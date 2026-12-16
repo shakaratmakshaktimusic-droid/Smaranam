@@ -6,7 +6,6 @@ import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -30,10 +29,10 @@ class LocalAiRuntime(cacheDirectory: File) : AutoCloseable {
     private var conversation: Conversation? = null
     private var loadedPath: String? = null
 
-    suspend fun initialize(modelFile: File) = withContext(dispatcher) {
+    suspend fun initialize(modelFile: File, forceReload: Boolean = false) = withContext(dispatcher) {
         require(modelFile.isFile && modelFile.length() > 0L) { "AI model file is missing" }
         val path = modelFile.absolutePath
-        if (loadedPath == path && engine != null && conversation != null) return@withContext
+        if (!forceReload && loadedPath == path && engine != null && conversation != null) return@withContext
 
         releaseCurrent()
         val candidate = Engine(
