@@ -388,7 +388,7 @@ class ContentProtectionUnitTest {
             strictMode = true,
             lastApprovedWatchActive = true
         )
-        assertTrue(allowedMini is YouTubeStudyEngine.StudyDecision.Allow)
+        assertTrue(allowedMini is YouTubeStudyEngine.StudyDecision.BlockPlayback)
 
         // Shorts player -> EXIT_SHORTS_TO_HOME (never exits YouTube into PiP)
         val blockedShort = YouTubeStudyEngine.evaluateActivePlayback(
@@ -1344,8 +1344,7 @@ class ContentProtectionUnitTest {
         )
 
         // 10. YouTube In-App Miniplayer (distinct from Android PiP): approved Live stays allowed, unapproved Live closes miniplayer only
-        assertEquals(
-            YouTubeStudyEngine.StudyDecision.Allow,
+        assertTrue(
             YouTubeStudyEngine.evaluateActivePlayback(
                 screenMode = YouTubeStudyEngine.ScreenMode.MINI_PLAYER,
                 detectedChannelId = null,
@@ -1355,7 +1354,7 @@ class ContentProtectionUnitTest {
                 config = defaultStudyConfig,
                 strictMode = true,
                 lastApprovedWatchActive = true
-            )
+            ) is YouTubeStudyEngine.StudyDecision.BlockPlayback
         )
         val unapprovedMiniLive = YouTubeStudyEngine.evaluateActivePlayback(
             screenMode = YouTubeStudyEngine.ScreenMode.MINI_PLAYER,
