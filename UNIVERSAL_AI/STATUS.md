@@ -701,3 +701,12 @@ The previous MLP, GRU and causal-convolution candidates are now explicitly treat
 - The reference wrapper rejects remote artifact URLs, network-enabled descriptors, unsupported tasks, over-budget requests, unsupported streaming, pre-cancelled work, mismatched request IDs and reported memory overruns.
 - Added 11 synthetic protocol tests and `spiritual/LOCAL_RUNTIME_CONTRACT.md`. The network-disabled descriptor is a declaration, not a sandbox; a concrete Android backend must enforce isolation and actual resource ceilings.
 - The new runtime protocol has been committed to the research branch; its CI run is pending. No concrete Android inference backend, model loading, voice pipeline or multimodal runtime is complete.
+
+
+### 2026-12-16 — End-to-end retrieval/runtime wiring
+- Added `spiritual/runtime_assistant.py`: retrieves source-attributed passages, constructs bounded evidence context, sends a typed request through the validated local runtime interface, and returns citations plus runtime/model identity and inference measurements.
+- The bridge refuses to invoke the runtime when retrieval finds no evidence or the context budget cannot fit a complete citation. Runtime policy and request-budget validation happen before model execution.
+- Added four synthetic integration tests for attributed generation, no-evidence refusal, network-enabled runtime rejection and over-budget request rejection. Universal AI run **49828994612** passed the complete unit-test/specification step containing this integration suite; the broader training/benchmark job was still progressing at last poll.
+- Hardened runtime metadata and numeric validation: model artifact path must be absolute/local, SHA-256 must be a 64-character hexadecimal digest, and temperature/latency must be finite values. Added tests for malformed hashes and non-finite metrics.
+- Latest hardening CI run **49829096576** was queued at last check; its result is not yet claimed.
+- Android release workflow continues to fail separately. No APK or Android inference backend is claimed built.
