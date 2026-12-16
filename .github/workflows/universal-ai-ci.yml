@@ -15,6 +15,11 @@ concurrency:
 jobs:
   build-test:
     runs-on: ubuntu-latest
+    env:
+      UNIVERSAL_AI_KEYSTORE_BASE64: ${{ secrets.UNIVERSAL_AI_KEYSTORE_BASE64 }}
+      UNIVERSAL_AI_STORE_PASSWORD: ${{ secrets.UNIVERSAL_AI_STORE_PASSWORD }}
+      UNIVERSAL_AI_KEY_ALIAS: ${{ secrets.UNIVERSAL_AI_KEY_ALIAS }}
+      UNIVERSAL_AI_KEY_PASSWORD: ${{ secrets.UNIVERSAL_AI_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK 21
@@ -41,12 +46,31 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
-      - name: Test and build the separate Universal AI app
+      - name: Configure persistent release signing
+        if: env.UNIVERSAL_AI_KEYSTORE_BASE64 != '' && env.UNIVERSAL_AI_STORE_PASSWORD != '' && env.UNIVERSAL_AI_KEY_ALIAS != '' && env.UNIVERSAL_AI_KEY_PASSWORD != ''
+        shell: bash
+        run: |
+          KEYSTORE_PATH="$RUNNER_TEMP/universal-ai-release.jks"
+          printf '%s' "$UNIVERSAL_AI_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          echo "UNIVERSAL_AI_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+      - name: Test and build debug prototype
         run: gradle :universal-ai:testDebugUnitTest :universal-ai:assembleDebug --no-daemon --stacktrace
-      - name: Upload Universal AI prototype APK
+      - name: Build persistently signed release APK
+        if: env.UNIVERSAL_AI_KEYSTORE_BASE64 != '' && env.UNIVERSAL_AI_STORE_PASSWORD != '' && env.UNIVERSAL_AI_KEY_ALIAS != '' && env.UNIVERSAL_AI_KEY_PASSWORD != ''
+        run: gradle :universal-ai:assembleRelease --no-daemon --stacktrace
+      - name: Upload Universal AI prototype debug APK
         uses: actions/upload-artifact@v4
         with:
           name: universal-ai-prototype-debug-apk
           path: universal-ai/build/outputs/apk/debug/universal-ai-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload persistently signed release APK
+        if: env.UNIVERSAL_AI_KEYSTORE_BASE64 != '' && env.UNIVERSAL_AI_STORE_PASSWORD != '' && env.UNIVERSAL_AI_KEY_ALIAS != '' && env.UNIVERSAL_AI_KEY_PASSWORD != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: universal-ai-persistent-signed-release-apk
+          path: universal-ai/build/outputs/apk/release/universal-ai-release.apk
           if-no-files-found: error
           retention-days: 30
