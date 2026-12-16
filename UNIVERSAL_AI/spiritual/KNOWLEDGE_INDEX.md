@@ -48,3 +48,8 @@ This is a persistent local retrieval component, not yet connected to an Android 
 ## Model-context adapter
 
 `spiritual/context.py` provides `build_grounded_context(results, max_characters=6000)`. Pass it the list returned by `KnowledgeStore.search()`. It produces a bounded context string, citation records and instructions that require the model to keep speakers distinct, cite claims, and acknowledge insufficient evidence. It does not invoke a model. The calling inference layer must pass `system_instructions` and `context` to its local model and display the returned citation IDs to the user.
+
+
+## Local model adapter boundary
+
+`spiritual/assistant.py` provides `grounded_response(store, query, generate, ...)`. It retrieves passages, builds bounded evidence context, and invokes only the caller-supplied `generate(system_instructions, user_prompt)` function. If no passage matches, or the context budget excludes all evidence, it returns an insufficient-evidence response without calling the model. The caller must supply an on-device generator; this repository component does not itself load a model or make network calls.
